@@ -99,6 +99,17 @@ struct Pc {
     device: String,
     now: Cell<i64>,
     sealed: Cell<bool>,
+    /// The database file of a PC made from a copy, removed once its connection closes. Removing
+    /// it while open works on macOS and Linux and leaves the connection read-only.
+    file: Option<std::path::PathBuf>,
+}
+
+impl Drop for Pc {
+    fn drop(&mut self) {
+        let Some(path) = self.file.take() else { return };
+        drop(std::mem::replace(&mut self.conn, Connection::open_in_memory().unwrap()));
+        let _ = std::fs::remove_file(&path);
+    }
 }
 
 fn key() -> Stored {
@@ -111,7 +122,7 @@ fn first_pc() -> Pc {
     let device = "a".repeat(32);
     conn.execute("UPDATE settings SET value = ?1 WHERE key = 'device_id'", [&device]).unwrap();
     sync::set_recording(&conn, true);
-    Pc { conn, device, now: Cell::new(10_000_000), sealed: Cell::new(false) }
+    Pc { conn, device, now: Cell::new(10_000_000), sealed: Cell::new(false), file: None }
 }
 
 /// A second PC that joined from the first: the same data, its own device id.
@@ -127,8 +138,7 @@ fn joined(from: &Pc) -> Pc {
     conn.execute("UPDATE sync_control SET enabled = 1, hlc = '', cursor = 0", []).unwrap();
     // The first PC's log up to the copy went with it; it starts fresh too.
     from.conn.execute("DELETE FROM sync_changes", []).unwrap();
-    let _ = std::fs::remove_file(&path);
-    Pc { conn, device, now: Cell::new(from.now.get()), sealed: Cell::new(false) }
+    Pc { conn, device, now: Cell::new(from.now.get()), sealed: Cell::new(false), file: Some(path) }
 }
 
 impl Pc {
@@ -745,7 +755,7 @@ fn compaction_waits_for_every_active_pc_and_a_pc_away_catches_up_from_the_copy()
     crate::db::prepare(&mut conn).unwrap();
     crate::snapshot::finish_join(&conn, &kept).unwrap();
     conn.execute("UPDATE sync_control SET enabled = 1", []).unwrap();
-    let b = Pc { conn, device: b.device.clone(), now: Cell::new(a.now.get()), sealed: Cell::new(false) };
+    let b = Pc { conn, device: b.device.clone(), now: Cell::new(a.now.get()), sealed: Cell::new(false), file: Some(path) };
     assert_eq!(b.one::<String>("SELECT value FROM settings WHERE key = 'device_id'"), b.device);
     server.caught_up(&b.device).unwrap();
     assert_eq!(b.one::<i64>("SELECT sent FROM sync_control"), 0, "A's batches aren't B's");
@@ -759,7 +769,6 @@ fn compaction_waits_for_every_active_pc_and_a_pc_away_catches_up_from_the_copy()
     a.sync(&server);
     assert_eq!(b.titles(), vec!["After", "Before", "From B", "Unread by B", "While B was away"]);
     assert_eq!(a.titles(), b.titles());
-    let _ = std::fs::remove_file(&path);
 }
 
 fn pause() {

@@ -553,6 +553,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Windows only: elsewhere a file open in another connection can still be renamed over.
+    #[cfg(windows)]
     #[test]
     fn a_database_held_open_elsewhere_is_left_as_it_was() {
         let dir = scratch("held");
