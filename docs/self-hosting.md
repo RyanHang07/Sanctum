@@ -28,7 +28,7 @@ All keys go in `src-tauri/.env`, which is gitignored and read when Sanctum is bu
 ### 1. The project
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Apply the migrations in `supabase/migrations/` in order: `supabase db push` with the [Supabase CLI](https://supabase.com/docs/guides/cli), or paste each file into the SQL editor.
+2. Apply the migrations in `supabase/migrations/` in order: `supabase db push` with the [Supabase CLI](https://supabase.com/docs/guides/cli), or paste each file into the SQL editor. When you update Sanctum, apply any new ones before you install it: sync needs every migration up to the version you run.
 3. Deploy the Edge Functions in `supabase/functions/` (`invite`, `pin-set`, `notify`, `unlock-respond`, `account-delete`):
 
    ```powershell

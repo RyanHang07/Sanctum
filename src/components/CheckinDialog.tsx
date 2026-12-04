@@ -11,6 +11,7 @@ import { addDays, agendaFor, longTime, todayKey, type AgendaItem } from "../lib/
 import { entriesOf, formatChange, formatValue, num, shortDate, stepFor } from "../lib/trackers";
 import { goalSpark } from "../pages/trackers/chart";
 import type { NewEntry, Tracker, TrackerEntry } from "../lib/types";
+import { ExitFade } from "../lib/exitFade";
 
 // Scheduled check-in and Log entry (gate-canvas Checkin.dc.html, SPEC 4.13). A centered dialog
 // over the current screen; Rust keeps the window on top until it's answered. The header and the
@@ -347,10 +348,12 @@ function CheckinFrame({ label, onClose, children }: { label: string; onClose: ()
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box, onClose);
   return (
-    <div className="fixed inset-0 z-40 animate-fade-in bg-scrim">
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className={`${MOMENT_DIALOG} outline-none`}>
-        {children}
+    <ExitFade>
+      <div className="fixed inset-0 z-40 animate-fade-in bg-scrim">
+        <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className={`${MOMENT_DIALOG} outline-none`}>
+          {children}
+        </div>
       </div>
-    </div>
+    </ExitFade>
   );
 }

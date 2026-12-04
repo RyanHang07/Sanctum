@@ -59,6 +59,11 @@ describe("workflows", () => {
     for (const f of ["ci.yml", "macos.yml"]) expect(workflows[f], f).toMatch(/cargo test --manifest-path src-tauri\/Cargo\.toml --lib/);
   });
 
+  it("CI runs the end-to-end tests after the unit tests", () => {
+    const ci = workflows["ci.yml"];
+    expect(ci.indexOf("run: npx playwright test")).toBeGreaterThan(ci.indexOf("run: npm test"));
+  });
+
   it("CI and macOS can be run by hand on any branch", () => {
     for (const f of ["ci.yml", "macos.yml"]) expect(workflows[f], f).toMatch(/^\s+workflow_dispatch:/m);
   });

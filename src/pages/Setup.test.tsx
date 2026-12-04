@@ -46,14 +46,13 @@ describe("Setup overview", () => {
   it("shows one section at a time from the list, each saying what it's for", async () => {
     await renderSetup(false);
     const expected: [string, string, string][] = [
-      ["Goals", "Your daily goal and streak.", "Goal and streak"],
-      ["App Guard", "Blocks sites and reopens Sanctum.", "Protection"],
-      ["Browser Extension", "Seals sites and tabs.", "Browser Extension"],
-      ["Partner", "A friend who holds the key.", "Account"],
-      ["Calendar", "Two-way sync with Google Calendar.", "Google Calendar"],
-      ["Sound and Alerts", "Sounds and notifications.", "Do not disturb"],
-      ["Behavior", "How Sanctum starts and closes.", "About"],
-      ["Your Data", "Export, back up, or erase.", "Danger Zone"],
+      ["My Account", "Sign-in, sync, your calendar and your data.", "Danger Zone"],
+      ["Goals", "Your daily goal, streak and tomorrow.", "Goal and streak"],
+      ["Blocking", "App Guard and the browser extension.", "Browser Extension"],
+      ["Partner", "A friend who holds the key.", "Partner"],
+      ["Activity", "What Sanctum notices. Only your devices see it.", "Today"],
+      ["Appearance", "Themes and sounds.", "Sounds"],
+      ["Behavior", "How Sanctum starts, closes and stays quiet.", "Do not disturb"],
     ];
     for (const [tab, blurb, region] of expected) {
       await openTab(tab);
@@ -63,9 +62,9 @@ describe("Setup overview", () => {
       expect(panel.getByText(blurb)).toBeInTheDocument();
       expect(await panel.findByRole("region", { name: region })).toBeInTheDocument();
     }
-    // Distractions no longer carries Protection.
+    // Distractions doesn't carry App Guard.
     await openTab("Distractions");
-    expect(screen.queryByRole("region", { name: "Protection" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "App Guard" })).toBeNull();
   });
 
   it("shows an empty state without profiles", async () => {
@@ -101,6 +100,25 @@ describe("Setup overview", () => {
     fireEvent.change(field, { target: { value: "05:30" } });
     await act(async () => fireEvent.blur(field));
     await waitFor(async () => expect(await native.getSetting("daily_reset_time")).toBe("05:30"));
+  });
+});
+
+describe("folded sections", () => {
+  it.each([
+    ["browser", "Blocking"],
+    ["sounds", "Appearance"],
+  ] as const)("a link to %s opens %s scrolled to it (H5)", async (section, tab) => {
+    const spy = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = spy;
+    try {
+      useStore.setState({ setupTab: section });
+      await renderSetup();
+      expect(screen.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+      await waitFor(() => expect(spy.mock.contexts.some((el) => (el as Element).getAttribute("data-setup-section") === section)).toBe(true));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });
 
@@ -391,20 +409,20 @@ describe("Setup's list", () => {
     for (const h of Array.from(list.querySelectorAll(".label"))) expect(h).toHaveAttribute("role", "presentation");
 
     const key = (k: string) => act(async () => fireEvent.keyDown(document.activeElement!, { key: k }));
-    tabs[0]!.focus();
+    screen.getByRole("tab", { name: "Profiles" }).focus();
     await key("ArrowDown");
     expect(screen.getByRole("tab", { name: "Distractions" })).toHaveAttribute("aria-selected", "true");
     expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Distractions" }));
     expect(screen.getByRole("tab", { name: "Distractions" }).tabIndex).toBe(0);
     expect(screen.getByRole("tab", { name: "Profiles" }).tabIndex).toBe(-1);
     await key("End");
-    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Your Data" }));
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Behavior" }));
     await key("ArrowDown");
-    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Profiles" }));
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "My Account" }));
     await key("ArrowUp");
-    expect(screen.getByRole("tab", { name: "Your Data" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Behavior" })).toHaveAttribute("aria-selected", "true");
     await key("Home");
-    expect(screen.getByRole("tab", { name: "Profiles" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "My Account" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("narrows the list when the page is about 800px or less", async () => {
@@ -423,10 +441,9 @@ describe("Setup's list", () => {
     await renderSetup(false);
     for (const [tab, action] of [
       ["Profiles", "New profile"],
-      ["Browser Extension", null],
+      ["Partner", null],
       ["Trackers", "New tracker"],
       ["Behavior", "Run setup again"],
-      ["Your Data", "Open folder"],
     ] as const) {
       await openTab(tab);
       const panel = within(screen.getByRole("tabpanel", { name: tab }));
@@ -437,28 +454,28 @@ describe("Setup's list", () => {
     }
   });
 
-  it("groups the sections into Focus, Protection, Tracking, and App, in order", async () => {
+  it("groups the sections into Focus, Protection, Tracking, and App, under My Account", async () => {
     await renderSetup(false);
     const nav = within(screen.getByRole("navigation", { name: "Setup sections" }));
     expect(nav.getAllByRole("tab").map((t) => t.getAttribute("aria-label"))).toEqual([
+      "My Account",
       "Profiles",
       "Distractions",
       "Goals",
-      "App Guard",
-      "Browser Extension",
+      "Blocking",
       "Partner",
       "Trackers",
       "Activity",
-      "Calendar",
       "Appearance",
-      "Sound and Alerts",
       "Behavior",
-      "Your Data",
     ]);
     const headers = Array.from(screen.getByRole("navigation", { name: "Setup sections" }).querySelectorAll(".label")).map((h) => h.textContent);
     expect(headers).toEqual(["Focus", "Protection", "Tracking", "App"]);
-    // General is gone; its settings live in Goals, Sound and Alerts, Behavior, and Your Data.
+    // General is gone; its settings live in Goals, Appearance, Behavior, and My Account.
     expect(nav.queryByRole("tab", { name: "General" })).toBeNull();
+    // My Account's name is bolder than the rest, selected or not (2026-12-03).
+    expect(nav.getByText("My Account")).toHaveClass("font-semibold");
+    expect(nav.getByText("Profiles")).not.toHaveClass("font-semibold");
   });
 
   it("counts the lists beside their names", async () => {
@@ -471,20 +488,20 @@ describe("Setup's list", () => {
 
   it("puts a dot only on a connection that needs something", async () => {
     await renderSetup(false);
-    const browser = screen.getByRole("tab", { name: "Browser Extension" });
-    // The extension isn't connected in Comet yet: red (danger), and a description for readers.
-    await waitFor(() => expect(browser).toHaveAttribute("data-attention", "true"));
-    const dot = browser.querySelector("[data-tone]")!;
+    // The extension isn't connected in Comet yet: Blocking, which holds it, gets the red dot.
+    const blocking = screen.getByRole("tab", { name: "Blocking" });
+    await waitFor(() => expect(blocking).toHaveAttribute("data-attention", "true"));
+    const dot = blocking.querySelector("[data-tone]")!;
     expect(dot).toHaveAttribute("data-tone", "attention");
     expect(dot).toHaveClass("bg-danger");
-    expect(browser).toHaveAttribute("aria-description", "Needs attention");
+    expect(blocking).toHaveAttribute("aria-description", "Needs attention");
     // Off and fine stay quiet.
-    for (const name of ["Profiles", "Partner", "Calendar"]) expect(screen.getByRole("tab", { name }).querySelector("[data-tone]")).toBeNull();
+    for (const name of ["Profiles", "Partner", "My Account"]) expect(screen.getByRole("tab", { name }).querySelector("[data-tone]")).toBeNull();
   });
 });
 
 describe("General, split", () => {
-  it("Goals holds the goal and streak; Behavior holds startup and About; Sound and Alerts holds Do not disturb", async () => {
+  it("Goals holds the goal and streak; Behavior holds startup, Do not disturb and About; Appearance holds Sounds", async () => {
     await act(() => useStore.getState().loadSettings());
     await renderSetup(false);
     await openTab("Goals");
@@ -500,19 +517,19 @@ describe("General, split", () => {
     expect(panel.getByLabelText("On login")).toBeInTheDocument();
     expect(panel.getByRole("button", { name: "Run setup again" })).toBeInTheDocument();
     expect(await panel.findByRole("region", { name: "About" })).toBeInTheDocument();
+    expect(await panel.findByRole("switch", { name: "Do not disturb while sealed" })).toBeInTheDocument();
     expect(panel.queryByRole("region", { name: "Sounds" })).toBeNull();
 
-    await openTab("Sound and Alerts");
-    panel = within(screen.getByRole("tabpanel", { name: "Sound and Alerts" }));
+    await openTab("Appearance");
+    panel = within(screen.getByRole("tabpanel", { name: "Appearance" }));
     expect(panel.getByRole("region", { name: "Sounds" })).toBeInTheDocument();
-    expect(await panel.findByRole("switch", { name: "Do not disturb while sealed" })).toBeInTheDocument();
     expect(panel.queryByRole("region", { name: "Your Data" })).toBeNull();
   });
 
   it("keeps every hint short and readable", async () => {
     await act(() => useStore.getState().loadSettings());
     await renderSetup(false);
-    for (const tab of ["Goals", "Sound and Alerts", "Behavior", "Your Data"]) {
+    for (const tab of ["Goals", "Appearance", "Behavior", "My Account"]) {
       await openTab(tab);
       const panel = screen.getByRole("tabpanel", { name: tab });
       await waitFor(() => expect(panel.querySelectorAll("section").length).toBeGreaterThan(0));
@@ -523,7 +540,7 @@ describe("General, split", () => {
   it("sets one style for every sound, with each sound in a fold", async () => {
     await act(() => useStore.getState().loadSettings());
     await renderSetup(false);
-    await openTab("Sound and Alerts");
+    await openTab("Appearance");
     const sounds = within(screen.getByRole("region", { name: "Sounds" }));
     // The defaults differ per cue, so no one style is pressed.
     const every = within(sounds.getByRole("group", { name: "Every sound" }));
@@ -544,61 +561,62 @@ describe("General, split", () => {
   });
 });
 
-describe("Your Data's danger zone", () => {
-  it("ends Your Data, with Start over and Delete account together", async () => {
-    await native.cloudSignInEmail("me@example.com");
+describe("My Account's danger zone", () => {
+  it("ends My Account with the Danger Zone, then Delete account", async () => {
+    await native.cloudSignInGoogle();
     await renderSetup(false);
-    await openTab("Your Data");
-    const panel = screen.getByRole("tabpanel", { name: "Your Data" });
+    await openTab("My Account");
+    const panel = screen.getByRole("tabpanel", { name: "My Account" });
     const zone = await within(panel).findByRole("region", { name: "Danger Zone" });
+    const del = await within(panel).findByRole("region", { name: "Delete account" });
     const sections = Array.from(panel.querySelectorAll("section"));
-    expect(sections.at(-1)).toBe(zone);
-    expect(sections.map((s) => s.getAttribute("aria-label"))).toEqual(["Your Data", "Danger Zone"]);
-    const start = within(zone).getByRole("button", { name: "Start over" });
-    const del = await within(zone).findByRole("button", { name: "Delete account" });
-    expect(start.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sections.slice(-2)).toEqual([zone, del]);
+    expect(within(zone).getByRole("button", { name: "Start over" })).toBeInTheDocument();
+    expect(within(del).getByRole("button", { name: "Delete account" })).toBeInTheDocument();
   });
 
   it("leaves Delete account out while signed out", async () => {
     await renderSetup(false);
-    await openTab("Your Data");
+    await openTab("My Account");
     const zone = within(await screen.findByRole("region", { name: "Danger Zone" }));
     expect(zone.getByRole("button", { name: "Start over" })).toBeInTheDocument();
     await act(async () => undefined);
-    expect(zone.queryByRole("button", { name: "Delete account" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete account" })).toBeNull();
   });
 });
 
-describe("Account", () => {
-  it("signs in, invites a partner, and asks to remove them", async () => {
+describe("Partner", () => {
+  it("sends you to My Account to sign in, then invites a partner and asks to remove them", async () => {
     await renderSetup(false);
     await openTab("Partner");
-    const account = within(await screen.findByRole("region", { name: "Account" }));
-    expect(account.getByTestId("partner-status")).toHaveTextContent("No partner. Early unlocks need only you.");
+    let partner = within(await screen.findByRole("region", { name: "Partner" }));
+    expect(partner.getByTestId("partner-status")).toHaveTextContent("No partner. Early unlocks need only you.");
     // No partner reads red: the dot and the words (2026-11-20).
-    expect(account.getByTestId("partner-status")).toHaveAttribute("data-tone", "attention");
-    expect(account.getByText("No partner.")).toHaveClass("text-danger-text");
-    expect(account.getByText("Sign in to add a partner")).toBeInTheDocument();
-    fireEvent.change(account.getByLabelText("Email for a sign-in link"), { target: { value: "me@example.com" } });
-    await act(async () => fireEvent.click(account.getByRole("button", { name: "Email me a link" })));
-    expect(await account.findByText("Signed in as me@example.com")).toBeInTheDocument();
+    expect(partner.getByTestId("partner-status")).toHaveAttribute("data-tone", "attention");
+    expect(partner.getByText("No partner.")).toHaveClass("text-danger-text");
+    expect(partner.getByText("Sign in to add a partner")).toBeInTheDocument();
+    expect(partner.queryByRole("button", { name: "Sign in with Google" })).toBeNull();
+    await act(async () => fireEvent.click(partner.getByRole("button", { name: "Go to My Account" })));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" })));
+    expect(await screen.findByTestId("account-status")).toHaveTextContent(/^Signed in as .+\.$/);
 
-    await act(async () => fireEvent.click(within(account.getByTestId("partner-status")).getByRole("button", { name: "Invite a partner" })));
-    expect(account.getByTestId("partner-status")).toHaveTextContent("Invite open.");
-    expect(account.getByTestId("invite-link")).toHaveTextContent("/invite/");
-    expect(account.getByText(/Expires in 48 hours/)).toBeInTheDocument();
+    await openTab("Partner");
+    partner = within(await screen.findByRole("region", { name: "Partner" }));
+    await act(async () => fireEvent.click(within(await partner.findByTestId("partner-status")).getByRole("button", { name: "Invite a partner" })));
+    expect(partner.getByTestId("partner-status")).toHaveTextContent("Invite open.");
+    expect(partner.getByTestId("invite-link")).toHaveTextContent("/invite/");
+    expect(partner.getByText(/Expires in 48 hours/)).toBeInTheDocument();
 
     await act(async () => mockControls.partnerJoins("alex@example.com", "Alex"));
-    expect(await account.findByText("Partner: Alex")).toBeInTheDocument();
-    expect(account.getByTestId("partner-status")).toHaveTextContent("Alex approves your early unlocks.");
-    expect(account.getByTestId("partner-status")).toHaveAttribute("data-tone", "ok");
-    await act(async () => fireEvent.click(account.getByRole("button", { name: "Ask to remove" })));
-    expect(account.getByTestId("partner-status")).toHaveTextContent("Waiting for Alex to release you.");
-    await act(async () => fireEvent.click(account.getByRole("button", { name: "Keep partner" })));
-    expect(account.getByText("Partner: Alex")).toBeInTheDocument();
-
-    await act(async () => fireEvent.click(account.getByRole("button", { name: "Sign out" })));
-    expect(await account.findByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
+    expect(await partner.findByText("Partner: Alex")).toBeInTheDocument();
+    expect(partner.getByTestId("partner-status")).toHaveTextContent("Alex approves your early unlocks.");
+    expect(partner.getByTestId("partner-status")).toHaveAttribute("data-tone", "ok");
+    await act(async () => fireEvent.click(partner.getByRole("button", { name: "Ask to remove" })));
+    expect(partner.getByTestId("partner-status")).toHaveTextContent("Waiting for Alex to release you.");
+    await act(async () => fireEvent.click(partner.getByRole("button", { name: "Keep partner" })));
+    expect(partner.getByText("Partner: Alex")).toBeInTheDocument();
+    // Signing in and out stays on My Account.
+    expect(partner.queryByRole("button", { name: "Sign out" })).toBeNull();
   });
 });
 
@@ -642,9 +660,9 @@ describe("Start with Windows (v0.1.4)", () => {
 describe("Email the invite", () => {
   it("emails the open invite link to a friend", async () => {
     await renderSetup(false);
+    await act(async () => void (await native.cloudSignInGoogle()));
     await openTab("Partner");
-    const account = within(await screen.findByRole("region", { name: "Account" }));
-    await act(async () => fireEvent.click(account.getByRole("button", { name: "Continue with Google" })));
+    const account = within(await screen.findByRole("region", { name: "Partner" }));
     await act(async () => fireEvent.click(await account.findByRole("button", { name: "Invite a partner" })));
     const field = await account.findByLabelText("Partner's email");
     fireEvent.change(field, { target: { value: "not an email" } });
@@ -659,7 +677,7 @@ describe("Email the invite", () => {
 describe("Browser Extension", () => {
   it("shows setup steps until a browser connects, then its status", async () => {
     await renderSetup(false);
-    await openTab("Browser Extension");
+    await openTab("Blocking");
     const section = within(await screen.findByRole("region", { name: "Browser Extension" }));
     expect(section.getByText("Comet")).toBeInTheDocument();
     expect(section.queryByText("Edge")).toBeNull(); // not installed
@@ -672,15 +690,16 @@ describe("Browser Extension", () => {
     expect(site).toHaveBeenCalledWith("docs/extension", expect.any(String));
     expect(section.getAllByText("Not connected").map((t) => t.querySelector("[data-tone]"))).toEqual(expect.arrayContaining([expect.anything()]));
     for (const dot of section.getAllByText("Not connected").map((t) => t.querySelector("[data-tone]")!)) expect(dot).toHaveClass("bg-danger");
-    const tab = () => screen.getByRole("tab", { name: "Browser Extension" }).querySelector("[data-tone]");
+    // Blocking holds the extension: its dot is the extension's attention, and quiet once fine.
+    const tab = () => screen.getByRole("tab", { name: "Blocking" }).querySelector("[data-tone]");
     expect(tab()).toHaveAttribute("data-tone", "attention");
     expect(section.getByTestId("extension-dir")).toHaveTextContent("extension");
 
     await act(async () => mockControls.extension("comet.exe", { connected: true, incognito: false }));
     expect(await section.findByText("v0.1.0 · Off in private windows")).toBeInTheDocument();
     expect(section.queryByTestId("extension-dir")).toBeNull();
-    // One browser connected: the side list's dot turns green.
-    await waitFor(() => expect(tab()).toHaveAttribute("data-tone", "ok"));
+    // One browser connected: the side list's dot goes.
+    await waitFor(() => expect(tab()).toBeNull());
     expect(section.getByText("Connected").querySelector("[data-tone]")).toHaveClass("bg-ok");
     fireEvent.click(section.getByRole("button", { name: "Show steps" }));
     expect(section.getByTestId("extension-dir")).toBeInTheDocument();

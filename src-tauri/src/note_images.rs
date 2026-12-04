@@ -38,13 +38,23 @@ pub fn get(conn: &Connection, id: i64) -> rusqlite::Result<Option<(String, Vec<u
     conn.query_row("SELECT mime, bytes FROM note_images WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()
 }
 
-/// Clears images older than a day that no note's document mentions.
+/// Clears images older than a day that no note's document mentions. Each PC sweeps its own, so
+/// the sweep isn't a change to sync (2026-12-01). A note from another PC still on its way here
+/// (waiting for a parent, held for a seal, or parked while Notes is off) names its images by
+/// sha, and a change parked on its way out names them by id: those stay too (reviews A5, D3).
 pub fn sweep(conn: &Connection, now: i64) -> rusqlite::Result<usize> {
-    conn.execute(
-        "DELETE FROM note_images WHERE created_at < ?1 AND NOT EXISTS (
-           SELECT 1 FROM notes WHERE notes.doc LIKE '%\"noteimg:' || note_images.id || '\"%')",
-        [now - KEEP_MS],
-    )
+    crate::sync::unrecorded(conn, || {
+        conn.execute(
+            "DELETE FROM note_images WHERE created_at < ?1
+               AND NOT EXISTS (SELECT 1 FROM notes WHERE notes.doc LIKE '%\"noteimg:' || note_images.id || '\"%')
+               AND NOT EXISTS (SELECT 1 FROM sync_waiting w WHERE w.fields LIKE '%noteimg:sha:' || note_images.sha || '%')
+               AND NOT EXISTS (SELECT 1 FROM sync_held h WHERE h.fields LIKE '%noteimg:sha:' || note_images.sha || '%')
+               AND NOT EXISTS (SELECT 1 FROM sync_paused p WHERE p.entry LIKE '%noteimg:sha:' || note_images.sha || '%'
+                                  OR p.entry LIKE '%noteimg:' || note_images.id || '\"%'
+                                  OR p.entry LIKE '%noteimg:' || note_images.id || '\\%')",
+            [now - KEEP_MS],
+        )
+    })
 }
 
 #[tauri::command]
@@ -101,5 +111,28 @@ mod tests {
         assert_eq!(sweep(&conn, KEEP_MS + 1).unwrap(), 1);
         assert!(get(&conn, a).unwrap().is_some());
         assert!(get(&conn, b).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_note_still_on_its_way_keeps_its_images() {
+        // Reviews A5, D3: no note here mentions these yet, but a waiting, held or parked change does.
+        let conn = fresh();
+        let sha_of = |id: i64| conn.query_row("SELECT sha FROM note_images WHERE id = ?1", [id], |r| r.get::<_, String>(0)).unwrap();
+        let waiting = save(&conn, "image/png", b"waiting", 0).unwrap();
+        let held = save(&conn, "image/png", b"held", 0).unwrap();
+        let parked_in = save(&conn, "image/png", b"parked in", 0).unwrap();
+        let parked_out = save(&conn, "image/png", b"parked out", 0).unwrap();
+        let unused = save(&conn, "image/png", b"unused", 0).unwrap();
+        // As JSON stores a document inside a field: its quotes escaped.
+        let field = |r: String| format!(r#"{{"doc":"{{\"src\":\"{r}\"}}"}}"#);
+        conn.execute("INSERT INTO sync_waiting (tbl, row_key, op, fields, hlc, at) VALUES ('notes', 'k', 'insert', ?1, 'h', 0)", [field(format!("noteimg:sha:{}", sha_of(waiting)))]).unwrap();
+        conn.execute("INSERT INTO sync_held (tbl, row_key, op, fields, until, at) VALUES ('notes', 'k', 'update', ?1, 'seal', 0)", [field(format!("noteimg:sha:{}", sha_of(held)))]).unwrap();
+        conn.execute("INSERT INTO sync_paused (dir, tbl, entry, at) VALUES ('in', 'notes', ?1, 0)", [field(format!("noteimg:sha:{}", sha_of(parked_in)))]).unwrap();
+        conn.execute("INSERT INTO sync_paused (dir, tbl, entry, at) VALUES ('out', 'notes', ?1, 0)", [field(format!("noteimg:{parked_out}"))]).unwrap();
+        assert_eq!(sweep(&conn, KEEP_MS + 1).unwrap(), 1);
+        for id in [waiting, held, parked_in, parked_out] {
+            assert!(get(&conn, id).unwrap().is_some(), "image {id} kept");
+        }
+        assert!(get(&conn, unused).unwrap().is_none());
     }
 }

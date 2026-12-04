@@ -100,7 +100,7 @@ describe("session lifecycle", () => {
   });
 
   it("break-seal ladder: the partner denies, then approves after the 15-minute wait", async () => {
-    await native.cloudSignInEmail("me@example.com");
+    await native.cloudSignInGoogle();
     mockControls.partnerJoins("jordan@example.com", "Jordan");
     await sealed();
     const t0 = Date.now();

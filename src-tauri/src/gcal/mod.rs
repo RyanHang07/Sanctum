@@ -2,8 +2,12 @@
 //! by a local edit, a Week page asking for another range, or the window gaining focus):
 //! push queued local edits to the Sanctum calendar, pull edits made there in Google, then
 //! refresh the cached events of the calendars you chose.
+//!
+//! A PC that syncs with others writes to Google only while it holds the calendar lease
+//! (lease.rs); without it, it only reads your other calendars.
 
 pub mod api;
+pub mod lease;
 pub mod oauth;
 pub mod secret;
 pub mod sync;
@@ -11,6 +15,7 @@ pub mod sync;
 use crate::engine::Locked;
 use crate::{db, planner, Shared};
 use api::{Api, ApiError};
+use lease::{Leases, Reader, Role};
 use oauth::AuthError;
 use reqwest::blocking::Client;
 use rusqlite::Connection;
@@ -43,6 +48,10 @@ pub struct State {
     connecting: AtomicBool,
     cancel: AtomicBool,
     error: Mutex<Option<String>>,
+    /// The last pass's role (lease.rs); None before the first.
+    role: Mutex<Option<Role>>,
+    /// The name of the PC holding the lease, when it's another.
+    holder_name: Mutex<Option<String>>,
 }
 
 impl State {
@@ -56,6 +65,8 @@ impl State {
             connecting: AtomicBool::new(false),
             cancel: AtomicBool::new(false),
             error: Mutex::new(None),
+            role: Mutex::new(None),
+            holder_name: Mutex::new(None),
         }
     }
 
@@ -83,6 +94,16 @@ pub struct Status {
     pub connecting: bool,
     pub last_sync_at: Option<i64>,
     pub error: Option<String>,
+    /// Another of your devices writes to Google (it holds the lease): its name, or "another
+    /// device" before its name is known.
+    pub synced_by: Option<String>,
+    /// This PC's Google account isn't the one your other devices sync with.
+    pub other_account: bool,
+    /// Focus and planning doesn't sync: only this PC's items reach Google, and Clean up waits.
+    pub focus_off: bool,
+    /// This PC couldn't ask which device writes to Google (offline, signed out): it only reads
+    /// until it can (review F9).
+    pub unchecked: bool,
 }
 
 fn shared(app: &AppHandle) -> tauri::State<'_, Shared> {
@@ -122,7 +143,18 @@ pub fn status(app: &AppHandle) -> Status {
         )
     };
     let error = s.gcal.error.locked().clone();
+    let role = s.gcal.role.locked().clone();
+    let synced_by = match &role {
+        Some(Role::Reader(Reader::Other(_))) => Some(s.gcal.holder_name.locked().clone().unwrap_or_else(|| "another device".into())),
+        _ => None,
+    };
+    let syncs = matches!(role, Some(Role::Holder { .. } | Role::Reader(_)));
+    let focus_off = syncs && crate::sync::off(&s.db.locked()).map(|o| o.contains(&crate::sync::Category::Focus)).unwrap_or(false);
     Status {
+        synced_by,
+        other_account: matches!(role, Some(Role::Reader(Reader::OtherAccount))),
+        unchecked: matches!(role, Some(Role::Reader(Reader::Unchecked(_)))),
+        focus_off,
         configured: oauth::configured(),
         connected: email.is_some(),
         email,
@@ -151,6 +183,8 @@ enum Fail {
     Reconnect,
     /// Start over or Restore swapped the database mid-pass: nothing more is written.
     Replaced,
+    /// The calendar lease changed hands mid-pass: this PC stops writing to Google.
+    LeaseLost,
     Api(ApiError),
     Other(String),
 }
@@ -166,6 +200,7 @@ impl std::fmt::Display for Fail {
         match self {
             Fail::Reconnect => write!(f, "{}", AuthError::Revoked),
             Fail::Replaced => write!(f, "Sanctum's data was replaced during the sync."),
+            Fail::LeaseLost => write!(f, "Another device took over your calendar."),
             Fail::Api(e) => write!(f, "{e}"),
             Fail::Other(e) => write!(f, "{e}"),
         }
@@ -239,12 +274,36 @@ fn run_cycle(app: &AppHandle) {
         return;
     }
     let st = &shared(app).gcal;
-    st.syncing.store(true, Ordering::SeqCst);
-    emit(app);
+    // A clean up holding the calendar wakes the loop when it's done.
+    let Some(_turn) = Turn::take(app) else { return };
     CYCLE.set(Some(shared(app).db_generation.current()));
-    let result = with_api(app, |api| cycle(app, api));
+    let (role, hold) = find_role(app);
+    *st.role.locked() = Some(role.clone());
+    let result = match &role {
+        // Another PC writes: this one lets its queue go and only reads your other calendars.
+        Role::Reader(r) => with_conn(app, |c| if lets_queue_go(r) { sync::prune_reader(c, crate::session::now_ms()) } else { Ok(()) })
+            .and_then(|_| with_api(app, |api| read_only(app, api)))
+            .map(|_| false),
+        Role::Holder { fresh } => {
+            // Taking it over: Google's changes are read from the start, and everything is
+            // pushed again, since the last holder may have stopped part way.
+            let start = !*fresh
+                || with_conn(app, |c| {
+                    c.execute("DELETE FROM settings WHERE key = ?1", [sync::K_SYNC_TOKEN])?;
+                    sync::handover(c)
+                })
+                .is_ok();
+            if start {
+                with_api(app, |api| cycle(app, api, hold.as_ref()))
+            } else {
+                Err(Fail::Other("The calendar couldn't start over on this device.".into()))
+            }
+        }
+        Role::Alone => with_api(app, |api| cycle(app, api, None)),
+    };
     // Still under the pass's generation, so a swap since leaves the new data alone.
-    let landed = result.is_ok() && with_conn(app, |c| db::set_setting(c, sync::K_LAST_SYNC, &crate::session::now_ms().to_string())).is_ok();
+    let landed = result.is_ok()
+        && (!role.writes() || with_conn(app, |c| db::set_setting(c, sync::K_LAST_SYNC, &crate::session::now_ms().to_string())).is_ok());
     CYCLE.set(None);
     *st.error.locked() = match &result {
         Ok(changed) => {
@@ -255,16 +314,144 @@ fn run_cycle(app: &AppHandle) {
         }
         // The next pass runs on the new data (the swap wakes it).
         Err(Fail::Reconnect | Fail::Replaced) => None,
+        // The next pass finds the new holder and reads.
+        Err(Fail::LeaseLost) => {
+            *st.role.locked() = None;
+            st.wake();
+            None
+        }
         Err(e) => Some(e.to_string()),
     };
-    st.syncing.store(false, Ordering::SeqCst);
-    emit(app);
+}
+
+/// The holder's lease during a pass (3.5d). Renewed before a write once half of it has run, so a
+/// long pass (a slow network, a big handover) never outlasts it; if it changed hands, or the
+/// server can't say, the pass stops writing.
+struct Hold {
+    server: crate::sync_server::Supabase,
+    device: String,
+    renewed: std::cell::Cell<std::time::Instant>,
+}
+
+impl Hold {
+    fn keep(&self, app: &AppHandle) -> Result<(), Fail> {
+        // Disconnected mid-pass (review F8): the lease went with the disconnect, and taking it
+        // back would hold Google for a device that no longer writes to it.
+        if !with_conn(app, |c| Ok(sync::connected(c)))? {
+            return Err(Fail::LeaseLost);
+        }
+        if self.renewed.get().elapsed() < std::time::Duration::from_secs(lease::SECONDS as u64 / 2) {
+            return Ok(());
+        }
+        let asked = std::time::Instant::now();
+        let taken = self.server.take(&self.device, lease::SECONDS);
+        if with_conn(app, |c| Ok(lease::still_held(c, taken, &self.device)))? {
+            self.renewed.set(asked);
+            Ok(())
+        } else {
+            Err(Fail::LeaseLost)
+        }
+    }
+}
+
+/// One turn at the Sanctum calendar: a sync pass or a clean up, never both at once, so a clean
+/// up can't catch an event a push made a moment ago before it's linked. Released on drop, a
+/// panic included, so a failed pass never leaves the flag stuck.
+struct Turn<'a>(&'a AppHandle);
+
+impl<'a> Turn<'a> {
+    fn take(app: &'a AppHandle) -> Option<Self> {
+        let free = shared(app).gcal.syncing.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok();
+        free.then(|| {
+            emit(app);
+            Turn(app)
+        })
+    }
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        shared(self.0).gcal.syncing.store(false, Ordering::SeqCst);
+        emit(self.0);
+    }
+}
+
+/// This pass's role: alone, holding the calendar lease, or reading while another PC writes.
+/// The server is asked without the database locked. A holder also gets its lease to keep.
+fn find_role(app: &AppHandle) -> (Role, Option<Hold>) {
+    let st = &shared(app).gcal;
+    let server = match crate::live_run::lease_server(app) {
+        Ok(None) => return (Role::Alone, None),
+        Ok(Some(s)) => s,
+        Err(e) => return (Role::Reader(Reader::Unchecked(e)), None),
+    };
+    let Ok((device, other)) = with_conn(app, |c| Ok((db::get_setting(c, crate::sync::K_DEVICE)?.unwrap_or_default(), lease::other_account(c)))) else {
+        return (Role::Reader(Reader::Unchecked("This device's settings couldn't be read.".into())), None);
+    };
+    if other {
+        // It may have held the lease on the old account: let it go at once.
+        let _ = server.release(&device);
+        return (Role::Reader(Reader::OtherAccount), None);
+    }
+    let asked = std::time::Instant::now();
+    let taken = server.take(&device, lease::SECONDS);
+    let role = with_conn(app, |c| lease::settle(c, taken, &device)).unwrap_or_else(|e| Role::Reader(Reader::Unchecked(e.to_string())));
+    *st.holder_name.locked() = match &role {
+        Role::Reader(Reader::Other(id)) => server.devices().ok().and_then(|d| d.into_iter().find(|x| x.id == *id).map(|x| x.name)),
+        _ => None,
+    };
+    let hold = matches!(role, Role::Holder { .. }).then(|| Hold { server, device, renewed: std::cell::Cell::new(asked) });
+    (role, hold)
+}
+
+/// Clean up on a PC that syncs: the lease must still be this PC's, unchanged since the last
+/// pass, or the other PCs' latest events could look like leftovers.
+fn lease_still_mine(app: &AppHandle) -> Result<(), String> {
+    let Some(server) = crate::live_run::lease_server(app)? else { return Ok(()) };
+    let device = with_conn(app, |c| Ok(db::get_setting(c, crate::sync::K_DEVICE)?.unwrap_or_default())).map_err(err)?;
+    let taken = server.take(&device, lease::SECONDS);
+    if with_conn(app, |c| Ok(lease::still_held(c, taken, &device))).map_err(err)? {
+        Ok(())
+    } else {
+        Err("Another device took over your calendar. Try Clean up after the next sync.".into())
+    }
+}
+
+/// Lets this PC's lease go (Google disconnected here, or the calendar removed), so another PC
+/// takes it on its next pass rather than in 5 minutes.
+fn release_lease(app: &AppHandle) {
+    if let Ok(Some(server)) = crate::live_run::lease_server(app) {
+        let device = shared(app).db.locked().query_row("SELECT value FROM settings WHERE key = 'device_id'", [], |r| r.get::<_, String>(0)).unwrap_or_default();
+        let _ = server.release(&device);
+    }
+    *shared(app).gcal.role.locked() = None;
+}
+
+/// Without the lease: the calendar list and your other calendars' events for Week, read only.
+/// Nothing is made in Google, not even the Sanctum calendar.
+fn read_only(app: &AppHandle, api: &Api) -> Result<(), Fail> {
+    let list = api.calendar_list()?;
+    let saved = with_conn(app, |c| db::get_setting(c, sync::K_SANCTUM))?;
+    let has = |id: &str| list.iter().any(|c| c["id"].as_str() == Some(id));
+    let sanctum = saved.filter(|id| has(id)).or_else(|| {
+        list.iter()
+            .find(|c| c["description"].as_str() == Some(sync::SANCTUM_DESCRIPTION) && c["accessRole"].as_str() == Some("owner"))
+            .and_then(|c| c["id"].as_str().map(str::to_string))
+    });
+    with_conn(app, |c| {
+        if let Some(id) = &sanctum {
+            db::set_setting(c, sync::K_SANCTUM, id)?;
+        }
+        sync::upsert_calendars(c, &list, sanctum.as_deref())
+    })?;
+    refresh_windows(app, api)
 }
 
 /// One sync pass. Returns true if edits made in Google changed local items.
-fn cycle(app: &AppHandle, api: &Api) -> Result<bool, Fail> {
+fn cycle(app: &AppHandle, api: &Api, hold: Option<&Hold>) -> Result<bool, Fail> {
+    with_conn(app, sync::claim_links)?;
     let (sanctum, tz) = ensure_calendars(app, api)?;
-    push(app, api, &sanctum, &tz)?;
+    push(app, api, &sanctum, &tz, hold)?;
     let changed = pull(app, api, &sanctum)?;
     refresh_windows(app, api)?;
     Ok(changed)
@@ -314,11 +501,14 @@ fn ensure_calendars(app: &AppHandle, api: &Api) -> Result<(String, String), Fail
     Ok((sanctum, tz))
 }
 
-fn push(app: &AppHandle, api: &Api, sanctum: &str, tz: &str) -> Result<(), Fail> {
+fn push(app: &AppHandle, api: &Api, sanctum: &str, tz: &str, hold: Option<&Hold>) -> Result<(), Fail> {
     for (ids, job) in with_conn(app, sync::pending)? {
+        if let Some(h) = hold {
+            h.keep(app)?;
+        }
         match push_job(app, api, sanctum, tz, &job) {
-            // Offline, signed out, or a stale token: keep the job and stop for now.
-            Err(e @ (Fail::Api(ApiError::Offline | ApiError::Unauthorized) | Fail::Reconnect | Fail::Replaced)) => return Err(e),
+            // Offline, busy, signed out, or a stale token: keep the job and stop for now.
+            Err(e @ (Fail::Api(ApiError::Offline | ApiError::Busy | ApiError::Unauthorized) | Fail::Reconnect | Fail::Replaced)) => return Err(e),
             // Google refused this one; drop it so it can't block the rest.
             Err(e) => eprintln!("gcal: dropped {job:?}: {e}"),
             Ok(()) => {}
@@ -332,7 +522,10 @@ fn etag_of(v: &Value) -> (String, String) {
     (v["id"].as_str().unwrap_or_default().to_string(), v["etag"].as_str().unwrap_or_default().to_string())
 }
 
-/// Patches the event, or creates it if it's missing (deleted in Google, or never pushed).
+/// Patches the event, or creates it if it's missing (deleted in Google, or never pushed). Before
+/// creating, an event already tagged with the item's sync id is used instead: one the last
+/// holder made whose link hadn't arrived, or one an insert made before its reply was lost
+/// (reviews F1, F5).
 fn upsert(api: &Api, sanctum: &str, event_id: Option<&str>, body: &Value) -> Result<Value, Fail> {
     if let Some(id) = event_id {
         match api.patch_event(sanctum, id, body) {
@@ -341,7 +534,30 @@ fn upsert(api: &Api, sanctum: &str, event_id: Option<&str>, body: &Value) -> Res
             Err(e) => return Err(e.into()),
         }
     }
+    if let Some(tag) = body["extendedProperties"]["private"]["sanctum"].as_str().filter(|t| synced_tag(t)) {
+        let found = api.list_events(sanctum, &[("privateExtendedProperty", format!("sanctum={tag}"))])?;
+        if let Some(id) = tagged_event(&found.items) {
+            match api.patch_event(sanctum, &id, body) {
+                Ok(v) => return Ok(v),
+                Err(ApiError::NotFound | ApiError::Gone) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+    }
     Ok(api.insert_event(sanctum, body)?)
+}
+
+/// A tag by sync id ("todo:<32 hex>"), the same on every PC; old "todo:<n>" tags aren't.
+fn synced_tag(tag: &str) -> bool {
+    tag.split_once(':').is_some_and(|(_, sid)| sid.len() == 32 && sid.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// The live event among those found by tag: not cancelled, and a series itself, not one day of it.
+fn tagged_event(items: &[Value]) -> Option<String> {
+    items
+        .iter()
+        .find(|i| i["status"].as_str() != Some("cancelled") && i["recurringEventId"].is_null())
+        .and_then(|i| i["id"].as_str().map(str::to_string))
 }
 
 fn push_job(app: &AppHandle, api: &Api, sanctum: &str, tz: &str, job: &Job) -> Result<(), Fail> {
@@ -355,14 +571,15 @@ fn push_job(app: &AppHandle, api: &Api, sanctum: &str, tz: &str, job: &Job) -> R
                     api.delete_event(sanctum, ev)?;
                     with_conn(app, |c| sync::forget_series(c, sanctum, ev))?;
                 }
-                return with_conn(app, |c| sync::set_routine_link(c, r.id, None, None));
+                return with_conn(app, |c| sync::set_routine_link(c, r.id, None, None)).map(|_| ());
             }
             let today = with_conn(app, |c| Ok(sync::today(c)))?;
             let start = sync::first_on_or_after(r.start_date.as_deref().unwrap_or(&today), r.days_mask);
             let Some(body) = sync::routine_body(&r, &start, tz) else { return Ok(()) };
             let v = upsert(api, sanctum, r.event_id.as_deref(), &body)?;
             let (ev, etag) = etag_of(&v);
-            with_conn(app, |c| sync::set_routine_link(c, r.id, Some((&ev, &etag)), Some(&start)))
+            let linked = with_conn(app, |c| sync::set_routine_link(c, r.id, Some((&ev, &etag)), Some(&start)))?;
+            orphan(api, sanctum, linked, &ev)
         }
         Job::Todo(id) => {
             let Some(t) = with_conn(app, |c| sync::push_todo(c, *id))? else { return Ok(()) };
@@ -370,12 +587,13 @@ fn push_job(app: &AppHandle, api: &Api, sanctum: &str, tz: &str, job: &Job) -> R
                 if let Some(ev) = &t.event_id {
                     api.delete_event(sanctum, ev)?;
                 }
-                return with_conn(app, |c| sync::set_todo_link(c, t.id, None));
+                return with_conn(app, |c| sync::set_todo_link(c, t.id, None)).map(|_| ());
             }
             let Some(body) = sync::todo_body(&t, tz) else { return Ok(()) };
             let v = upsert(api, sanctum, t.event_id.as_deref(), &body)?;
             let (ev, etag) = etag_of(&v);
-            with_conn(app, |c| sync::set_todo_link(c, t.id, Some((&ev, &etag))))
+            let linked = with_conn(app, |c| sync::set_todo_link(c, t.id, Some((&ev, &etag))))?;
+            orphan(api, sanctum, linked, &ev)
         }
         Job::Check(id, date) => {
             let Some(r) = with_conn(app, |c| sync::push_routine(c, *id))? else { return Ok(()) };
@@ -389,6 +607,18 @@ fn push_job(app: &AppHandle, api: &Api, sanctum: &str, tz: &str, job: &Job) -> R
             Ok(())
         }
         Job::Delete(ev) => Ok(api.delete_event(sanctum, ev)?),
+    }
+}
+
+/// The item was deleted here while its event was being made (review F6): its delete found no
+/// event to queue, so the event goes now.
+fn orphan(api: &Api, sanctum: &str, linked: bool, ev: &str) -> Result<(), Fail> {
+    if linked || ev.is_empty() {
+        return Ok(());
+    }
+    match api.delete_event(sanctum, ev) {
+        Ok(()) | Err(ApiError::NotFound | ApiError::Gone) => Ok(()),
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -407,6 +637,8 @@ fn pull(app: &AppHandle, api: &Api, sanctum: &str) -> Result<bool, Fail> {
     with_conn(app, |c| {
         let mut changed = false;
         for item in &page.items {
+            // Linked first, so an event made by the last holder is edited, not made again.
+            changed |= sync::adopt(c, item)?;
             changed |= sync::apply_remote(c, item)?;
         }
         if let Some(t) = &page.next_sync_token {
@@ -503,6 +735,7 @@ pub fn gcal_cancel_connect(app: AppHandle) {
 }
 
 pub fn sign_out(app: &AppHandle) -> Result<Status, String> {
+    release_lease(app);
     if let Some(t) = secret::load() {
         oauth::revoke(&http(), &t);
     }
@@ -525,7 +758,18 @@ pub async fn gcal_disconnect(app: AppHandle) -> Result<Status, String> {
 /// Deletes the Sanctum calendar from Google, then signs out.
 #[tauri::command]
 pub async fn gcal_remove_calendar(app: AppHandle) -> Result<Status, String> {
-    tauri::async_runtime::spawn_blocking(move || remove_calendar(&app)).await.map_err(err)?
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = shared(&app);
+        let syncs = crate::vault::owner().is_some();
+        let (role, holder) = (s.gcal.role.locked().clone(), s.gcal.holder_name.locked().clone());
+        remove_allowed(role.as_ref(), syncs, holder.as_deref())?;
+        if syncs {
+            lease_still_mine(&app)?;
+        }
+        remove_calendar(&app)
+    })
+    .await
+    .map_err(err)?
 }
 
 /// Blocking: also Start over's first step, which stops if Google can't be reached.
@@ -539,6 +783,106 @@ pub fn remove_calendar(app: &AppHandle) -> Result<Status, String> {
     }
     with_conn(app, sync::unlink_all).map_err(err)?;
     sign_out(app)
+}
+
+const SYNCING: &str = "Sanctum is syncing. Try again in a moment.";
+
+/// A reader lets its queue go only when another PC surely writes. A lease that couldn't be
+/// checked may still be this PC's: its waiting pushes stay for the next pass (review F2).
+pub(crate) fn lets_queue_go(r: &Reader) -> bool {
+    !matches!(r, Reader::Unchecked(_))
+}
+
+/// Removing the Sanctum calendar deletes it for every PC that shares it, so on a PC that syncs
+/// it runs only where the calendar is written from (review F4).
+pub(crate) fn remove_allowed(role: Option<&Role>, syncs: bool, holder: Option<&str>) -> Result<(), String> {
+    if !syncs {
+        return Ok(());
+    }
+    match role {
+        Some(Role::Holder { .. } | Role::Alone) => Ok(()),
+        Some(Role::Reader(Reader::Other(_))) => Err(format!("{} syncs your calendar. Remove it there.", holder.unwrap_or("Another device"))),
+        Some(Role::Reader(Reader::OtherAccount)) => Err("This device uses a different Google account than your other devices.".into()),
+        _ => Err(SYNCING.into()),
+    }
+}
+
+/// A debug build keeps its own database on the same Google account, so the installed app's
+/// events would all look like leftovers to it.
+const DEV_BUILD: &str = "Clean up runs only in an installed Sanctum. This build keeps its own data.";
+
+/// Clean up and the lease (3.5d): on a PC that syncs with others, it runs only on the one holding
+/// the lease, and only while tasks and routines sync, or the others' events would look like
+/// leftovers.
+fn clean_up_here(app: &AppHandle) -> Result<(), String> {
+    let s = shared(app);
+    let role = s.gcal.role.locked().clone();
+    let syncs = crate::vault::owner().is_some();
+    let focus_off = status(app).focus_off;
+    let holder = s.gcal.holder_name.locked().clone();
+    clean_up_allowed(role.as_ref(), syncs, focus_off, holder.as_deref())
+}
+
+pub(crate) fn clean_up_allowed(role: Option<&Role>, syncs: bool, focus_off: bool, holder: Option<&str>) -> Result<(), String> {
+    match role {
+        Some(Role::Reader(Reader::Other(_))) => Err(format!("{} syncs your calendar. Run Clean up there.", holder.unwrap_or("Another device"))),
+        Some(Role::Reader(Reader::OtherAccount)) => Err("This device uses a different Google account than your other devices.".into()),
+        Some(Role::Reader(Reader::Unchecked(_))) => Err(SYNCING.into()),
+        None if syncs => Err(SYNCING.into()),
+        _ if focus_off => Err("Clean up waits while Focus and planning doesn't sync: your other devices' events would look like leftovers.".into()),
+        _ => Ok(()),
+    }
+}
+
+/// The Sanctum calendar's leftovers right now, read from a full listing. The caller holds the
+/// calendar's turn, so no sync is mid-push.
+fn leftovers(app: &AppHandle) -> Result<(String, Vec<sync::Leftover>), String> {
+    if cfg!(debug_assertions) {
+        return Err(DEV_BUILD.into());
+    }
+    clean_up_here(app)?;
+    lease_still_mine(app)?;
+    let sanctum = with_conn(app, |c| db::get_setting(c, sync::K_SANCTUM)).map_err(err)?.ok_or("Sanctum hasn't made its calendar yet.")?;
+    let page = with_api(app, |api| Ok(api.list_events(&sanctum, &[])?)).map_err(err)?;
+    let found = with_conn(app, |c| sync::orphans(c, &page.items)).map_err(err)?;
+    Ok((sanctum, found))
+}
+
+/// Setup › Google Calendar › Clean up (2026-11-30): what would be removed, for the confirm.
+#[tauri::command]
+pub async fn gcal_leftovers(app: AppHandle) -> Result<Vec<sync::Leftover>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let turn = Turn::take(&app).ok_or(SYNCING)?;
+        let found = leftovers(&app).map(|(_, found)| found);
+        drop(turn);
+        shared(&app).gcal.wake();
+        found
+    })
+    .await
+    .map_err(err)?
+}
+
+/// Removes the confirmed leftovers that are still leftovers: the calendar is read again, so an
+/// event linked since the confirm opened stays. Returns how many were removed.
+#[tauri::command]
+pub async fn gcal_remove_leftovers(app: AppHandle, ids: Vec<String>) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let turn = Turn::take(&app).ok_or(SYNCING)?;
+        let removed = (|| {
+            let (sanctum, now) = leftovers(&app)?;
+            let doomed: Vec<String> = now.into_iter().map(|l| l.id).filter(|id| ids.contains(id)).collect();
+            for id in &doomed {
+                with_api(&app, |api| Ok(api.delete_event(&sanctum, id)?)).map_err(err)?;
+            }
+            Ok::<_, String>(doomed.len())
+        })();
+        drop(turn);
+        // A sync that found the calendar busy runs now, whatever happened here.
+        shared(&app).gcal.wake();
+        removed
+    })
+    .await
+    .map_err(err)?
 }
 
 #[tauri::command]
@@ -674,6 +1018,48 @@ pub fn gcal_open(app: AppHandle, url: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clean_up_runs_only_on_the_holder_while_tasks_sync() {
+        let other = Role::Reader(Reader::Other("b".repeat(32)));
+        assert_eq!(clean_up_allowed(Some(&other), true, false, Some("Desktop")).unwrap_err(), "Desktop syncs your calendar. Run Clean up there.");
+        assert!(clean_up_allowed(Some(&Role::Reader(Reader::OtherAccount)), true, false, None).is_err());
+        assert!(clean_up_allowed(None, true, false, None).is_err(), "not known yet");
+        assert!(clean_up_allowed(Some(&Role::Holder { fresh: false }), true, true, None).unwrap_err().contains("Focus and planning"));
+        assert!(clean_up_allowed(Some(&Role::Holder { fresh: false }), true, false, None).is_ok());
+        assert!(clean_up_allowed(None, false, false, None).is_ok(), "a PC on its own, as before");
+        assert!(clean_up_allowed(Some(&Role::Alone), false, false, None).is_ok());
+    }
+
+    #[test]
+    fn only_a_known_other_writer_makes_a_reader_drop_its_queue() {
+        assert!(!lets_queue_go(&Reader::Unchecked("offline".into())));
+        assert!(lets_queue_go(&Reader::Other("b".repeat(32))));
+        assert!(lets_queue_go(&Reader::OtherAccount));
+    }
+
+    #[test]
+    fn removing_the_calendar_runs_only_where_it_is_written_from() {
+        let other = Role::Reader(Reader::Other("b".repeat(32)));
+        assert_eq!(remove_allowed(Some(&other), true, Some("Desktop")).unwrap_err(), "Desktop syncs your calendar. Remove it there.");
+        assert!(remove_allowed(None, true, None).is_err(), "not known yet");
+        assert!(remove_allowed(Some(&Role::Reader(Reader::Unchecked("x".into()))), true, None).is_err());
+        assert!(remove_allowed(Some(&Role::Holder { fresh: false }), true, None).is_ok());
+        assert!(remove_allowed(None, false, None).is_ok(), "a PC on its own, as before");
+    }
+
+    #[test]
+    fn an_insert_reuses_an_event_already_tagged_with_the_item() {
+        assert!(synced_tag(&format!("todo:{}", "a".repeat(32))));
+        assert!(!synced_tag("todo:12"));
+        let items = vec![
+            serde_json::json!({ "id": "gone", "status": "cancelled" }),
+            serde_json::json!({ "id": "day", "recurringEventId": "series" }),
+            serde_json::json!({ "id": "live", "status": "confirmed" }),
+        ];
+        assert_eq!(tagged_event(&items).as_deref(), Some("live"));
+        assert_eq!(tagged_event(&items[..2]), None);
+    }
 
     #[test]
     fn a_sync_pass_stops_writing_once_the_data_is_swapped() {

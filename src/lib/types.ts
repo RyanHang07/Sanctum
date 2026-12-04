@@ -382,6 +382,24 @@ export interface GcalStatus {
   connecting: boolean;
   lastSyncAt: number | null;
   error: string | null;
+  /** Another of your devices writes to Google (it holds the calendar lease): its name. */
+  syncedBy: string | null;
+  /** This device's Google account isn't the one your other devices sync with. */
+  otherAccount: boolean;
+  /** Focus and planning doesn't sync: only this device's items reach Google, and Clean up waits. */
+  focusOff: boolean;
+  /** Couldn't check which device writes to Google (offline, signed out): this one only reads for now. */
+  unchecked: boolean;
+}
+
+/** An event Sanctum made on its calendar that nothing in Sanctum links to anymore (2026-11-30). */
+export interface GcalLeftover {
+  id: string;
+  title: string;
+  /** Local start: "YYYY-MM-DD", and "HH:MM" unless all-day. */
+  date: string | null;
+  time: string | null;
+  repeats: boolean;
 }
 
 export interface GcalCalendar {
@@ -544,6 +562,91 @@ export interface StatsOverview {
 }
 
 /** The optional Sanctum account (src-tauri/src/cloud.rs, SPEC 4.6). */
+/** A PC on the account (Setup › Devices, sync phase 2). */
+export interface SyncDevice {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string;
+  /** Removing another PC now would leave this one to join again with a code (no key published yet). */
+  needsCode: boolean;
+}
+
+/** What Setup shows about sync on this PC (live_run.rs Status, decided 2026-12-02). */
+/**
+ * Another device's seal, as this device shows it (live_seal.rs, plan 3.5f). Every time is on this
+ * device's clock: a skewed clock on either side doesn't move the countdown. Show only.
+ */
+export interface RemoteSeal {
+  deviceId: string;
+  deviceName: string;
+  syncId: string;
+  profileName: string;
+  startedAt: number;
+  /** Time left when this device read the note; idle holds it still. */
+  remainingMs: number;
+  /** Focus so far when this device read the note. */
+  focusMs: number;
+  idle: boolean;
+  readAt: number;
+  /** When the note was written. Not refreshed in 3 minutes, it's ignored. */
+  writtenAt: number;
+}
+
+export interface SyncStatus {
+  lastSyncedAt: number | null;
+  /** Changes from other PCs waiting for this PC's seal or quiet window to end. */
+  held: number;
+  /** Sync can't go on until you act (sign in again, catch up, join again): the sidebar shows a dot. */
+  needsYou: string | null;
+  /** A passing problem, such as being offline; the next pass tries again. */
+  error: string | null;
+  /** Away past compaction: nothing syncs until this PC catches up. */
+  catchUp: boolean;
+  /** Batches from other devices this one couldn't open and skipped, since Sanctum started. */
+  skipped: number;
+}
+
+/** After removing a PC. */
+export interface RemovedPc {
+  /** A vault made before key pairs gets a new recovery key with its first removal, shown once. */
+  recoveryKey: string | null;
+  /** PCs that didn't get the new key and join again with a code. */
+  cutOff: string[];
+}
+
+export interface DevicesStatus {
+  signedIn: boolean;
+  /** This PC holds the account's sync key. */
+  syncing: boolean;
+  /** The account syncs somewhere, so this PC joins rather than starts. */
+  accountSyncs: boolean;
+  thisPc: string;
+  thisId: string;
+  devices: SyncDevice[];
+  /** Categories switched off for the whole account, as stored ("focus", "history", ...). */
+  off: string[];
+  error: string | null;
+}
+
+/** What this PC holds now, for the join screen. */
+export interface JoinCounts {
+  routines: number;
+  todos: number;
+  trackers: number;
+  notes: number;
+  journalDays: number;
+  sessions: number;
+}
+
+export type JoinState = { state: "waiting" } | { state: "ready"; from: string; madeAt: number; counts: JoinCounts; empty: boolean } | { state: "none" };
+export type OfferState = { state: "waiting" } | { state: "sent"; name: string } | { state: "wrong"; name: string } | { state: "expired" } | { state: "none" };
+
+/** After an email-and-password call: signed in, or waiting for the 6-digit code (phase 2.5). */
+export type PasswordStep = { step: "signedIn" } | { step: "code" };
+/** What an emailed code is for: confirming a new account, or setting a new password. */
+export type CodePurpose = "confirm" | "reset";
+
 export interface CloudStatus {
   /** The build has a Supabase project (docs/self-hosting.md). */
   configured: boolean;

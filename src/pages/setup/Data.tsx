@@ -11,6 +11,13 @@ import { StartOverRows } from "./About";
 // database, and restore a backup. Everything lands in Documents\Sanctum. The danger zone
 // (start over, delete the account) closes the section, together and last.
 
+/**
+ * What Sanctum's server learns from sync besides ciphertext (plan 3.1, 3.5f): each device's live
+ * seal note tells it when seals start and end, much as it sees when changes are sent.
+ */
+export const SERVER_LINE =
+  "Sync sends only encrypted data. The server also sees each device's name, when it last synced, the size and time of each change, and when seals start and end.";
+
 function size(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -21,7 +28,7 @@ function when(ms: number): string {
   return new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-export function DataSection({ reload = () => window.location.reload() }: { reload?: () => void }) {
+export function DataSection({ reload = () => window.location.reload(), titled = false }: { reload?: () => void; titled?: boolean }) {
   const sealed = useStore((s) => s.appState === "sealed");
   const notice = useStore((s) => s.showNotice);
   const [last, setLast] = useState<FileInfo | null>(null);
@@ -82,7 +89,7 @@ export function DataSection({ reload = () => window.location.reload() }: { reloa
   return (
     <Section
       title="Your Data"
-      titled={false}
+      titled={titled}
       action={
         <Button variant="quiet" size="sm" onClick={() => void native.dataReveal("").catch(() => undefined)}>
           Open folder
@@ -138,7 +145,7 @@ export function DataSection({ reload = () => window.location.reload() }: { reloa
               </div>
               {confirm === b.path ? (
                 <div className="flex items-center gap-2 rounded-control border border-line-input bg-raised px-3 py-2">
-                  <span className="grow text-meta text-text-2">Everything on this PC becomes this backup. What's here now is backed up first.</span>
+                  <span className="grow text-meta text-text-2">Everything on this device becomes this backup. What's here now is backed up first.</span>
                   <Button variant="ghost" size="sm" onClick={() => setConfirm(null)}>
                     Cancel
                   </Button>
@@ -151,6 +158,9 @@ export function DataSection({ reload = () => window.location.reload() }: { reloa
           ))}
         </div>
       ) : null}
+      <Row label="On Sanctum's server" hint={SERVER_LINE}>
+        {null}
+      </Row>
     </Section>
   );
 }
@@ -159,7 +169,7 @@ export function DataSection({ reload = () => window.location.reload() }: { reloa
  * The danger zone: Start over and Delete account, side by side at the very end of Your Data.
  * Delete account shows only while this PC is signed in.
  */
-export function DangerZone({ reload = () => window.location.reload() }: { reload?: () => void }) {
+export function DangerZone({ reload = () => window.location.reload(), withAccount = true }: { reload?: () => void; withAccount?: boolean }) {
   const [cloud, setCloud] = useState<CloudStatus | null>(null);
   const load = () => void native.cloudStatus().then(setCloud, () => setCloud(null));
   useEffect(load, []);
@@ -167,7 +177,8 @@ export function DangerZone({ reload = () => window.location.reload() }: { reload
   return (
     <Section title="Danger Zone" className="border-danger-line">
       <StartOverRows reload={reload} />
-      {signedIn ? <DeleteAccount onDone={load} /> : null}
+      {/* Regrouped, Delete account ends My Account instead (phase 2.5). */}
+      {withAccount && signedIn ? <DeleteAccount onDone={load} /> : null}
     </Section>
   );
 }

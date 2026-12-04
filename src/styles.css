@@ -69,6 +69,8 @@
     ::before,
     ::after {
       animation-duration: 1ms !important;
+      /* An endless loop (a spinner) plays once and stops, instead of flickering at 1ms a turn. */
+      animation-iteration-count: 1 !important;
       transition-duration: 1ms !important;
     }
   }
@@ -114,41 +116,34 @@
 html[data-window-hidden] .loop,
 html[data-window-hidden] .mark-breathe { animation-play-state: paused; }
 
-/* Sanctum held page (design/screens/HeldPage.dc.html): torii build, staggered rise. */
+/* The torii build (design/screens/HeldPage.dc.html), for the animated mark. Its lengths are
+   authored beats; its curves are the motion tokens (src/theme/extra.json). */
 @keyframes held-leg { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes held-beam { from { opacity: 0; transform: translateY(-4px) scaleX(0.6); } to { opacity: 1; transform: none; } }
 @keyframes held-nuki { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes held-key { 0% { opacity: 0; transform: translateY(-5px) scale(0.7); } 60% { opacity: 1; transform: translateY(0.6px) scale(1.04); } 100% { opacity: 1; transform: none; } }
 @keyframes held-ring { from { opacity: 0.55; transform: scale(0.4); } to { opacity: 0; transform: scale(2.6); } }
-@keyframes held-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
-.held-leg { transform-box: fill-box; transform-origin: bottom; animation: held-leg 0.5s cubic-bezier(0.3, 0.8, 0.2, 1) both; }
+.held-leg { transform-box: fill-box; transform-origin: bottom; animation: held-leg 0.5s theme(transitionTimingFunction.settle) both; }
 .held-leg-2 { animation-delay: 0.08s; }
-.held-beam { transform-box: fill-box; transform-origin: center; animation: held-beam 0.5s 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.held-nuki { transform-box: fill-box; transform-origin: center; animation: held-nuki 0.4s 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.held-key { transform-box: fill-box; transform-origin: center; animation: held-key 0.5s 0.95s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.held-beam { transform-box: fill-box; transform-origin: center; animation: held-beam 0.5s 0.35s theme(transitionTimingFunction.settle) both; }
+.held-nuki { transform-box: fill-box; transform-origin: center; animation: held-nuki theme(transitionDuration.glide) 0.6s theme(transitionTimingFunction.settle) both; }
+.held-key { transform-box: fill-box; transform-origin: center; animation: held-key 0.5s 0.95s theme(transitionTimingFunction.seat) both; }
 /* Two rings pulse out from the keyhole, timed with the chime (SPEC 4.0.2). */
-.held-ring { transform-box: fill-box; transform-origin: center; animation: held-ring 1.4s 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.held-ring { transform-box: fill-box; transform-origin: center; animation: held-ring 1.4s 1.2s theme(transitionTimingFunction.glide) both; }
 .held-ring-2 { animation-delay: 1.45s; }
-.held-r1 { animation: held-rise 0.8s 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.held-r2 { animation: held-rise 0.8s 1.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.held-r3 { animation: held-rise 0.8s 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
 /* Logo motion (design/screens/LogoMotion.dc.html): the sealed idle pulse and the boot splash. */
-.mark-breathe { transform-box: fill-box; transform-origin: center; animation: mark-breathe 3.2s ease-in-out infinite; }
-.splash-word { animation: splash-word 0.9s 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.splash-out { animation: splash-out 0.35s 2.2s ease-in forwards; }
+.mark-breathe { transform-box: fill-box; transform-origin: center; animation: mark-breathe theme(transitionDuration.breathe) theme(transitionTimingFunction.drift) infinite; }
+.splash-word { animation: splash-word 0.9s 1.3s theme(transitionTimingFunction.glide) both; }
+.splash-out { animation: splash-out 0.35s 2.2s theme(transitionTimingFunction.exit) forwards; }
 @media (prefers-reduced-motion: reduce) {
   .mark-breathe { animation: none; }
 }
 
-/* Subtle transitions (decided 2026-09-30): pages and tabs rise in, checkboxes pop when ticked,
-   list rows ease in. 120-180ms, and the reduced-motion rule above shortens them to nothing. */
-@keyframes page-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+/* A checkbox pops when ticked; the reduced-motion rule above shortens it to nothing. (Pages and
+   rows rise in through GSAP now: src/lib/gsap.ts RISE_*.) */
 @keyframes check-pop { 0% { transform: scale(0.8); } 60% { transform: scale(1.1); } 100% { transform: scale(1); } }
-@keyframes row-in { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
-.page-in { animation: page-in 180ms cubic-bezier(0.2, 0, 0, 1) both; }
-.row-in { animation: row-in 160ms cubic-bezier(0.2, 0, 0, 1) both; }
 
 /* Notes and journal (v0.2): the block editor. Every color is a token. */
 @layer components {
@@ -183,12 +178,12 @@ html[data-window-hidden] .mark-breathe { animation-play-state: paused; }
   .note-doc ul[data-type="taskList"] > li input[type="checkbox"] {
     appearance: none; margin: 0; display: grid; place-content: center; width: 16px; height: 16px; box-sizing: border-box; cursor: pointer;
     border: 1.5px solid theme(colors.check-line); border-radius: 4px; background: transparent;
-    transition: background-color 120ms, border-color 120ms;
+    transition: background-color theme(transitionDuration.ui) theme(transitionTimingFunction.ui), border-color theme(transitionDuration.ui) theme(transitionTimingFunction.ui);
   }
   .note-doc ul[data-type="taskList"] > li input[type="checkbox"]:hover { border-color: theme(colors.muted); }
   .note-doc ul[data-type="taskList"] > li input[type="checkbox"]:checked {
     background: theme(colors.sealed.DEFAULT); border: 1px solid theme(colors.sealed.DEFAULT);
-    animation: check-pop 180ms cubic-bezier(0.2, 0, 0, 1);
+    animation: check-pop theme(transitionDuration.enter) theme(transitionTimingFunction.ui);
   }
   .note-doc ul[data-type="taskList"] > li input[type="checkbox"]:checked:hover { border-color: theme(colors.sealed.DEFAULT); filter: brightness(1.1); }
   .note-doc ul[data-type="taskList"] > li input[type="checkbox"]:checked::after {
@@ -220,7 +215,7 @@ html[data-window-hidden] .mark-breathe { animation-play-state: paused; }
   /* Toggles (details). */
   .note-doc div[data-type="details"] { display: flex; gap: 6px; }
   .note-doc div[data-type="details"] > button { flex: none; width: 18px; height: 22px; display: grid; place-content: center; color: theme(colors.muted); background: none; border: 0; cursor: pointer; }
-  .note-doc div[data-type="details"] > button::before { content: "▸"; transition: transform 150ms; }
+  .note-doc div[data-type="details"] > button::before { content: "▸"; transition: transform theme(transitionDuration.ui) theme(transitionTimingFunction.ui); }
   .note-doc div[data-type="details"].is-open > button::before { transform: rotate(90deg); }
   .note-doc div[data-type="details"] > div { flex: 1; min-width: 0; }
   .note-doc div[data-type="details"]:not(.is-open) div[data-type="detailsContent"] { display: none; }
@@ -231,7 +226,7 @@ html[data-window-hidden] .mark-breathe { animation-play-state: paused; }
   /* Images: never wider than the note, softly rounded, a cobalt ring and corner handles when picked. */
   .note-doc img { display: block; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid theme(colors.line); }
   .note-doc [data-resize-wrapper] { max-width: 100%; }
-  .note-doc [data-resize-handle] { width: 10px; height: 10px; border-radius: 3px; background: theme(colors.sealed.DEFAULT); border: 2px solid theme(colors.panel); opacity: 0; transition: opacity 120ms; }
+  .note-doc [data-resize-handle] { width: 10px; height: 10px; border-radius: 3px; background: theme(colors.sealed.DEFAULT); border: 2px solid theme(colors.panel); opacity: 0; transition: opacity theme(transitionDuration.ui) theme(transitionTimingFunction.ui); }
   .note-doc [data-resize-wrapper]:hover [data-resize-handle], .note-doc [data-picked] [data-resize-handle] { opacity: 1; }
   /* Picked: a ring, only while it's the selection (see markPickedImage). */
   .note-doc [data-resize-container].ProseMirror-selectednode, .note-doc img.ProseMirror-selectednode { outline: none; }
@@ -242,7 +237,7 @@ html[data-window-hidden] .mark-breathe { animation-play-state: paused; }
 
 /* Motion (v0.2): a box pops as it's checked, skipped with reduced motion (the global rule above).
    The glow ring and the goal shimmer went with the flat look (theme audit, 2026-11-17). */
-.check-pop[aria-checked="true"] { animation: check-pop 180ms cubic-bezier(0.2, 0, 0, 1); }
+.check-pop[aria-checked="true"] { animation: check-pop theme(transitionDuration.enter) theme(transitionTimingFunction.ui); }
 
 /* ---- Focus ring (redesign F5, 2026-11-15; design critique finding 6) --------------------------
    One keyboard focus style for every control, in the accent token, so it reads on light and dark
@@ -271,3 +266,11 @@ html[data-window-hidden] .mark-breathe { animation-play-state: paused; }
   outline: none;
 }
 /* ---- end focus ring ---- */
+
+/* The fading copy of a closed overlay (src/lib/exitFade.tsx) shows its last frame as it was: no
+   rise-in replayed, no transition. */
+.exit-ghost,
+.exit-ghost * {
+  animation: none !important;
+  transition: none !important;
+}

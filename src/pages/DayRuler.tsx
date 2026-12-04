@@ -55,8 +55,8 @@ export function DayRuler({ minutes, goal }: { minutes: number; goal: number }) {
         run(() =>
           gsap
             .timeline({ id: "tick-cross" })
-            .fromTo(`[data-tick-light="${crossed}"]`, { opacity: 0 }, { opacity: 1, duration: 0.12, ease: "none" }, DUR.glide * 0.7)
-            .to(`[data-tick-light="${crossed}"]`, { opacity: 0, duration: 0.6, ease: "power2.out" }),
+            .fromTo(`[data-tick-light="${crossed}"]`, { opacity: 0 }, { opacity: 1, duration: DUR.ui, ease: EASE.ui }, DUR.glide * 0.7)
+            .to(`[data-tick-light="${crossed}"]`, { opacity: 0, duration: DUR.moment, ease: EASE.settle }),
         );
       }
     },

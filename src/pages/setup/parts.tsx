@@ -24,8 +24,9 @@ export function Section({
   return (
     <section aria-label={title} className={`overflow-hidden rounded-panel border border-line bg-panel ${className}`}>
       {titled ? (
-        <div className="flex h-10 items-center justify-between border-b border-line px-[14px]">
-          <h2 className="m-0 text-body font-semibold">{title}</h2>
+        // At least the 40px row; a title or action that wraps on a narrow window gets room above and below.
+        <div className="flex min-h-10 items-center justify-between gap-3 border-b border-line px-[14px] py-2 leading-snug">
+          <h2 className="m-0 text-body font-semibold leading-snug">{title}</h2>
           {action}
         </div>
       ) : action ? (
@@ -38,10 +39,13 @@ export function Section({
   );
 }
 
-/** One setting: a body-size label, at most a short one-line hint, and its control. */
-export function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/**
+ * One setting: a body-size label, at most a short one-line hint, and its control. `top` lines the
+ * control up with the label instead of the middle, for a value beside a hint that may wrap.
+ */
+export function Row({ label, hint, top = false, children }: { label: string; hint?: string; top?: boolean; children: ReactNode }) {
   return (
-    <div className={`flex items-center gap-[10px] border-b border-line-soft px-[14px] py-[6px] last:border-b-0 ${hint ? "min-h-12" : "min-h-11"}`}>
+    <div className={`flex ${top ? "items-baseline" : "items-center"} gap-[10px] border-b border-line-soft px-[14px] py-[6px] last:border-b-0 ${hint ? "min-h-12" : "min-h-11"}`}>
       <span className="flex min-w-0 grow flex-col gap-[2px]">
         <span className="text-body">{label}</span>
         {hint ? <span className="text-meta text-muted">{hint}</span> : null}
@@ -81,7 +85,8 @@ export function Cascade({ children }: { children: ReactNode }) {
     if (!el || done.current) return;
     done.current = true;
     // Every section's header and rows, top to bottom.
-    const rows = Array.from(el.querySelectorAll(":scope > section > *"));
+    // A section may sit in a named group (My Account's parts), one level down.
+    const rows = Array.from(el.querySelectorAll(":scope > section > *, :scope > [data-setup-section] > section > *"));
     if (!rows.length) return;
     run(() => gsap.timeline({ id: "setup-rows" }).fromTo(rows, RISE_FROM, { ...RISE_TO, stagger: RISE_STAGGER }));
   }, [run]);

@@ -73,6 +73,18 @@ describe("Odometer", () => {
     expect(strip(0).children[5].textContent).toBe("4");
   });
 
+  it("puts its baseline on its digits, and stays where it was inside a line of text", () => {
+    // Each window sinks by the 0.15em its bottom edge runs under the glyphs, so a label lined up on
+    // the figure sits level with the digits; the whole figure rises by the same amount, so a figure
+    // inside a sentence doesn't move (2026-12-03).
+    const { container } = render(<Odometer text="42m" />);
+    const root = container.querySelector("[data-odo]")!;
+    expect(root).toHaveClass("align-[-0.05em]");
+    const windows = root.querySelectorAll("[data-figure='new'] > span");
+    expect(windows.length).toBe(3);
+    windows.forEach((w) => expect(w).toHaveClass("align-[-0.15em]"));
+  });
+
   it("keeps cellY in step with the strip's 11 cells", () => {
     expect(cellY(11)).toBeCloseTo(-100);
   });

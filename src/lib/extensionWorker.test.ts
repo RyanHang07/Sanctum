@@ -61,7 +61,7 @@ describe("extension worker after a restart (v0.1.3)", () => {
     expect(fake.dynamic()).toEqual([]);
   });
 
-  it("lifts a seal whose time ran out while the PC was off", async () => {
+  it("lifts a seal whose time ran out while the device was off", async () => {
     const fake = fakeChrome({ stored: SEALED(Date.now() - 60 * 60_000), dnr: [{ id: 1 }], connectFails: true });
     await boot(fake);
     expect(fake.dynamic()).toEqual([]);

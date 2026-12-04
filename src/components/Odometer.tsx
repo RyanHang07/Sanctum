@@ -11,12 +11,15 @@ const isDigit = (c: string) => c >= "0" && c <= "9";
 
 /** A column's window: one digit tall, fading at its top and bottom edges. overflow-hidden, not
  *  clip: a hidden inline-block takes its bottom edge as its baseline, so the strip's last digit
- *  can't stretch the line it sits in. */
-const COL = "inline-block h-[1em] overflow-hidden [mask-image:linear-gradient(transparent,black_22%,black_78%,transparent)]";
+ *  can't stretch the line it sits in. That edge is 0.15em under the glyphs' own baseline (Geist's
+ *  metrics at line-height 1), so each window sits that much lower: the figure's baseline is then
+ *  its digits' baseline, and a label lined up on it sits level with them (2026-12-03). */
+const SINK = "align-[-0.15em]";
+const COL = `inline-block h-[1em] overflow-hidden ${SINK} [mask-image:linear-gradient(transparent,black_22%,black_78%,transparent)]`;
 const CELL = "block h-[1em] leading-none";
 /** A letter or space beside the digits: the same 1em hidden inline-block, so its baseline is its
  *  bottom edge too and every character in a figure sits on one line. */
-const CHAR = "inline-block h-[1em] overflow-hidden leading-none";
+const CHAR = `inline-block h-[1em] overflow-hidden leading-none ${SINK}`;
 
 function Column({ col, digit, direction }: { col: number; digit: number; direction: Direction }) {
   return (
@@ -124,7 +127,7 @@ export function Odometer({
   );
 
   return (
-    <span ref={root} data-odo className={`relative inline-grid align-[-0.2em] tabular-nums leading-none ${className}`}>
+    <span ref={root} data-odo className={`relative inline-grid align-[-0.05em] tabular-nums leading-none ${className}`}>
       <span className="sr-only">{text}</span>
       <span aria-hidden="true" className="inline-grid">
         {shown.old != null ? <Figure key={`old:${shown.old}`} text={shown.old} direction={direction} which="old" /> : null}

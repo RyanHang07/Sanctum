@@ -6,6 +6,7 @@ import { usePlanner } from "../state/planner";
 import { useStore } from "../state/store";
 import { parseQuickAdd } from "../lib/quickAdd";
 import { addDays, daysLabel, dayOf, EVERY_DAY, fromKey, hasDay, longTime, todayKey, WEEKDAYS, WEEKDAYS_MASK } from "../lib/planner";
+import { ExitFade } from "../lib/exitFade";
 
 // Quick add (SPEC 4.12): a popover around the add field with quick picks for day, time, length,
 // profile, and repeat. Typing "thu 3pm 90m @interview every mon" fills the same picks; a pick
@@ -101,113 +102,123 @@ export function QuickAddPanel({ anchor, date, initial = "", onClose }: { anchor:
     .filter(Boolean)
     .join(" · ");
 
+  // One save at a time: a second Enter while the first is saving adds nothing (2026-12-02).
+  const saving = useRef(false);
   const add = async () => {
-    if (!title) return;
-    const ok = mask
-      ? await saveRoutine({ title, daysMask: mask, time, durationMin: length, profileId, active: true })
-      : await saveTodo({ title, dueDate: day, dueTime: time, durationMin: length, profileId });
+    if (!title || saving.current) return;
+    saving.current = true;
+    let ok: unknown = null;
+    try {
+      ok = mask
+        ? await saveRoutine({ title, daysMask: mask, time, durationMin: length, profileId, active: true })
+        : await saveTodo({ title, dueDate: day, dueTime: time, durationMin: length, profileId });
+    } finally {
+      saving.current = false;
+    }
     // Added: the panel closes (2026-11-20), so the day shows what you just put on it.
     if (ok) onClose();
   };
 
   return createPortal(
-    <div
-      ref={ref}
-      role="dialog"
-      aria-label="Quick add"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onClose();
-        }
-      }}
-      style={{ ...pos, width: PANEL_W }}
-      className="fixed z-50 flex animate-rise-in flex-col gap-3 rounded-panel border border-line-input bg-panel p-2 pb-3 shadow-dialog"
-    >
-      <input
+    <ExitFade>
+      <div
+        ref={ref}
+        role="dialog"
         aria-label="Quick add"
-        autoFocus
-        value={text}
-        placeholder="Mock interview thu 3pm 90m @interview"
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && void add()}
-        className="h-control w-full rounded-control border border-line-input bg-raised px-3 text-body text-text placeholder:text-muted focus:border-sealed"
-      />
-      <div className="flex flex-col gap-2 px-1">
-        <PickRow label="Repeat">
-          <Chip on={!mask} onClick={() => pick("daysMask", null)}>
-            Once
-          </Chip>
-          <Chip on={mask === EVERY_DAY} onClick={() => pick("daysMask", EVERY_DAY)}>
-            Daily
-          </Chip>
-          <Chip on={mask === WEEKDAYS_MASK} onClick={() => pick("daysMask", WEEKDAYS_MASK)}>
-            Weekdays
-          </Chip>
-          <Chip on={mask === 1 << dayOf(day)} onClick={() => pick("daysMask", 1 << dayOf(day))}>
-            Every {shortDay(day)}
-          </Chip>
-        </PickRow>
-        {mask ? (
-          <PickRow label="On">
-            {WEEKDAYS.map((d) => (
-              <Chip key={d.name} label={d.name} on={hasDay(mask, d.bit)} onClick={() => pick("daysMask", mask ^ (1 << d.bit) || mask)}>
-                {d.short}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+        style={{ ...pos, width: PANEL_W }}
+        className="fixed z-50 flex animate-rise-in flex-col gap-3 rounded-panel border border-line-input bg-panel p-2 pb-3 shadow-dialog"
+      >
+        <input
+          aria-label="Quick add"
+          autoFocus
+          value={text}
+          placeholder="Mock interview thu 3pm 90m @interview"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && void add()}
+          className="h-control w-full rounded-control border border-line-input bg-raised px-3 text-body text-text placeholder:text-muted focus:border-sealed"
+        />
+        <div className="flex flex-col gap-2 px-1">
+          <PickRow label="Repeat">
+            <Chip on={!mask} onClick={() => pick("daysMask", null)}>
+              Once
+            </Chip>
+            <Chip on={mask === EVERY_DAY} onClick={() => pick("daysMask", EVERY_DAY)}>
+              Daily
+            </Chip>
+            <Chip on={mask === WEEKDAYS_MASK} onClick={() => pick("daysMask", WEEKDAYS_MASK)}>
+              Weekdays
+            </Chip>
+            <Chip on={mask === 1 << dayOf(day)} onClick={() => pick("daysMask", 1 << dayOf(day))}>
+              Every {shortDay(day)}
+            </Chip>
+          </PickRow>
+          {mask ? (
+            <PickRow label="On">
+              {WEEKDAYS.map((d) => (
+                <Chip key={d.name} label={d.name} on={hasDay(mask, d.bit)} onClick={() => pick("daysMask", mask ^ (1 << d.bit) || mask)}>
+                  {d.short}
+                </Chip>
+              ))}
+            </PickRow>
+          ) : (
+            <PickRow label="Day">
+              {days.map((d) => (
+                <Chip key={d} on={d === day} onClick={() => pick("date", d)}>
+                  {d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : shortDay(d)}
+                </Chip>
+              ))}
+            </PickRow>
+          )}
+          <PickRow label="Time">
+            <Chip on={!time} onClick={() => pick("time", null)}>
+              Anytime
+            </Chip>
+            {(time && !TIMES.includes(time) ? [...TIMES, time].sort() : TIMES).map((t) => (
+              <Chip key={t} on={t === time} onClick={() => pick("time", t)}>
+                {timeChip(t)}
               </Chip>
             ))}
           </PickRow>
-        ) : (
-          <PickRow label="Day">
-            {days.map((d) => (
-              <Chip key={d} on={d === day} onClick={() => pick("date", d)}>
-                {d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : shortDay(d)}
+          <PickRow label="Length">
+            <Chip on={!length} onClick={() => pick("durationMin", null)}>
+              None
+            </Chip>
+            {(length && !LENGTHS.includes(length) ? [...LENGTHS, length].sort((a, b) => a - b) : LENGTHS).map((m) => (
+              <Chip key={m} on={m === length} onClick={() => pick("durationMin", m)}>
+                {lengthLabel(m)}
               </Chip>
             ))}
           </PickRow>
-        )}
-        <PickRow label="Time">
-          <Chip on={!time} onClick={() => pick("time", null)}>
-            Anytime
-          </Chip>
-          {(time && !TIMES.includes(time) ? [...TIMES, time].sort() : TIMES).map((t) => (
-            <Chip key={t} on={t === time} onClick={() => pick("time", t)}>
-              {timeChip(t)}
+          <PickRow label="Profile">
+            <Chip on={profileId === null} onClick={() => pick("profileId", null)}>
+              None
             </Chip>
-          ))}
-        </PickRow>
-        <PickRow label="Length">
-          <Chip on={!length} onClick={() => pick("durationMin", null)}>
-            None
-          </Chip>
-          {(length && !LENGTHS.includes(length) ? [...LENGTHS, length].sort((a, b) => a - b) : LENGTHS).map((m) => (
-            <Chip key={m} on={m === length} onClick={() => pick("durationMin", m)}>
-              {lengthLabel(m)}
-            </Chip>
-          ))}
-        </PickRow>
-        <PickRow label="Profile">
-          <Chip on={profileId === null} onClick={() => pick("profileId", null)}>
-            None
-          </Chip>
-          {profiles.map((p) => (
-            <Chip key={p.id} on={p.id === profileId} onClick={() => pick("profileId", p.id)}>
-              {p.name}
-            </Chip>
-          ))}
-        </PickRow>
+            {profiles.map((p) => (
+              <Chip key={p.id} on={p.id === profileId} onClick={() => pick("profileId", p.id)}>
+                {p.name}
+              </Chip>
+            ))}
+          </PickRow>
+        </div>
+        <div className="flex items-center gap-2 border-t border-line pt-3 pl-1">
+          {mask ? <RepeatGlyph className="h-3 w-3 shrink-0 text-sealed-text" /> : null}
+          <span data-testid="quick-preview" className="min-w-0 grow truncate text-meta text-text-2">
+            {title ? <span className="font-medium text-text">{title}</span> : <span className="text-muted">Type a name</span>}
+            {" · "}
+            {preview}
+          </span>
+          <Button variant="primary" size="sm" className="gap-2" disabled={!title} onMouseDown={(e) => e.preventDefault()} onClick={() => void add()}>
+            {mask ? "Add routine" : "Add"} <Kbd onFill>↵</Kbd>
+          </Button>
+        </div>
       </div>
-      <div className="flex items-center gap-2 border-t border-line pt-3 pl-1">
-        {mask ? <RepeatGlyph className="h-3 w-3 shrink-0 text-sealed-text" /> : null}
-        <span data-testid="quick-preview" className="min-w-0 grow truncate text-meta text-text-2">
-          {title ? <span className="font-medium text-text">{title}</span> : <span className="text-muted">Type a name</span>}
-          {" · "}
-          {preview}
-        </span>
-        <Button variant="primary" size="sm" className="gap-2" disabled={!title} onMouseDown={(e) => e.preventDefault()} onClick={() => void add()}>
-          {mask ? "Add routine" : "Add"} <Kbd onFill>↵</Kbd>
-        </Button>
-      </div>
-    </div>,
+    </ExitFade>,
     document.body,
   );
 }

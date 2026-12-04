@@ -4,7 +4,7 @@ A partner holds the last step of [leaving early](/docs/leaving-early): they appr
 
 ## Invite
 
-1. In **Setup › Partner**, sign in with Google or an email link.
+1. Sign in on **Setup › My Account**, with Google or your email and password. Then open **Setup › Partner**.
 2. Send the invite by email, or copy the link. It works once and lasts 48 hours.
 3. Your partner signs in and chooses their PIN. Setup shows when they've accepted.
 
@@ -18,4 +18,4 @@ Ask from Setup › Partner. Your partner has to release you, so it can't be used
 
 ## What your account holds
 
-Your email, the partner link, and your requests. Your activity, notes, journal, and stats stay on your PC. To delete the account, use **Delete account** in **Setup › Your Data › Danger Zone**; this PC's data stays. See the [privacy policy](/privacy).
+Your email, the partner link, and your requests. Your activity, notes, journal, and stats stay on your devices; with [sync](/docs/sync) on, they're end-to-end encrypted on the way. To delete the account, use **Delete account** at the end of **Setup › My Account**; this device's data stays. See the [privacy policy](/privacy).

@@ -15,6 +15,8 @@ pub enum ApiError {
     /// 410: a sync token or an event is gone.
     Gone,
     Offline,
+    /// 429, 5xx, or a 403 rate limit: Google is busy, so the job waits (review F7).
+    Busy,
     Other(String),
 }
 
@@ -24,12 +26,30 @@ impl std::fmt::Display for ApiError {
             ApiError::Unauthorized => write!(f, "Google sign-in expired. Reconnect in Setup."),
             ApiError::NotFound | ApiError::Gone => write!(f, "That event no longer exists in Google Calendar."),
             ApiError::Offline => write!(f, "Google Calendar is unreachable. Check your connection."),
+            ApiError::Busy => write!(f, "Google Calendar is busy. Sanctum tries again shortly."),
             ApiError::Other(e) => write!(f, "{e}"),
         }
     }
 }
 
 pub type Result<T> = std::result::Result<T, ApiError>;
+
+/// Google is busy rather than refusing: 429, any 5xx, or a 403 whose reason is a rate limit.
+fn busy(status: u16, body: &str) -> bool {
+    if status == 429 || (500..=599).contains(&status) {
+        return true;
+    }
+    if status != 403 {
+        return false;
+    }
+    let v: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+    v["error"]["errors"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e["reason"].as_str())
+        .any(|r| matches!(r, "rateLimitExceeded" | "userRateLimitExceeded" | "quotaExceeded"))
+}
 
 pub struct Api<'a> {
     http: &'a Client,
@@ -62,6 +82,7 @@ impl<'a> Api<'a> {
             401 => Err(ApiError::Unauthorized),
             404 => Err(ApiError::NotFound),
             410 => Err(ApiError::Gone),
+            _ if busy(status, &text) => Err(ApiError::Busy),
             _ => {
                 let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
                 let msg = v["error"]["message"].as_str().unwrap_or("request failed");
@@ -154,5 +175,16 @@ mod tests {
     fn encodes_calendar_ids_in_paths() {
         let u = url(&["calendars", "en.usa#holiday@group.v.calendar.google.com", "events"]);
         assert_eq!(u.as_str(), "https://www.googleapis.com/calendar/v3/calendars/en.usa%23holiday@group.v.calendar.google.com/events");
+    }
+
+    #[test]
+    fn a_busy_google_keeps_the_job_and_a_refusal_drops_it() {
+        // Review F7: rate limits and server errors wait; a real refusal doesn't.
+        assert!(busy(429, ""));
+        assert!(busy(503, "<html>"));
+        assert!(busy(403, r#"{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}"#));
+        assert!(busy(403, r#"{"error":{"errors":[{"reason":"userRateLimitExceeded"}]}}"#));
+        assert!(!busy(403, r#"{"error":{"errors":[{"reason":"forbidden"}]}}"#));
+        assert!(!busy(400, ""));
     }
 }

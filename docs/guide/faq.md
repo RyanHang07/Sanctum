@@ -18,11 +18,11 @@ Yes. MIT licensed, with no account required, no ads, and no tracking.
 
 ## What does Sanctum know about me?
 
-Everything it records stays in a database on your PC. The optional account holds only what the partner and note sharing need. See the [privacy policy](/privacy).
+Everything it records stays in a database on your device. The optional account holds only what the partner and note sharing need, and, if you turn on [sync](/docs/sync), your data end-to-end encrypted so only your devices can read it. See the [privacy policy](/privacy).
 
 ## Can I back up or export it?
 
-Yes, in **Setup › Your Data**: **Export** as JSON or CSV, export the journal, and **Back up now**, with **Restore** for any backup (what's there now is backed up first). Sanctum also backs up before an update changes your data, and keeps the three newest of each kind of automatic backup. Blocked attempts, tamper events, and unlock attempts older than 90 days are cleared. **Start over**, in the Danger Zone, erases everything on this PC.
+Yes, in **Setup › My Account › Your Data**: **Export** as JSON or CSV, export the journal, and **Back up now**, with **Restore** for any backup (what's there now is backed up first). Sanctum also backs up before an update changes your data, and keeps the three newest of each kind of automatic backup. Blocked attempts, tamper events, and unlock attempts older than 90 days are cleared. **Start over**, in the Danger Zone, erases everything on this device.
 
 ## Mac or Linux?
 

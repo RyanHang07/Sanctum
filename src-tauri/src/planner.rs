@@ -190,7 +190,7 @@ fn check_counter(conn: &Connection, d: &RoutineDraft) -> Result<(), String> {
 }
 
 pub fn list_routines(conn: &Connection) -> rusqlite::Result<Vec<Routine>> {
-    let mut stmt = conn.prepare(&format!("SELECT {ROUTINE_COLS} FROM daily_goals ORDER BY sort, id"))?;
+    let mut stmt = conn.prepare(&format!("SELECT {ROUTINE_COLS} FROM daily_goals ORDER BY sort, created_at, sync_id, id"))?;
     let rows = stmt.query_map([], routine_row)?;
     rows.collect()
 }
@@ -308,7 +308,7 @@ const TODO_COLS: &str = "id, title, due_date, due_time, duration_min, profile_id
 
 pub fn list_todos(conn: &Connection, from: &str, to: &str) -> rusqlite::Result<Vec<Todo>> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT {TODO_COLS} FROM todos WHERE due_date BETWEEN ?1 AND ?2 ORDER BY due_date, due_time IS NULL, due_time, sort, id"
+        "SELECT {TODO_COLS} FROM todos WHERE due_date BETWEEN ?1 AND ?2 ORDER BY due_date, due_time IS NULL, due_time, sort, created_at, sync_id, id"
     ))?;
     let rows = stmt.query_map([from, to], todo_row)?;
     rows.collect()
@@ -415,6 +415,27 @@ mod tests {
 
     fn routine(title: &str, mask: i64, time: Option<&str>) -> RoutineDraft {
         RoutineDraft { title: title.into(), days_mask: mask, time: time.map(Into::into), active: true, ..Default::default() }
+    }
+
+    #[test]
+    fn two_devices_list_the_same_todos_in_the_same_order() {
+        // Each device made one at the end of the same day (sort 0 on both) and got the other's
+        // later, so their local ids run in opposite orders. The list mustn't follow those ids.
+        let rows = [("Made on A", 5, "a-sync"), ("Made on B", 7, "b-sync")];
+        let titles = |order: [usize; 2]| {
+            let conn = fresh();
+            for i in order {
+                let (title, made, sync) = rows[i];
+                conn.execute(
+                    "INSERT INTO todos (title, due_date, sort, created_at, updated_at, sync_id) VALUES (?1, '2026-12-03', 0, ?2, ?2, ?3)",
+                    params![title, made, sync],
+                )
+                .unwrap();
+            }
+            list_todos(&conn, "2026-12-03", "2026-12-03").unwrap().into_iter().map(|t| t.title).collect::<Vec<_>>()
+        };
+        assert_eq!(titles([0, 1]), titles([1, 0]));
+        assert_eq!(titles([1, 0]), ["Made on A", "Made on B"]);
     }
 
     #[test]

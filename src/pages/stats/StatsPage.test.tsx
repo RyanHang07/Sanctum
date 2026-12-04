@@ -58,11 +58,92 @@ describe("Stats", () => {
     const summary = await screen.findByTestId("stats-summary");
     expect(tile(summary, "Pauses turned back")).toBe("5 of 30");
     // Tiles size to at least their content, and a figure never wraps.
-    expect(summary.style.gridTemplateColumns).toMatch(/^repeat\(5, minmax\(min-content, 1fr\)\)/);
+    expect(summary.style.gridTemplateColumns).toMatch(/^repeat\(5, minmax\(min-content, 1fr\)\) minmax\(min-content, 2fr\)$/);
     const values = summary.querySelectorAll('[data-testid="stat-value"]');
     expect(values).toHaveLength(5);
     for (const v of values) expect(v).toHaveClass("whitespace-nowrap");
     for (const c of summary.querySelectorAll("[data-stat]:not([data-stat=Focused])")) expect(c).toHaveClass("min-w-[96px]");
+  });
+
+  it("hangs every figure from the tile's top edge, so a wrapped label never shifts it (2026-12-01)", async () => {
+    seed();
+    mockControls.pauseLog([{ what: "discord.exe", kind: "app" as const, outcome: "turned_back" as const, ts: Date.now() }]);
+    render(<StatsPage />);
+    const summary = await screen.findByTestId("stats-summary");
+    const tiles = summary.querySelectorAll("[data-stat]:not([data-stat=Focused])");
+    expect(tiles).toHaveLength(5);
+    for (const c of tiles) {
+      expect(c).toHaveClass("justify-start");
+      expect(c).not.toHaveClass("justify-center");
+      // The figure comes first, so the label wraps below it.
+      expect(c.firstElementChild).toHaveAttribute("data-testid", "stat-value");
+    }
+    // The note beside the focused figure sits on its baseline, lifted by the Odometer's clipped
+    // digit boxes (4px), at every width (2026-12-03).
+    expect(screen.getByTestId("focus-head")).toHaveClass("items-baseline");
+    expect(screen.getByTestId("focus-head")).not.toHaveClass("items-center", "items-start");
+    expect(screen.getByTestId("focus-note-box")).not.toHaveClass("-top-1");
+    // The figure keeps the same box as the other tiles', so the row's figures still line up.
+    expect(screen.getByTestId("focus-value")).toHaveClass("flex", "h-6", "items-center", "leading-none");
+  });
+
+  it("keeps only what's left of the target on a narrow focused tile, and the whole note for screen readers (2026-12-01)", async () => {
+    seed();
+    render(<StatsPage />);
+    const summary = await screen.findByTestId("stats-summary");
+    const focused = summary.querySelector('[data-stat="Focused"]')!;
+    const full = within(focused as HTMLElement).getByTestId("focus-note");
+    const short = within(focused as HTMLElement).getByTestId("focus-note-short");
+    // The whole note shows once the note has room; below that it's read, not shown.
+    expect(full).toHaveClass("sr-only", "@[160px]/note:not-sr-only");
+    expect(short).toHaveClass("@[160px]/note:hidden");
+    expect(short).toHaveAttribute("aria-hidden");
+    expect(full.textContent).toMatch(/^focused/);
+    expect(full.textContent!.endsWith(short.textContent!)).toBe(true);
+  });
+
+  it("keeps the focused figure and what's left on one line, the ruler on its own below (2026-12-03)", async () => {
+    seed();
+    render(<StatsPage />);
+    const summary = await screen.findByTestId("stats-summary");
+    const focused = summary.querySelector('[data-stat="Focused"]') as HTMLElement;
+    // The tile isn't a container itself, so its figure sets how narrow it gets and the summary never clips it.
+    expect(focused).not.toHaveClass("@container");
+    expect(focused).toHaveClass("flex-col");
+    const head = within(focused).getByTestId("focus-head");
+    expect(head).toHaveClass("flex");
+    expect(head).not.toHaveClass("flex-col", "flex-wrap");
+    expect(head.firstElementChild).toHaveAttribute("data-testid", "focus-value");
+    expect(within(focused).getByTestId("focus-value")).toHaveClass("shrink-0", "whitespace-nowrap");
+    // The note sits beside the figure in a size-contained box and truncates, its whole text on hover.
+    const box = within(focused).getByTestId("focus-note-box");
+    expect(box).toHaveClass("@container/note", "min-w-0", "grow");
+    const short = within(focused).getByTestId("focus-note-short");
+    expect(short).toHaveClass("truncate");
+    expect(short.title).toMatch(/ focused of .+ to go\.$|Target met\.$/);
+    // The ruler is the tile's next row, spanning it, and labels only its ends when narrow.
+    const rulerBox = within(focused).getByTestId("focus-ruler-box");
+    expect(rulerBox.parentElement).toBe(focused);
+    expect(head.nextElementSibling).toBe(rulerBox);
+    expect(rulerBox).toHaveClass("@container/ruler");
+    const labels = [...rulerBox.querySelectorAll("[data-label]")];
+    expect(labels.length).toBeGreaterThan(2);
+    expect(labels[0]).toHaveAttribute("data-label", "end");
+    expect(labels.at(-1)).toHaveAttribute("data-label", "end");
+    for (const l of labels.slice(1, -1)) expect(l).toHaveClass("@max-[160px]/ruler:hidden");
+    for (const l of [labels[0]!, labels.at(-1)!]) expect(l).not.toHaveClass("@max-[160px]/ruler:hidden");
+  });
+
+  it("stacks the chart over the panels on a narrow page, side by side on a wide one (2026-12-01)", async () => {
+    seed();
+    render(<StatsPage />);
+    await screen.findByTestId("stats-summary");
+    const body = screen.getByTestId("stats-body");
+    expect(body.closest(".\\@container")).not.toBeNull();
+    expect(body).toHaveClass("flex-col", "overflow-y-auto", "@[720px]:grid", "@[720px]:grid-cols-[minmax(0,1fr)_280px]");
+    // Stacked, the chart keeps a height of its own and the panels pair up when there's room.
+    expect(screen.getByRole("region", { name: "Focus by day" })).toHaveClass("h-[420px]", "shrink-0", "@[720px]:h-auto");
+    expect(screen.getByTestId("stats-side")).toHaveClass("@[520px]:grid-cols-2", "@[720px]:grid-cols-1");
   });
 
   it("draws the week as Focused bars on a ruler, with kept marks and the dashed target", async () => {
@@ -162,13 +243,18 @@ describe("Stats", () => {
     // The lightest heat level reads on the panel by its own fill (heat-1 is 2:1 in every theme), no edge.
     for (const c of region.querySelectorAll(".bg-heat-1")) expect(c).not.toHaveClass("border-line-input");
     // A kept day's number and time take their step's own text color (2026-11-24).
-    const filled = [1, 2, 3].flatMap((n) => [...region.querySelectorAll(`[data-day].bg-heat-${n}`)].map((c) => [n, c] as const));
-    expect(filled.length).toBeGreaterThan(0);
-    for (const [n, c] of filled) {
-      expect(c.querySelector('[data-testid="day-number"]')).toHaveClass(`text-heat-on-${n}`);
-      const time = c.querySelector('[data-testid="day-time"]');
-      if (time) expect(time).toHaveClass(`text-heat-on-${n}`);
-    }
+    const checkFilled = (r: HTMLElement) => {
+      const filled = [1, 2, 3].flatMap((n) => [...r.querySelectorAll(`[data-day].bg-heat-${n}`)].map((c) => [n, c] as const));
+      expect(filled.length).toBeGreaterThan(0);
+      for (const [n, c] of filled) {
+        expect(c.querySelector('[data-testid="day-number"]')).toHaveClass(`text-heat-on-${n}`);
+        const time = c.querySelector('[data-testid="day-time"]');
+        if (time) expect(time).toHaveClass(`text-heat-on-${n}`);
+      }
+    };
+    // On the 1st, every seeded day is in last month (2026-12-01), so that check waits for it.
+    const seededThisMonth = addDays(todayKey(), -1).slice(0, 7) === todayKey().slice(0, 7);
+    if (seededThisMonth) checkFilled(region);
     expect(heat.queryByTestId("stats-target")).toBeNull();
     // Days in the month are buttons with their details, on focus as on hover.
     const todayCell = heat.getByRole("button", { name: /^Today:/ });
@@ -177,6 +263,7 @@ describe("Stats", () => {
     expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Previous month" })));
     expect(screen.getByRole("button", { name: "Next month" })).toBeEnabled();
+    if (!seededThisMonth) checkFilled(await screen.findByRole("region", { name: "Focus heatmap" }));
   });
 
   it("counts a running session toward today", async () => {

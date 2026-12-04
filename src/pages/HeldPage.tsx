@@ -29,6 +29,24 @@ export function heldFacts(h: Pick<HeldStats, "focusMinutes" | "profileName" | "a
 }
 
 /**
+ * The held build's authored beats, in seconds (motion spec §5 and §6). The build is one scene
+ * timed by hand, so its lengths sit between the shared tokens; each is named once here.
+ */
+const HELD_BEAT = {
+  /** A gate part settles in: the legs, the beam, the keyhole. */
+  part: 0.5,
+  /** The nuki, the short crossbar. */
+  nuki: DUR.glide,
+  /** The crack draws down a broken seal. */
+  crack: 0.45,
+  /** The rings widen around a held seal. */
+  ring: 1.1,
+  /** Between the legs, and between the last rows. */
+  stagger: 0.08,
+  noteStagger: 0.05,
+} as const;
+
+/**
  * The held build (motion spec §5 and §6), one timeline that owns sound and motion on one clock.
  * The gate assembles, the keyhole seats, and then either two second-color rings settle around it
  * with the chime (held), or a crack runs down through the second-color keyhole from the nuki as
@@ -37,30 +55,30 @@ export function heldFacts(h: Pick<HeldStats, "focusMinutes" | "profileName" | "a
  */
 export function buildHeld(tl: gsap.core.Timeline, { broken }: { broken: boolean }): gsap.core.Timeline {
   tl.addLabel("build", 0)
-    .from("[data-part='leg']", { scaleY: 0, transformOrigin: "50% 100%", duration: 0.5, ease: EASE.settle, stagger: 0.08 }, "build")
-    .from("[data-part='beam']", { autoAlpha: 0, y: -4, scaleX: 0.6, transformOrigin: "50% 50%", duration: 0.5, ease: EASE.settle }, 0.35)
-    .from("[data-part='nuki']", { scaleX: 0, transformOrigin: "50% 50%", duration: 0.4, ease: EASE.settle }, 0.6)
+    .from("[data-part='leg']", { scaleY: 0, transformOrigin: "50% 100%", duration: HELD_BEAT.part, ease: EASE.settle, stagger: HELD_BEAT.stagger }, "build")
+    .from("[data-part='beam']", { autoAlpha: 0, y: -4, scaleX: 0.6, transformOrigin: "50% 50%", duration: HELD_BEAT.part, ease: EASE.settle }, 0.35)
+    .from("[data-part='nuki']", { scaleX: 0, transformOrigin: "50% 50%", duration: HELD_BEAT.nuki, ease: EASE.settle }, 0.6)
     .addLabel("key", 0.95)
-    .from("[data-part='key']", { autoAlpha: 0, y: -5, scale: 0.7, transformOrigin: "50% 50%", duration: 0.5, ease: EASE.seat }, "key");
+    .from("[data-part='key']", { autoAlpha: 0, y: -5, scale: 0.7, transformOrigin: "50% 50%", duration: HELD_BEAT.part, ease: EASE.seat }, "key");
 
   if (broken) {
     // The seal splits: a crack (pathLength 1) draws from the nuki down through the keyhole as the
     // broken notes fall. Its dashoffset runs 1 (hidden) to 0 (drawn), the DOM's resting value.
     tl.addLabel("drain", 1.45)
       .call(() => play("broken"), [], "drain")
-      .fromTo("[data-crack]", { attr: { "stroke-dashoffset": 1 } }, { attr: { "stroke-dashoffset": 0 }, duration: 0.45, ease: EASE.settle }, "drain");
+      .fromTo("[data-crack]", { attr: { "stroke-dashoffset": 1 } }, { attr: { "stroke-dashoffset": 0 }, duration: HELD_BEAT.crack, ease: EASE.settle }, "drain");
   } else {
     tl.addLabel("rings", 1.2)
       .call(() => play("held"), [], "rings")
-      .fromTo("[data-ring='1']", { attr: { r: 2.6 }, opacity: 0 }, { attr: { r: 5.2 }, opacity: 0.55, duration: 1.1, ease: EASE.glide }, "rings")
-      .fromTo("[data-ring='2']", { attr: { r: 2.6 }, opacity: 0 }, { attr: { r: 7.6 }, opacity: 0.25, duration: 1.1, ease: EASE.glide }, "rings+=0.15");
+      .fromTo("[data-ring='1']", { attr: { r: 2.6 }, opacity: 0 }, { attr: { r: 5.2 }, opacity: 0.55, duration: HELD_BEAT.ring, ease: EASE.glide }, "rings")
+      .fromTo("[data-ring='2']", { attr: { r: 2.6 }, opacity: 0 }, { attr: { r: 7.6 }, opacity: 0.25, duration: HELD_BEAT.ring, ease: EASE.glide }, "rings+=0.15");
   }
   tl.addLabel("rise", 1.3);
   ([1, 2] as const).forEach((n, i) =>
     tl.from(`[data-rise='${n}']`, { autoAlpha: 0, y: 10, duration: DUR.moment, ease: EASE.glide, clearProps: "transform,opacity,visibility" }, `rise+=${i * 0.15}`),
   );
   // The last beat: "Add a note" (and a broken seal's fix) rise in once the actions have landed.
-  tl.addLabel("note", "rise+=0.6").fromTo("[data-rise='note']", RISE_FROM, { ...RISE_TO, stagger: 0.05 }, "note");
+  tl.addLabel("note", "rise+=0.6").fromTo("[data-rise='note']", RISE_FROM, { ...RISE_TO, stagger: HELD_BEAT.noteStagger }, "note");
   return tl;
 }
 

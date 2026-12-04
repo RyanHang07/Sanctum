@@ -15,6 +15,8 @@ import type {
   Checkin,
   CheckinDue,
   CloudStatus,
+  CodePurpose,
+  PasswordStep,
   Category,
   ClassRule,
   Distraction,
@@ -23,6 +25,7 @@ import type {
   EventDraft,
   FileInfo,
   GcalCalendar,
+  GcalLeftover,
   GcalStatus,
   GuardStatus,
   InstalledApp,
@@ -63,6 +66,12 @@ import type {
   ActivityView,
   DayView,
   Recap,
+  DevicesStatus,
+  JoinState,
+  OfferState,
+  RemovedPc,
+  RemoteSeal,
+  SyncStatus,
 } from "./types";
 import { mockInvoke } from "./mockBackend";
 
@@ -90,6 +99,12 @@ export const EVENTS = {
   enterFocus: "sanctum://enter-focus",
   gcal: "sanctum://gcal",
   planner: "sanctum://planner",
+  /** Changes from another PC landed (phase 3): the tables they touched. */
+  synced: "sanctum://synced",
+  /** Sync's status on this PC changed (live_run.rs). */
+  syncStatus: "sanctum://sync-status",
+  /** Other devices' seals, read each sync pass (live_seal.rs, 3.5f). Payload: RemoteSeal[]. */
+  remoteSeals: "sanctum://remote-seals",
   browser: "sanctum://browser",
   cloud: "sanctum://cloud",
   checkin: "sanctum://checkin",
@@ -251,6 +266,10 @@ export const native = {
   gcalDisconnect: () => call<GcalStatus>("gcal_disconnect"),
   gcalRemoveCalendar: () => call<GcalStatus>("gcal_remove_calendar"),
   gcalCalendars: () => call<GcalCalendar[]>("gcal_calendars"),
+  /** Events on the Sanctum calendar that nothing in Sanctum links to, to confirm before removing. */
+  gcalLeftovers: () => call<GcalLeftover[]>("gcal_leftovers"),
+  /** Removes those of `ids` that are still leftovers; returns how many went. */
+  gcalRemoveLeftovers: (ids: string[]) => call<number>("gcal_remove_leftovers", { ids }),
   gcalSetSelected: (id: string, selected: boolean) => call<void>("gcal_set_selected", { id, selected }),
   gcalEvents: (from: string, to: string) => call<CalEvent[]>("gcal_events", { from, to }),
   gcalSyncNow: () => call<void>("gcal_sync_now"),
@@ -314,9 +333,34 @@ export const native = {
 
   browserStatus: () => call<BrowserStatus>("browser_status"),
 
+  devicesStatus: () => call<DevicesStatus>("devices_status"),
+  devicesRename: (name: string) => call<DevicesStatus>("devices_rename", { name }),
+  devicesRemove: (id: string) => call<RemovedPc>("devices_remove", { id }),
+  devicesSetCategory: (id: string, on: boolean) => call<DevicesStatus>("devices_set_category", { id, on }),
+  syncStatus: () => call<SyncStatus>("sync_status"),
+  /** Other devices' seals still running, ending last first (3.5f). */
+  syncRemoteSeals: () => call<RemoteSeal[]>("sync_remote_seals"),
+  /** Focused minutes since `since` with every running seal counted live, overlap once. */
+  focusMinutesLive: (since: number) => call<number>("focus_minutes_live", { since }),
+  syncCatchUp: () => call<void>("sync_catch_up"),
+  /** The first PC on an account: returns the recovery key, shown once. */
+  devicesStartSync: () => call<{ recoveryKey: string }>("devices_start_sync"),
+  devicesSaveRecoveryKey: (key: string) => call<string>("devices_save_recovery_key", { key }),
+  devicesOffer: () => call<{ code: string; expiresAt: number }>("devices_offer"),
+  devicesOfferPoll: () => call<OfferState>("devices_offer_poll"),
+  devicesOfferCancel: () => call<void>("devices_offer_cancel"),
+  devicesJoinCode: (code: string) => call<void>("devices_join_code", { code }),
+  devicesJoinPoll: () => call<JoinState>("devices_join_poll"),
+  devicesRecover: (key: string) => call<JoinState>("devices_recover", { key }),
+  devicesJoinCancel: () => call<void>("devices_join_cancel"),
+  devicesJoinConfirm: () => call<void>("devices_join_confirm"),
   cloudStatus: () => call<CloudStatus>("cloud_status"),
   cloudSignInGoogle: () => call<CloudStatus>("cloud_sign_in_google"),
-  cloudSignInEmail: (email: string) => call<CloudStatus>("cloud_sign_in_email", { email }),
+  cloudSignUp: (email: string, password: string) => call<PasswordStep>("cloud_sign_up", { email, password }),
+  cloudSignInPassword: (email: string, password: string) => call<PasswordStep>("cloud_sign_in_password", { email, password }),
+  cloudSendCode: (email: string, purpose: CodePurpose) => call<void>("cloud_send_code", { email, purpose }),
+  cloudConfirm: (email: string, code: string) => call<CloudStatus>("cloud_confirm", { email, code }),
+  cloudResetPassword: (email: string, code: string, password: string) => call<CloudStatus>("cloud_reset_password", { email, code, password }),
   cloudCancelSignIn: () => call<void>("cloud_cancel_sign_in"),
   cloudSignOut: () => call<CloudStatus>("cloud_sign_out"),
   cloudDeleteAccount: () => call<CloudStatus>("cloud_delete_account"),

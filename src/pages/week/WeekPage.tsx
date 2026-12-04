@@ -321,7 +321,7 @@ function RoutinesView({ onOpen }: { onOpen: (r: Routine) => void }) {
   const routines = usePlanner((s) => s.routines);
   const saveRoutine = usePlanner((s) => s.saveRoutine);
   const profiles = useStore((s) => s.profiles);
-  const sorted = [...routines].sort((a, b) => a.sort - b.sort || a.id - b.id);
+  const sorted = [...routines].sort((a, b) => a.sort - b.sort);
   // The dragged id lives in a ref too, so drag events between renders see it.
   const held = useRef<number | null>(null);
   const [dragId, setDragId] = useState<number | null>(null);

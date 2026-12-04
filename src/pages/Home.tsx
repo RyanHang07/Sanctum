@@ -21,9 +21,10 @@ import { canMove, drag as dayDrag, moveTo } from "./week/drag";
 import { ItemEditor, selectProps, selectable, useClearSelection, useSelectedKey } from "./itemSelect";
 import { CounterRow } from "./CounterRow";
 import { Glide } from "../lib/motion";
-import { DUR, EASE, gsap, useGSAP } from "../lib/gsap";
+import { DUR, EASE, RISE_FROM, RISE_STAGGER, RISE_TO, gsap, useGSAP } from "../lib/gsap";
 import { getMoment, useMotion } from "../lib/useMotion";
 import { useFocusToday, useWeekOverview } from "../state/session";
+import { remoteSealLine, useLiveRemoteSeals, useRemoteFocus } from "../state/remoteSeals";
 import { DayRuler } from "./DayRuler";
 import { FocusPicker } from "./FocusPicker";
 import { BREAK_TIPS, homeLine, OPEN_DONE, OPEN_IDLE, pick } from "./headlines";
@@ -205,7 +206,7 @@ function SuggestedCard({ s }: { s: Suggestion | null }) {
         <Button variant="quiet" size="sm" onClick={() => navigate("week")}>
           Open Week
         </Button>
-        <Button variant="quiet" size="sm" aria-label="Dismiss" className="w-[26px] px-0" onClick={() => setHidden("hint", true)}>
+        <Button variant="quiet" size="sm" aria-label="Dismiss" className="w-control-sm px-0" onClick={() => setHidden("hint", true)}>
           <XIcon size={10} />
         </Button>
       </div>
@@ -246,7 +247,7 @@ function TaskStrip({ task }: { task: TaskLink }) {
       <span className={`${CHIP} bg-sealed text-sealed-on`}>For</span>
       <span className="min-w-0 truncate text-body font-medium text-text">{task.title}</span>
       <span className="ml-auto shrink-0 text-meta text-text-2">Check it off when the seal holds</span>
-      <Button variant="quiet" size="sm" aria-label="Unlink task" className="w-[26px] px-0" onClick={clear}>
+      <Button variant="quiet" size="sm" aria-label="Unlink task" className="w-control-sm px-0" onClick={clear}>
         <XIcon size={10} />
       </Button>
     </div>
@@ -305,6 +306,34 @@ function LeftOffLine() {
   );
 }
 
+/**
+ * Another device's seal (plan 3.5f): above the profile row while this device is open, under the
+ * time left while it's sealed too. Show only: Enter focus stays available. Two at once: the one
+ * ending last, with "+1".
+ */
+function RemoteSealLine({ sealedHere }: { sealedHere: boolean }) {
+  const { seals, now } = useLiveRemoteSeals();
+  const line = remoteSealLine(seals, now, sealedHere);
+  if (!line) return null;
+  const others = seals
+    .slice(1)
+    .map((s) => s.deviceName)
+    .join(", ");
+  return (
+    <p data-testid="remote-seal" className="m-0 flex min-w-0 items-center gap-[6px] text-meta text-text-2">
+      <LockIcon size={10} className="shrink-0 text-sealed" />
+      <span title={line.text} className="min-w-0 truncate">
+        {line.text}
+      </span>
+      {line.more > 0 ? (
+        <span data-testid="remote-seal-more" title={`Also sealed on ${others}`} className={`${CHIP} bg-sealed-tint font-mono text-text-2`}>
+          +{line.more}
+        </span>
+      ) : null}
+    </p>
+  );
+}
+
 function FocusPanel() {
   const profiles = useStore((s) => s.profiles);
   const profile = useStore(selectedProfile);
@@ -328,6 +357,7 @@ function FocusPanel() {
   return (
     <section data-testid="focus-row" aria-label="Focus" className="flex shrink-0 flex-col gap-[14px] rounded-dialog border border-line bg-panel p-[18px]">
       {task ? <TaskStrip task={task} /> : <SuggestedCard s={suggestion} />}
+      <RemoteSealLine sealedHere={false} />
       {profiles.length === 0 ? (
         <div className="flex h-[120px] items-center justify-center gap-2 rounded-control border border-dashed border-line-input text-body text-muted">
           No profiles yet.
@@ -402,7 +432,7 @@ function SessionBar() {
             ? "Seal broken, the streak resets"
             : session?.idle
               ? "Idle, the seal extends until you're back"
-              : `Ends ${at(ends)} · ${sealed} ${sealed === 1 ? "app" : "apps"} sealed · ${attempts} ${attempts === 1 ? "attempt" : "attempts"} blocked`}
+              : `Ends ${at(ends)} · ${sealed} sealed · ${attempts} ${attempts === 1 ? "attempt" : "attempts"} blocked`}
         </span>
       </div>
       <div className={ROW}>
@@ -435,6 +465,7 @@ function SessionBar() {
           </div>
         </div>
       </div>
+      <RemoteSealLine sealedHere />
       <Track progress={progress} tone="sealed" />
       {/* The seal: Enter focus's fill lands here as a line, holds, then shows the track beneath. */}
       <span data-seal-line aria-hidden="true" className="invisible absolute inset-x-0 bottom-0 z-[2] h-[2px] bg-sealed opacity-0" />
@@ -908,14 +939,14 @@ function TodayPanel({ strip }: { strip: boolean }) {
 
   useClearSelection();
   const routineDrag = useReorder(listed, (moved, target, after) => {
-    const ids = [...usePlanner.getState().routines].sort((a, b) => a.sort - b.sort || a.id - b.id).map((r) => r.id);
+    const ids = [...usePlanner.getState().routines].sort((a, b) => a.sort - b.sort).map((r) => r.id);
     void usePlanner.getState().reorderRoutines(moveId(ids, moved.id, target.id, after));
   });
   const dayDrag = useReorder(day, (moved, target, after) => {
     const ids = usePlanner
       .getState()
       .todos.filter((t) => t.dueDate === moved.date)
-      .sort((a, b) => a.sort - b.sort || a.id - b.id)
+      .sort((a, b) => a.sort - b.sort)
       .map((t) => t.id);
     void usePlanner.getState().reorderTodos(moveId(ids, moved.id, target.id, after));
   });
@@ -997,7 +1028,7 @@ function TodayPanel({ strip }: { strip: boolean }) {
                   label="Add a task for today"
                   placeholder="Add a task for today"
                   prefix={<PlusIcon className="shrink-0 text-faint" />}
-                  className="flex h-[38px] shrink-0 cursor-text items-center gap-[10px] border-b border-line px-[14px] transition-colors duration-ui ease-ui hover:bg-raised"
+                  className="flex h-row shrink-0 cursor-text items-center gap-[10px] border-b border-line px-[14px] transition-colors duration-ui ease-ui hover:bg-raised"
                 />
               ) : null}
               {/* With more below than fits, the list fades out at its foot and the dividers under it
@@ -1108,10 +1139,13 @@ function CustomizeMenu() {
  *   5. the line holds a beat, then fades to the real track beneath.
  * The store's subscription runs inside set(), before React swaps the cards, so it can measure the
  * open card. A session resumed at launch never had an open card, so it plays nothing.
+ * Leaving a seal straight back to Open (End early) settles in rather than snapping: the open card
+ * rises the 6px every screen does, and the headline brightens (viewport audit, 2026-12-03).
  */
 function useEnterFocusMoment(root: React.RefObject<HTMLDivElement | null>, run: ReturnType<typeof useMotion>["run"]) {
   const appState = useStore((s) => s.appState);
   const from = useRef<{ fill: DOMRect | null; border: string; background: string } | null>(null);
+  const was = useRef(appState);
   useEffect(
     () =>
       useStore.subscribe((s, p) => {
@@ -1132,9 +1166,19 @@ function useEnterFocusMoment(root: React.RefObject<HTMLDivElement | null>, run: 
     () => {
       const b = from.current;
       from.current = null;
+      const before = was.current;
+      was.current = appState;
       if (appState !== "sealed") {
         // Leaving mid-moment: finish it first, so nothing is left half-way.
         getMoment("enter-focus")?.progress(1);
+        if (before === "sealed" && appState === "open" && root.current?.querySelector("[data-testid=focus-row]")) {
+          run(() =>
+            gsap
+              .timeline({ id: "leave-focus" })
+              .fromTo("[data-testid=focus-row]", RISE_FROM, { ...RISE_TO }, 0)
+              .fromTo("[data-headline]", { opacity: 0.4 }, { opacity: 1, duration: DUR.state, ease: EASE.ui, clearProps: "opacity" }, 0),
+          );
+        }
         return;
       }
       const line = root.current?.querySelector("[data-seal-line]");
@@ -1152,16 +1196,16 @@ function useEnterFocusMoment(root: React.RefObject<HTMLDivElement | null>, run: 
       const drop = () => ghost?.remove();
       run(() => {
         const tl = gsap.timeline({ id: "enter-focus", onComplete: drop, onInterrupt: drop }).addLabel("seal", 0);
-        if (ghost) tl.to(ghost, { opacity: 0, duration: 0.15, ease: EASE.ui }, "seal");
+        if (ghost) tl.to(ghost, { opacity: 0, duration: DUR.ui, ease: EASE.exit }, "seal");
         return (
           tl
             .from(card, { borderColor: b.border, backgroundColor: b.background, duration: DUR.state, ease: EASE.ui, clearProps: "borderColor,backgroundColor" }, "seal")
-            .fromTo(line, { autoAlpha: 1, transformOrigin: "0 50%", scaleX: 0 }, { scaleX: 1, duration: 0.4, ease: EASE.glide }, "seal+=0.05")
-            .from("[data-testid=sealed-slot] > *", { opacity: 0, duration: DUR.state, ease: EASE.ui, stagger: 0.04, clearProps: "opacity" }, 0.08)
-            .from("[data-sealed-cell]", { opacity: 0, duration: DUR.state, ease: EASE.ui, stagger: 0.04, clearProps: "opacity" }, 0.14)
+            .fromTo(line, { autoAlpha: 1, transformOrigin: "0 50%", scaleX: 0 }, { scaleX: 1, duration: DUR.glide, ease: EASE.glide }, "seal+=0.05")
+            .from("[data-testid=sealed-slot] > *", { opacity: 0, duration: DUR.state, ease: EASE.ui, stagger: RISE_STAGGER, clearProps: "opacity" }, 0.08)
+            .from("[data-sealed-cell]", { opacity: 0, duration: DUR.state, ease: EASE.ui, stagger: RISE_STAGGER, clearProps: "opacity" }, 0.14)
             .fromTo("[data-headline]", { opacity: 0.4 }, { opacity: 1, duration: DUR.state, ease: EASE.ui, clearProps: "opacity" }, 0.1)
             .addLabel("line", 0.45)
-            .to(line, { autoAlpha: 0, duration: 0.4, ease: EASE.ui, clearProps: "transform,opacity,visibility" }, "line+=0.2")
+            .to(line, { autoAlpha: 0, duration: DUR.glide, ease: EASE.exit, clearProps: "transform,opacity,visibility" }, "line+=0.2")
         );
       });
     },
@@ -1188,7 +1232,7 @@ function useGoalMoment(root: React.RefObject<HTMLDivElement | null>, run: Return
         const tl = gsap.timeline({ id: "goal", defaults: { ease: EASE.drift }, onComplete: () => setJustKept(false) });
         tl.addLabel("flare", 0.3);
         if (has("[data-goal-glow]")) {
-          tl.fromTo("[data-goal-glow]", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, "flare").to("[data-goal-glow]", { opacity: 0.55, duration: DUR.drain, clearProps: "opacity" }, ">");
+          tl.fromTo("[data-goal-glow]", { opacity: 0 }, { opacity: 1, duration: DUR.glide, ease: EASE.settle }, "flare").to("[data-goal-glow]", { opacity: 0.55, duration: DUR.drain, clearProps: "opacity" }, ">");
         }
         if (has("[data-goal-suffix]")) {
           tl.fromTo("[data-goal-suffix]", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: DUR.state, ease: EASE.ui, clearProps: "clipPath" }, "flare");
@@ -1217,6 +1261,8 @@ export function Home() {
   const meeting = useStore((s) => s.meeting);
   const finishing = useStore((s) => s.session !== null && s.session.remainingMs < 5 * 60_000);
   const { minutes: focused, goal, met } = useFocusToday();
+  // Another device's seal counts on the ruler and total while it runs (3.5f).
+  useRemoteFocus();
   const overview = useWeekOverview();
   // Yesterday was missed and today isn't kept yet: the headline says so.
   const atRisk = !!overview?.streakAtRisk && overview.days.at(-1)?.status === "today";
@@ -1228,7 +1274,8 @@ export function Home() {
   const justKept = useGoalMoment(root, run, met);
 
   return (
-    <div ref={root} className="flex h-full flex-col gap-[22px] px-8 pb-[22px] pt-[26px]">
+    // Short windows scroll the page: the Today panel keeps its 220px floor rather than clipping.
+    <div ref={root} className="flex h-full flex-col gap-[22px] overflow-y-auto overflow-x-hidden px-8 pb-[22px] pt-[26px]">
       <div className="flex min-h-control flex-wrap items-center gap-2 text-meta">
         <span className={`min-w-[160px] flex-1 text-body transition-colors duration-drain ease-ui ${open ? "text-muted" : "text-text"}`}>{formatDate(new Date())}</span>
         {/* Sealed, the streak, search and Customize step aside (decided 2026-11-16) and come back

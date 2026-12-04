@@ -7,6 +7,8 @@ import { ToolIcon } from "./toolIcons";
 // The small row of tools above a note (v0.2): text size for every note, then the formats you'd
 // otherwise type ("/" and markdown still work). Buttons keep the caret in the note. v0.4: line
 // icons (toolIcons.tsx) instead of text glyphs; B, I, S, H1, H2 and 1. stay letters.
+// 2026-12-03: where the whole row can't fit (a thin pane), it stays one row and scrolls sideways
+// instead of wrapping into a block. 480px leaves a margin over the ~440px the basic tools take.
 
 export const NOTE_SIZES = [12, 13, 14, 15, 16, 18, 20, 22] as const;
 export const DEFAULT_NOTE_SIZE = 14;
@@ -56,7 +58,7 @@ export function NoteToolbar({ editor, size, onSize }: { editor: Editor; size: nu
   const run = (f: (c: ReturnType<Editor["chain"]>) => ReturnType<Editor["chain"]>) => f(editor.chain().focus()).run();
 
   return (
-    <div role="toolbar" aria-label="Note tools" className="flex shrink-0 flex-wrap items-center gap-px rounded-control border border-line bg-app/40 p-[3px]">
+    <div role="toolbar" aria-label="Note tools" className="flex shrink-0 flex-wrap items-center gap-px rounded-control border border-line bg-app/40 p-[3px] @max-[480px]:flex-nowrap @max-[480px]:overflow-x-auto">
       <span className="flex items-center" role="group" aria-label="Text size">
         <Tool label="Smaller text" onRun={() => step(-1)}>
           <span className="font-semibold">A</span>

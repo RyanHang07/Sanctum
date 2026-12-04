@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/controls";
 import { PopOutIcon } from "../../components/icons";
@@ -35,17 +35,24 @@ export function PinGlyph({ on }: { on: boolean }) {
 
 const PLACEHOLDER = "Write, or type “/” for blocks and “@” to link to Sanctum";
 
-const ICON_BUTTON = "flex h-7 w-7 items-center justify-center rounded-control transition-colors duration-ui ease-ui";
+const ICON_BUTTON = "flex h-7 w-7 shrink-0 items-center justify-center rounded-control transition-colors duration-ui ease-ui";
 
 /** The note's editor. `onPopOut` adds "Open in new window" beside the pin (the Notes page only). */
 export function NoteEditorPane({ n, onRequestDelete, onPopOut }: { n: Note; onRequestDelete: () => void; onPopOut?: () => void }) {
   const { edit, pin, fontSize, setFontSize } = useNotes();
-  // The document as it was when the note opened; the editor owns it from there.
-  const doc = useMemo(() => docOf(n), [n.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The document as the editor last saw it: as it opened, then as typed here. The editor owns it
+  // from there, except when the note's text changes somewhere else (another device's edit, synced
+  // in while the note is open): then the editor starts again from the new text (2026-12-03).
+  const seen = useRef<{ id: number; doc: string | null; round: number }>({ id: n.id, doc: n.doc, round: 0 });
+  if (seen.current.id !== n.id) seen.current = { id: n.id, doc: n.doc, round: 0 };
+  else if (n.doc !== seen.current.doc) seen.current = { id: n.id, doc: n.doc, round: seen.current.round + 1 };
+  const round = seen.current.round;
+  const doc = useMemo(() => docOf(n), [n.id, round]); // eslint-disable-line react-hooks/exhaustive-deps
   const focusBody = () => document.querySelector<HTMLElement>(".note-doc")?.focus();
   return (
-    <article aria-label={noteTitle(n)} className="flex min-h-0 grow flex-col gap-3">
-      {/* Lined up with the note's text, past the gutter where blocks' drag handle sits. */}
+    <article aria-label={noteTitle(n)} className="@container flex min-h-0 grow flex-col gap-3">
+      {/* Lined up with the note's text, past the gutter where blocks' drag handle sits. On a thin
+          pane (2026-12-03) "Edited" goes first, then Share's word; the buttons never clip. */}
       <div className="flex items-center gap-2" style={{ paddingLeft: GUTTER }}>
         {/* The ring sits on this wrapper, so the borderless title shows focus without a box of its own. */}
         <span className="focus-ring-within flex min-w-0 grow rounded-control">
@@ -64,7 +71,7 @@ export function NoteEditorPane({ n, onRequestDelete, onPopOut }: { n: Note; onRe
             className="focus-ring-off min-w-0 grow bg-transparent text-page-title font-semibold tracking-[-0.02em] text-text placeholder:text-muted"
           />
         </span>
-        <span className="shrink-0 text-meta text-muted">
+        <span data-note-edited="" className="hidden shrink-0 text-meta text-muted @[400px]:inline">
           Edited <span className="font-mono">{edited(n.updatedAt)}</span>
         </span>
         <ShareMenu n={n} />
@@ -89,12 +96,16 @@ export function NoteEditorPane({ n, onRequestDelete, onPopOut }: { n: Note; onRe
       </div>
       <div className="min-h-0 grow overflow-y-auto pr-1">
         <NoteEditor
+          key={`${n.id}:${round}`}
           doc={doc}
           label="Note text"
           placeholder={PLACEHOLDER}
           size={fontSize}
           onSize={setFontSize}
-          onChange={(c) => edit(n.id, { doc: c.doc, body: c.text })}
+          onChange={(c) => {
+            seen.current = { ...seen.current, doc: c.doc };
+            edit(n.id, { doc: c.doc, body: c.text });
+          }}
         />
       </div>
     </article>

@@ -159,6 +159,24 @@ export const ONBOARDING = {
   done: "You’re set.",
 } as const;
 
+/** Setup › Devices (sync phase 2, decided 2026-12-01). */
+/** The sign-in dialog, from My Account (the join dialog keeps its own title). */
+export const ACCOUNT = {
+  signIn: "Sign in to your Sanctum account.",
+} as const;
+
+export const DEVICES = {
+  join: "Joining replaces everything on this device.",
+  code: "Enter the code from your other device.",
+  recovery: "Enter your recovery key.",
+  offer: "Enter this code on your other device.",
+  sent: "Your synced data is on its way.",
+  recoveryKey: "Save your recovery key.",
+  newRecoveryKey: "Save your new recovery key.",
+  remove: "A removed device keeps its data and stops syncing.",
+  catchUp: "This device catches up from your other devices.",
+} as const;
+
 /** A small stable hash, so the same seed always picks the same line. */
 export function seedOf(s: string | number): number {
   let h = 2166136261;

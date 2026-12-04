@@ -197,7 +197,9 @@ function TrackersSection() {
             className="@container flex h-10 w-full items-center gap-[10px] border-b border-line-soft px-[14px] text-left transition-colors duration-ui ease-ui hover:bg-raised"
           >
             <span className="min-w-0 truncate text-body">
-              {t.name} {t.unit ? <span className="font-mono text-meta text-muted">{t.unit}</span> : null}
+              {/* A spacing step between the name and its unit, so "Weight lb" doesn't read as one phrase (2026-12-03). */}
+              {t.name}
+              {t.unit ? <span className="ml-2 font-mono text-meta text-muted">{t.unit}</span> : null}
             </span>
             <span className="grow" />
             {t.goal !== null ? <span className="hidden shrink-0 font-mono text-meta text-muted @[520px]:inline">goal {t.goal}</span> : null}
@@ -377,7 +379,7 @@ export function TrackersTab() {
     <div className="flex flex-col gap-4">
       <TrackersSection />
       <CheckinsSection />
-      <p className="m-0 text-meta text-muted">Check-ins wait while you’re sealed and appear when the seal ends. Tracker data stays on this PC.</p>
+      <p className="m-0 text-meta text-muted">Check-ins wait while you’re sealed and appear when the seal ends. Tracker data stays on your devices.</p>
     </div>
   );
 }

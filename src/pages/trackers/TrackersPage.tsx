@@ -92,7 +92,8 @@ function ChartCard({ t: tracker, list, history, range }: { t: Tracker; list: Tra
         {/* The odometer's digit strips have no useful baseline, so the figure sits on the row's bottom edge instead. */}
         <h2 className="m-0 min-w-0 truncate pb-[4px] text-[15px] font-semibold leading-none">{t.name}</h2>
         <span className="shrink-0 pb-[4px] text-meta leading-none text-muted">{goalText(t, dir)}</span>
-        <span className="ml-auto flex shrink-0 items-end gap-1" aria-live="polite">
+        {/* gap-1.5: the unit sits a step apart from the figure, not against it (2026-12-03). */}
+        <span className="ml-auto flex shrink-0 items-end gap-1.5" aria-live="polite">
           <Odometer text={current} className="font-mono text-[22px] font-medium tracking-[-0.02em] text-text" />
           {/* Lifted onto the digits' baseline: the odometer's box runs 4px below its glyphs (2026-11-24). */}
           {unit && (last || counter) ? <span className="pb-[4px] text-meta leading-none text-muted">{unit}</span> : null}

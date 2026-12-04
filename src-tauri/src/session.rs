@@ -289,7 +289,7 @@ pub fn resume_clock(raw_now: i64, uptime: u64, last_seen: Option<i64>, last_seen
 /// Startup's clock for the unended seal: (now to resume at, how far the wall clock ran ahead).
 pub fn boot_clock(conn: &Connection, raw_now: i64, uptime: u64) -> (i64, i64) {
     let seen: Option<(Option<i64>, Option<i64>)> = conn
-        .query_row("SELECT last_seen_at, last_seen_uptime FROM sessions WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_row("SELECT last_seen_at, last_seen_uptime FROM sessions WHERE ended_at IS NULL AND device_id IS (SELECT value FROM settings WHERE key = 'device_id') ORDER BY id DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()
         .ok()
         .flatten();
@@ -410,7 +410,7 @@ struct Unended {
 fn unended_row(conn: &Connection) -> rusqlite::Result<Option<Unended>> {
     conn.query_row(
         "SELECT id, profile_id, profile_name, started_at, planned_minutes, last_seen_at, gap_ms, broken_at, attempts_blocked, idle_ms
-         FROM sessions WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1",
+         FROM sessions WHERE ended_at IS NULL AND device_id IS (SELECT value FROM settings WHERE key = 'device_id') ORDER BY id DESC LIMIT 1",
         [],
         |r| {
             Ok(Unended {
@@ -452,7 +452,7 @@ fn resume_in(conn: &Connection, now: i64, booted_at: Option<i64>, jumped_ms: i64
     };
     // Any older unfinished rows can only come from a crash loop; close them as broken.
     conn.execute(
-        "UPDATE sessions SET outcome = 'broken', ended_at = COALESCE(last_seen_at, started_at) WHERE ended_at IS NULL AND id != ?1",
+        "UPDATE sessions SET outcome = 'broken', ended_at = COALESCE(last_seen_at, started_at) WHERE ended_at IS NULL AND id != ?1 AND device_id IS (SELECT value FROM settings WHERE key = 'device_id')",
         [id],
     )?;
 
@@ -577,16 +577,12 @@ fn hold(conn: &Connection, now: i64, booted_at: Option<i64>, jumped_ms: i64) -> 
     }
 }
 
-/// Minutes focused in finished sessions that started at or after `since` (downtime excluded).
+/// Minutes focused in finished sessions that started at or after `since` (downtime excluded,
+/// overlap between PCs counted once).
 /// The running session is added live by the UI from its ticks.
 pub fn focus_minutes_since(conn: &Connection, since: i64) -> rusqlite::Result<i64> {
-    let ms: Option<i64> = conn.query_row(
-        "SELECT SUM(MAX(0, MIN(planned_minutes * 60000, ended_at - started_at - idle_ms) - gap_ms))
-         FROM sessions WHERE started_at >= ?1 AND ended_at IS NOT NULL",
-        params![since],
-        |r| r.get(0),
-    )?;
-    Ok(ms.unwrap_or(0) / 60_000)
+    let ms: i64 = crate::stats::focused_sessions(conn)?.iter().filter(|s| s.started_at >= since).map(|s| s.focus_ms).sum();
+    Ok(ms / 60_000)
 }
 
 #[cfg(test)]

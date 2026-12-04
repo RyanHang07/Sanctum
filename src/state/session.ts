@@ -1,17 +1,22 @@
 import { useEffect, useState } from "react";
 import { useStore } from "./store";
+import { useRemoteSeals } from "./remoteSeals";
 import { EVENTS, native, onNative } from "../lib/native";
 import { addDays, todayKey } from "../lib/planner";
 import type { StatsOverview } from "../lib/types";
 
 // UI hooks and pure helpers for Today: focused minutes, the day ruler's scale, and the days strip.
 
-/** Focused minutes today: finished sessions plus the running one as it ticks. */
+/**
+ * Focused minutes today: finished sessions plus the running one as it ticks. While another device
+ * is sealed, Rust's count with every running seal in it, overlap once (3.5f, useRemoteFocus).
+ */
 export function useFocusToday(): { minutes: number; goal: number; met: boolean } {
   const done = useStore((s) => s.focusTodayMin);
   const liveMs = useStore((s) => s.session?.elapsedMs ?? 0);
   const goal = useStore((s) => s.settings.dailyGoalMin);
-  const minutes = done + Math.floor(liveMs / 60_000);
+  const withRemote = useRemoteSeals((s) => s.focusLiveMin);
+  const minutes = withRemote ?? done + Math.floor(liveMs / 60_000);
   return { minutes, goal, met: goal > 0 && minutes >= goal };
 }
 

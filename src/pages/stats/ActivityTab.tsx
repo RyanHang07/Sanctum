@@ -97,7 +97,7 @@ export function ActivityTab() {
       ) : (
         <p className="m-0 text-body text-muted">Loading…</p>
       )}
-      <p className="m-0 shrink-0 text-meta text-muted">Activity stays on this PC, kept as long as Setup › Activity says (30 days to start). Anything on your Distractions list stays distracting while it's flagged.</p>
+      <p className="m-0 shrink-0 text-meta text-muted">Activity stays on your devices, each keeping it as long as Setup › Activity says (30 days to start). Anything on your Distractions list stays distracting while it's flagged.</p>
     </>
   );
 }

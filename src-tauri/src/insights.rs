@@ -435,12 +435,12 @@ pub struct Recap {
 /// None when last week had no sessions: nothing to recap.
 pub fn recap(conn: &Connection, today: NaiveDate) -> rusqlite::Result<Option<Recap>> {
     let monday = today - Duration::days(today.weekday().num_days_from_monday() as i64) - Duration::days(7);
-    let o = stats::overview(conn, monday, monday + Duration::days(6), today, 0)?;
+    let o = stats::overview(conn, monday, monday + Duration::days(6), today, None)?;
     let sessions: i64 = o.days.iter().map(|d| d.sessions).sum();
     if sessions == 0 {
         return Ok(None);
     }
-    let before = stats::overview(conn, monday - Duration::days(7), monday - Duration::days(1), today, 0)?;
+    let before = stats::overview(conn, monday - Duration::days(7), monday - Duration::days(1), today, None)?;
     let best = o.days.iter().max_by_key(|d| d.focus_min).filter(|d| d.focus_min > 0);
     // Days that counted: kept, missed, or broken. Not rest days, nor days before the first session.
     let counted = o.days.iter().filter(|d| matches!(d.status, stats::DayStatus::Kept | stats::DayStatus::Missed | stats::DayStatus::Broken)).count() as i64;

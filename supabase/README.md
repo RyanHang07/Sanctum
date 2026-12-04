@@ -17,7 +17,13 @@ Supabase project. Setup steps: docs/self-hosting.md.
     user's PC is untouched.
   - `_shared/`: code the functions share, including `email.ts`, which also generates
     `templates/` (`npm run email:templates`).
+- `tests/`: SQL tests for the sync rules, run in a throwaway Postgres container with
+  `powershell -File supabase/tests/run.ps1` (needs Docker). `stub.sql` stands in for the parts
+  of Supabase's `auth` and `storage` schemas the sync migrations use.
 - `templates/`: the sign-in email templates to paste into Authentication > Email Templates.
+- `config.jsonc`: the local stack (`npx --yes supabase@3.5.0 start`, Docker) that the two-device sync test
+  runs against, on ports 55321 to 55329 with email confirmation off and code emails in Mailpit.
+  See `scripts/synctest/README.md`. It doesn't configure the live project.
 
 Secrets (set in the Supabase dashboard > Edge Functions > Secrets, never in this repo):
 - `BREVO_API_KEY`, `BREVO_SENDER`: turn on partner emails. Without them notifications are

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
+  ACCOUNT,
   AT_RISK,
   FINISHING,
   FIRST,
@@ -47,6 +48,7 @@ describe("headlines are one plain sentence (2026-11-15 headline rule)", () => {
     ...PAUSE.map((l) => l.replaceAll("{site}", "Discord")),
     ...Object.values(HEADLINE).map(filled),
     ...Object.values(ONBOARDING).map(filled),
+    ...Object.values(ACCOUNT),
   ];
 
   it.each(all)("%s", (line) => {

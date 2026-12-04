@@ -16,7 +16,7 @@ const THEME_TABS = "journal-themes";
 
 /** What the lock does and doesn't do, said plainly: in the lock step and on the lock screen. The
  *  backend refuses pages while locked; the database file holds them the way it holds notes. */
-export const PROTECTION = "The lock keeps out people at this PC. Pages aren't encrypted on disk.";
+export const PROTECTION = "The lock keeps out people using this device. Pages aren't encrypted on disk.";
 
 export function JournalSetup({ onClose, first, at }: { onClose: () => void; first: boolean; at?: "prompts" }) {
   const { setup, lock, saveSetup, setLock } = useJournal();
@@ -108,7 +108,7 @@ export function JournalSetup({ onClose, first, at }: { onClose: () => void; firs
             <div role="radiogroup" aria-label="Lock" className="flex flex-col gap-2">
               {[
                 { value: "none" as const, label: "No lock", blurb: "Opens straight away." },
-                { value: "hello" as const, label: "Windows Hello", blurb: lock?.helloAvailable ? "Face, fingerprint, or your Windows PIN." : "Not set up on this PC." },
+                { value: "hello" as const, label: "Windows Hello", blurb: lock?.helloAvailable ? "Face, fingerprint, or your Windows PIN." : "Not set up on this device." },
                 { value: "pin" as const, label: "A journal PIN", blurb: "4 to 8 digits, just for the journal." },
               ].map((x, i, all) => {
                 const on = kind === x.value;

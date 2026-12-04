@@ -332,7 +332,7 @@ describe("Home", () => {
     const bar = screen.getByTestId("session-bar");
     expect(within(bar).getByRole("timer")).toHaveAccessibleName("60 min left");
     // The top slot says only what the cells don't: the profile and length are in the cells.
-    expect(screen.getByTestId("sealed-slot")).toHaveTextContent(/^Sealed.*Ends .* · \d+ apps? sealed · 0 attempts blocked$/);
+    expect(screen.getByTestId("sealed-slot")).toHaveTextContent(/^Sealed.*Ends .* · \d+ sealed · 0 attempts blocked$/);
     expect(bar).toHaveTextContent("Interview Prep");
     await act(async () => mockControls.fastForward(18 * 60_000 + 500));
     expect(within(bar).getByRole("timer")).toHaveAccessibleName("42 min left");

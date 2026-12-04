@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 export const CONTACT = "ryan.hang3r@gmail.com";
 export const OPERATOR = "Ryan Hang";
-export const UPDATED = "October 30, 2026";
+export const UPDATED = "December 2, 2026";
 const REPO = "https://github.com/ryanhang07/sanctum";
 export const SITE = "https://sanctum-desktop.vercel.app";
 
@@ -31,12 +31,26 @@ export function Privacy() {
         part collects, where it goes, and how to delete it. Sanctum has no ads, no analytics, and never sells data.
       </p>
 
-      <Section title="What stays on your PC">
+      <Section title="What stays on your devices">
         <p>
           Your focus sessions, profiles, Distractions list, tasks and routines, trackers, notes and their images, your journal, your theme, stats, and the
-          activity Sanctum notices (which app and window is in front) are stored in a database on your own PC. None of it is sent to us. The journal is
-          never shared or synced; its optional lock (Windows Hello or a PIN) keeps people at your PC out, and isn't encryption. Start over in Setup erases
-          it all, and so does uninstalling with your data folder removed.
+          activity Sanctum notices (which app and window is in front) are stored in a database on your own PC. Unless you turn on sync between your
+          devices (below), none of it is sent anywhere, and even then we can't read it. The journal is never shared; its optional lock (Windows Hello or a
+          PIN) keeps people at your PC out, and isn't encryption. Start over in Setup erases it all on that PC, and so does uninstalling with your data
+          folder removed.
+        </p>
+      </Section>
+
+      <Section title="Sync between your devices">
+        <p>
+          Sync is optional and needs the account. If you turn it on, Sanctum copies the data above between your own devices through Sanctum's servers.
+          Everything is encrypted on your device before it's uploaded (XChaCha20-Poly1305), with a key only your devices hold, so the servers store only
+          ciphertext that nobody, including us, can read. To deliver it, the servers also keep each device's name, when it last synced, the size and time of
+          each encrypted change, and when a seal starts and ends on each device. Setup › My Account › What syncs turns each kind of data off for all your devices.
+        </p>
+        <p>
+          Your recovery key is shown once and never sent to us. Removing a device signs it out and changes the key, so it can't read what syncs after.
+          Deleting the account removes everything the servers hold for sync.
         </p>
       </Section>
 
@@ -63,7 +77,9 @@ export function Privacy() {
         </p>
         <p>
           Calendar data travels directly between your PC and Google. It's kept on your PC to show your schedule, and is never sent to Sanctum's servers or
-          anyone else. The sign-in token is stored in Windows Credential Manager. Disconnect in Setup › Calendar, or revoke access any time at{" "}
+          anyone else in a readable form. With sync on, which of your Sanctum items each event belongs to, and the email address of the Google account
+          they're in, reach your other devices end-to-end encrypted as above, so only one device writes to your calendar at a time. The sign-in token is stored in
+          Windows Credential Manager on each device and never synced. Disconnect in Setup › My Account › Google Calendar, or revoke access any time at{" "}
           <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
         </p>
         <p>
@@ -74,24 +90,25 @@ export function Privacy() {
       </Section>
 
       <Section title="The optional account">
-        <p>Only if you sign in (with Google or an email link) to use an accountability partner or to share notes, Sanctum stores, on Supabase:</p>
+        <p>Only if you sign in (with Google, or your email and a password) to use an accountability partner, share notes, or sync, Sanctum stores, on Supabase:</p>
         <ul>
           <li>your email address, display name, and time zone;</li>
           <li>who your partner is, and the people you're a partner for, plus any open invite links;</li>
           <li>your partner PIN, as a one-way hash (it can't be read back);</li>
           <li>unlock requests: your reason, the session's profile name and planned end, and your partner's answer and note;</li>
           <li>notifications for your partner, such as a broken seal or an emergency unlock, and, only if you turn it on, a weekly summary of your totals (hours in focus, days kept, and your streak);</li>
-          <li>notes you share, only while their link lasts (see below).</li>
+          <li>notes you share, only while their link lasts (see below);</li>
+          <li>if you turn on sync, your encrypted data and the details above that deliver it.</li>
         </ul>
         <p>
-          Signing in with Google for the account shares only your name and email address. Your activity, tasks, and history are never uploaded, with or
-          without an account.
+          Signing in with Google for the account shares only your name and email address. Your activity, tasks, and history are never uploaded in a form
+          anyone but you can read, with or without an account.
         </p>
       </Section>
 
       <Section title="Shared notes">
         <p>
-          When you share a note, the app encrypts it and its images on your PC before anything is uploaded. The key is the part of the link after{" "}
+          When you share a note, the app encrypts it and its images on your device before anything is uploaded. The key is the part of the link after{" "}
           <span className="mono">#</span>, which browsers never send to a server, so Sanctum's servers hold only ciphertext that nobody, including us, can
           read. Images are stripped of their hidden data (location, camera, times) first. Anyone you give the link to can read the note until it
           expires (1 hour, 1 day, or 7 days, as you choose). Stopping the share, deleting the note, or the link expiring removes the shared copy.
@@ -103,7 +120,7 @@ export function Privacy() {
           <li>Supabase hosts the account database and sign-in.</li>
           <li>Vercel hosts this site.</li>
           <li>GitHub hosts Sanctum's code, releases, and updates.</li>
-          <li>Brevo sends sign-in links, invites, and partner emails.</li>
+          <li>Brevo sends sign-in codes and links, invites, and partner emails.</li>
           <li>Google provides Google sign-in and Calendar.</li>
         </ul>
         <p>Each handles data only to provide its part of the service.</p>
@@ -111,8 +128,8 @@ export function Privacy() {
 
       <Section title="Keeping and deleting it">
         <p>
-          Account data is kept until you delete the account. Delete it any time from Setup › Partner in the app, or from your partners page on this
-          site: your profile, partner links, PIN, requests, and notifications are deleted right away. You can also email <Mail /> and it will be deleted
+          Account data is kept until you delete the account. Delete it any time from Setup › My Account in the app, or from your partners page on this
+          site: your profile, partner links, PIN, requests, notifications, and synced data are deleted right away. You can also email <Mail /> and it will be deleted
           within 30 days.
         </p>
       </Section>
@@ -120,7 +137,7 @@ export function Privacy() {
       <Section title="Security">
         <p>
           Connections are encrypted (HTTPS). Database rules let each account see only its own data and its partner links. PINs are stored as Argon2
-          hashes. Shared notes are end-to-end encrypted (AES-256-GCM). Updates are signed, and Sanctum installs only signed ones.
+          hashes. Shared notes are end-to-end encrypted (AES-256-GCM), and so is everything that syncs (XChaCha20-Poly1305). Updates are signed, and Sanctum installs only signed ones.
         </p>
       </Section>
 

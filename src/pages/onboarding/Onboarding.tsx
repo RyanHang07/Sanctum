@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { isEditableTarget, isPressTarget } from "../../lib/keys";
 import { Button, Kbd } from "../../components/Button";
 import { Mark } from "../../components/Mark";
 import { catalogDistractions, rulesForWorkTypes, sampleProfiles, WORK_TYPES } from "../../lib/catalog";
@@ -18,6 +19,7 @@ import { CheckMark, Segmented, Switch, TabPanel } from "../../components/control
 import { useTheme } from "../../state/theme";
 import { THEMES } from "../../theme/themes";
 import { ONBOARDING } from "../headlines";
+import { JoinDialog } from "../setup/JoinDialog";
 import { DUR, EASE, gsap, useGSAP } from "../../lib/gsap";
 import { useMotion } from "../../lib/useMotion";
 
@@ -346,6 +348,7 @@ export function Onboarding() {
   const [flags, setFlags] = useState<Flags>({ common: STARTER, extra: [] });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [joining, setJoining] = useState(false);
   // Enter and the button can both fire: one finish at a time, or profiles are made twice.
   const finishing = useRef(false);
   const last = step === STEPS.length - 1;
@@ -371,7 +374,9 @@ export function Onboarding() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // The close dialog owns Enter while it's open.
-      if (e.key === "Enter" && !(e.target instanceof HTMLInputElement) && !useStore.getState().closeDialogOpen) void next();
+      // Not from a field or a focused button: Enter there types or presses it, and only that (2026-12-02).
+      if (e.key !== "Enter" || isEditableTarget(e.target) || isPressTarget(e.target)) return;
+      if (!useStore.getState().closeDialogOpen && !joining) void next();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -411,6 +416,13 @@ export function Onboarding() {
                   className="h-control w-[260px] rounded-control border border-line-input bg-raised px-3 text-body text-text transition-colors duration-ui ease-ui placeholder:text-muted hover:border-check-line focus:border-sealed"
                 />
               </label>
+              {/* Sync phase 2: a device that joins skips setup, since its data comes from the other device. */}
+              <div className="mt-auto flex items-center gap-3 border-t border-line-soft pt-4">
+                <span className="grow text-meta text-muted">Sanctum already on another device: join it and skip setup.</span>
+                <Button variant="quiet" size="sm" onClick={() => setJoining(true)}>
+                  Join from another device
+                </Button>
+              </div>
             </>
           ) : null}
           {step === 1 ? <ProfilesStep picks={picks} setPicks={setPicks} /> : null}
@@ -444,6 +456,7 @@ export function Onboarding() {
           </Button>
         </div>
       </div>
+      {joining ? <JoinDialog onClose={() => setJoining(false)} /> : null}
     </div>
   );
 }

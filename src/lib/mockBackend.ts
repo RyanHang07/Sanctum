@@ -1,16 +1,17 @@
 // In-memory stand-in for the Rust commands, used outside the Tauri webview
 // (`npm run dev` in a browser, and Vitest). Mirrors the validation in profiles.rs closely
 // enough to exercise the UI; the Rust tests are the source of truth.
-import type { HeldStats, InstalledApp, Intercept, LaunchReport, NewRule, Profile, ProfileDraft, ProfilePatch, Rule, SessionView } from "./types";
+import type { HeldStats, InstalledApp, Intercept, LaunchReport, NewRule, Profile, ProfileDraft, ProfilePatch, Rule, SessionView, RemovedPc, RemoteSeal, SyncStatus } from "./types";
 import { guessDistraction, normalizeAllow, normalizeDomain } from "./rules";
 import { catalogClassRules, catalogDistractions } from "./catalog";
-import type { GuardStatus, ActivitySummary, BrowserStatus, CalEvent, Distraction, DistractionSuggestion, NewDistraction, CloudStatus, LadderView, PartnerStatus, DayStatus, StatsOverview, Category, ClassRule, EventDraft, GcalCalendar, GcalStatus, Routine, RoutineCheck, RoutineDraft, Todo, TodoDraft } from "./types";
+import type { GuardStatus, ActivitySummary, BrowserStatus, CalEvent, Distraction, DistractionSuggestion, NewDistraction, CloudStatus, LadderView, PartnerStatus, DayStatus, StatsOverview, Category, ClassRule, EventDraft, GcalCalendar, GcalLeftover, GcalStatus, Routine, RoutineCheck, RoutineDraft, Todo, TodoDraft } from "./types";
 import { addDays, fromKey, minutesOf, todayKey, weekStart } from "./planner";
 import { bus } from "./bus";
 import pkg from "../../package.json";
 import { resetMockTrackers, trackerControls, trackerHandlers } from "./mockTrackers";
 import { insightControls, insightHandlers, resetMockInsights } from "./mockInsights";
 import type { Note, NoteDraft } from "./types";
+import type { DevicesStatus, JoinState, OfferState } from "./types";
 import { dayStatus, streakAtRisk, streaks } from "./stats";
 import { DEFAULT_QUIET, QUIET_MIN_REASON, QUIET_PAUSE_MS, mockQuietStatus, quietError } from "./quiet";
 import type { BreakView, PauseConfig, QuietConfig, SessionResult, Suggestion, TaskLink } from "./types";
@@ -82,13 +83,41 @@ interface MockState {
   statsDays: Record<string, MockDay>;
   distractions: Distraction[];
   tempted: { what: string; kind: string; count: number }[];
-  gcal: { email: string | null; lastSyncAt: number | null; calendars: GcalCalendar[]; events: CalEvent[]; unreachable?: boolean };
+  gcal: {
+    email: string | null;
+    lastSyncAt: number | null;
+    calendars: GcalCalendar[];
+    events: CalEvent[];
+    leftovers: GcalLeftover[];
+    unreachable?: boolean;
+    /** The calendar lease (3.5d), as the status reports it. */
+    lease?: { syncedBy: string | null; otherAccount: boolean; focusOff: boolean; unchecked: boolean };
+  };
   browsers: BrowserStatus;
   guard: { installed: boolean; decline: boolean; restarts: number[]; outdated: boolean; lastError: string | null };
   notes: Note[];
   quiet: { config: QuietConfig; pausedUntil: number | null; pauses: string[] };
   backups: { name: string; path: string; bytes: number; modifiedAt: number }[];
   cloud: { email: string | null; partner: PartnerStatus["partner"]; invite: PartnerStatus["invite"]; partnerOf: string[]; invitesEmailed?: string[] };
+  /** Accounts on the mock server (phase 2.5): one per address, Google and a password both. */
+  accounts: Map<string, MockAccount>;
+  /** Sync phase 2: this PC's vault, the account's, a code on screen, a pairing typed here. */
+  devices: {
+    syncing: boolean;
+    accountSyncs: boolean;
+    name: string;
+    offer: { polls: number } | null;
+    joining: { polls: number } | "ready" | null;
+    /** The account's other PCs. */
+    others: { id: string; name: string; lastSeenAt: string; needsCode: boolean }[];
+    /** A vault made before key pairs: the first removal makes a new recovery key. */
+    legacyRecovery: boolean;
+    sync: SyncStatus;
+    /** Other devices' seals, as the last device list read them (3.5f). */
+    remote: RemoteSeal[];
+    /** Categories switched off for the account. */
+    off: string[];
+  };
   /** Pause mode and the break after a seal (v0.3.1). */
   pause: { config: PauseConfig; log: { what: string; kind: "app" | "site"; outcome: "went_on" | "turned_back"; ts: number }[] };
   brk: BreakView | null;
@@ -107,6 +136,46 @@ let mockLadder: MockLadder | null = null;
 
 /** Front-end modules with their own pending work (timers, sets) to forget on a reset. */
 const resetHooks = new Set<() => void>();
+/** One account on the mock server. A code is the last one emailed; it works once. */
+export interface MockAccount {
+  id: string;
+  password: string | null;
+  google: boolean;
+  confirmed: boolean;
+  code: { digits: string; purpose: "confirm" | "reset" } | null;
+}
+
+function emailCode(a: MockAccount, purpose: "confirm" | "reset") {
+  a.code = { digits: String(100000 + ((state.nextId++ * 7919) % 900000)), purpose };
+}
+
+function signInAs(email: string) {
+  state.cloud.email = email;
+  bus.emit(EV.cloud, null);
+}
+
+const checkEmail = (email: string) => {
+  const e = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@.][^\s@]*\.[^\s@]+$/.test(e) || /\.$/.test(e)) throw "That doesn't look like an email address.";
+  return e;
+};
+const checkPassword = (p: string) => {
+  if ([...p].length < 8) throw "Use at least 8 characters.";
+  if (new TextEncoder().encode(p).length > 72) throw "Use at most 72 characters. Accented letters and emoji count as two or more.";
+};
+const checkCode = (c: string) => {
+  const d = c.replace(/[\s-]/g, "");
+  if (!/^[0-9]{6}$/.test(d)) throw "Enter the 6-digit code from the email.";
+  return d;
+};
+const WRONG_CODE = "That code is wrong or expired. Send a new one.";
+
+/** This device stops syncing: as the app's `live_run::left`. */
+function leftSync() {
+  state.devices.syncing = false;
+  state.devices.sync = { lastSyncedAt: null, held: 0, needsYou: null, error: null, catchUp: false, skipped: 0 };
+}
+
 export function onMockReset(fn: () => void): void {
   resetHooks.add(fn);
 }
@@ -150,8 +219,21 @@ export function resetMockBackend() {
     statsDays: {},
     distractions: [],
     tempted: [],
-    gcal: { email: null, lastSyncAt: null, calendars: [], events: [] },
+    gcal: { email: null, lastSyncAt: null, calendars: [], events: [], leftovers: [] },
     cloud: { email: null, partner: null, invite: null, partnerOf: [] },
+    accounts: new Map(),
+    devices: {
+      syncing: false,
+      accountSyncs: false,
+      name: "DESKTOP-MOCK",
+      offer: null,
+      joining: null,
+      others: [],
+      legacyRecovery: false,
+      sync: { lastSyncedAt: null, held: 0, needsYou: null, error: null, catchUp: false, skipped: 0 },
+      remote: [],
+      off: [],
+    },
     focus: { plans: {}, ended: {} },
     pause: { config: { mode: "off", daysMask: 127, start: "09:00", end: "17:00" }, log: [] },
     brk: null,
@@ -579,14 +661,66 @@ const handlers: Record<string, (a: any) => unknown> = {
 
   cloud_status: (): CloudStatus => ({ configured: true, signedIn: !!state.cloud.email, email: state.cloud.email, connecting: false, error: null }),
   cloud_sign_in_google: () => {
-    state.cloud.email = "you@gmail.com";
-    bus.emit(EV.cloud, null);
+    // Google proves the address, so an account on it (with a password or not) is the same one.
+    const email = "you@gmail.com";
+    const a = state.accounts.get(email) ?? { id: `user-${state.nextId++}`, password: null, google: false, confirmed: false, code: null };
+    a.google = true;
+    a.confirmed = true;
+    state.accounts.set(email, a);
+    signInAs(email);
     return handlers.cloud_status!({});
   },
-  cloud_sign_in_email: ({ email }: { email: string }) => {
-    if (!email.includes("@")) throw "That doesn't look like an email address.";
-    state.cloud.email = email.trim().toLowerCase();
-    bus.emit(EV.cloud, null);
+  cloud_sign_up: ({ email, password }: { email: string; password: string }) => {
+    const e = checkEmail(email);
+    checkPassword(password);
+    const a = state.accounts.get(e);
+    // An address that has an account reads the same as a new one, and gets no email.
+    if (a?.confirmed) return { step: "code" };
+    const next = a ?? { id: `user-${state.nextId++}`, password: null, google: false, confirmed: false, code: null };
+    next.password = password;
+    emailCode(next, "confirm");
+    state.accounts.set(e, next);
+    return { step: "code" };
+  },
+  cloud_sign_in_password: ({ email, password }: { email: string; password: string }) => {
+    const e = checkEmail(email);
+    if (!password) throw "Enter your password.";
+    const a = state.accounts.get(e);
+    if (!a || a.password === null || a.password !== password) throw "That email and password don't match.";
+    if (!a.confirmed) {
+      emailCode(a, "confirm");
+      return { step: "code" };
+    }
+    signInAs(e);
+    return { step: "signedIn" };
+  },
+  cloud_send_code: ({ email, purpose }: { email: string; purpose: "confirm" | "reset" }) => {
+    const a = state.accounts.get(checkEmail(email));
+    // Sent or not, the reply is the same.
+    if (a && (purpose === "reset" || !a.confirmed)) emailCode(a, purpose);
+  },
+  cloud_confirm: ({ email, code }: { email: string; code: string }) => {
+    const e = checkEmail(email);
+    const d = checkCode(code);
+    const a = state.accounts.get(e);
+    const ok = a?.code?.purpose === "confirm" && a.code.digits === d;
+    if (a) a.code = null; // a wrong guess burns it
+    if (!ok) throw WRONG_CODE;
+    a!.confirmed = true;
+    signInAs(e);
+    return handlers.cloud_status!({});
+  },
+  cloud_reset_password: ({ email, code, password }: { email: string; code: string; password: string }) => {
+    const e = checkEmail(email);
+    const d = checkCode(code);
+    checkPassword(password);
+    const a = state.accounts.get(e);
+    const ok = a?.code?.purpose === "reset" && a.code.digits === d;
+    if (a) a.code = null;
+    if (!ok) throw WRONG_CODE;
+    a!.password = password;
+    a!.confirmed = true;
+    signInAs(e);
     return handlers.cloud_status!({});
   },
   cloud_cancel_sign_in: () => undefined,
@@ -594,10 +728,18 @@ const handlers: Record<string, (a: any) => unknown> = {
     if (state.session) throw "Deleting the account waits until the seal ends.";
     if (!state.cloud.email) throw "Sign in first.";
     state.cloud = { email: null, partner: null, invite: null, partnerOf: [] };
+    // The synced data went with the account: sync is off here, not paused (review E1).
+    leftSync();
+    state.devices.accountSyncs = false;
+    state.devices.others = [];
     return handlers.cloud_status!({});
   },
   cloud_sign_out: () => {
+    // As the app: never while sealed (review E5).
+    if (state.session) throw "Signing out waits until the seal ends.";
     state.cloud = { email: null, partner: null, invite: null, partnerOf: [] };
+    // Signing out turns sync off here; joining again takes a code (review E2).
+    leftSync();
     return handlers.cloud_status!({});
   },
   cloud_partner: (): PartnerStatus => {
@@ -637,6 +779,113 @@ const handlers: Record<string, (a: any) => unknown> = {
     return f;
   },
   backup_list: () => clone(state.backups),
+  devices_status: (): DevicesStatus => {
+    const d = state.devices;
+    const signedIn = !!state.cloud.email;
+    return {
+      signedIn,
+      syncing: signedIn && d.syncing,
+      accountSyncs: signedIn && (d.accountSyncs || d.syncing),
+      thisPc: d.name,
+      thisId: "0".repeat(32),
+      devices:
+        signedIn && d.syncing
+          ? [
+              { id: "0".repeat(32), name: d.name, createdAt: "2026-12-01T09:00:00Z", lastSeenAt: "2026-12-01T09:00:00Z", needsCode: false },
+              ...d.others.map((o) => ({ ...o, createdAt: "2026-12-01T09:00:00Z" })),
+            ]
+          : [],
+      off: [...d.off],
+      error: null,
+    };
+  },
+  devices_set_category: ({ id, on }: { id: string; on: boolean }) => {
+    const order = ["focus", "history", "notes", "journal", "goals", "appearance", "behavior"];
+    if (!order.includes(id)) throw "That isn't something Sanctum syncs.";
+    const off = state.devices.off.filter((c) => c !== id);
+    if (!on) off.push(id);
+    state.devices.off = order.filter((c) => off.includes(c));
+    return handlers.devices_status!({});
+  },
+  devices_rename: ({ name }: { name: string }) => {
+    if (!name.trim()) throw "Give this device a name.";
+    state.devices.name = name.trim().slice(0, 80);
+    return handlers.devices_status!({});
+  },
+  devices_start_sync: () => {
+    if (!state.cloud.email) throw "Sign in first.";
+    if (state.devices.accountSyncs) throw "Your account already syncs. Join it from Setup › My Account instead.";
+    state.devices.syncing = true;
+    state.devices.accountSyncs = true;
+    return { recoveryKey: "7K2M-Q9XA-4BCD-EFGH-JKMN-PQRS-TVWX-YZ01-2345-6789-ABCD-EFGH-JKM0" };
+  },
+  devices_remove: ({ id }: { id: string }): RemovedPc => {
+    const d = state.devices;
+    if (!d.syncing) throw "Turn on sync on this device first.";
+    if (id === "0".repeat(32)) throw "This device can't remove itself. Remove it from another device.";
+    const target = d.others.find((o) => o.id === id);
+    if (!target) throw "That device isn't syncing with this account.";
+    const cutOff = d.others.filter((o) => o.id !== id && o.needsCode).map((o) => o.name);
+    // A cut-off PC stays on the list (not removed) until it joins again with a code.
+    d.others = d.others.filter((o) => o.id !== id);
+    const recoveryKey = d.legacyRecovery ? "9Q2M-Q9XA-4BCD-EFGH-JKMN-PQRS-TVWX-YZ01-2345-6789-ABCD-EFGH-JKM0" : null;
+    d.legacyRecovery = false;
+    return { recoveryKey, cutOff };
+  },
+  sync_status: (): SyncStatus => clone(state.devices.sync),
+  // Fresh ones only, ending last first, as live_seal::fresh.
+  sync_remote_seals: (): RemoteSeal[] => clone(freshRemote(Date.now())),
+  sync_catch_up: () => {
+    if (state.session) throw "This device is sealed. Joining waits until the seal ends.";
+    if (!state.devices.sync.catchUp) return;
+    state.devices.sync = { ...state.devices.sync, catchUp: false, needsYou: null, lastSyncedAt: Date.now() };
+    bus.emit("sanctum://sync-status", clone(state.devices.sync));
+  },
+  devices_save_recovery_key: () => String.raw`C:\Users\you\Documents\Sanctum\Sanctum recovery key.json`,
+  devices_offer: () => {
+    if (!state.devices.syncing) throw "Turn on sync on this device first.";
+    state.devices.offer = { polls: 0 };
+    return { code: "482913", expiresAt: Date.now() + 5 * 60_000 };
+  },
+  devices_offer_poll: (): OfferState => {
+    const o = state.devices.offer;
+    if (!o) return { state: "none" };
+    o.polls += 1;
+    if (o.polls < 2) return { state: "waiting" };
+    state.devices.offer = null;
+    return { state: "sent", name: "LAPTOP" };
+  },
+  devices_offer_cancel: () => void (state.devices.offer = null),
+  devices_join_code: ({ code }: { code: string }) => {
+    const digits = code.replace(/\D/g, "");
+    if (digits.length !== 6) throw "The code has 6 digits.";
+    if (digits === "000000") throw "That code didn't work. Make a new one on the device that syncs.";
+    state.devices.joining = { polls: 0 };
+  },
+  devices_join_poll: (): JoinState => {
+    const j = state.devices.joining;
+    if (!j) return { state: "none" };
+    if (j !== "ready") {
+      j.polls += 1;
+      if (j.polls < 2) return { state: "waiting" };
+      state.devices.joining = "ready";
+    }
+    const counts = { routines: state.routines.length, todos: state.todos.length, trackers: 0, notes: state.notes.length, journalDays: 0, sessions: 0 };
+    return { state: "ready", from: "DESK", madeAt: Date.now() - 60_000, counts, empty: Object.values(counts).every((n) => n === 0) };
+  },
+  devices_recover: ({ key }: { key: string }): JoinState => {
+    if (key.replace(/[\s-]/g, "").length !== 52) throw "That isn't a recovery key. It has 52 letters and numbers.";
+    state.devices.joining = "ready";
+    return handlers.devices_join_poll!({}) as JoinState;
+  },
+  devices_join_cancel: () => void (state.devices.joining = null),
+  devices_join_confirm: () => {
+    if (state.session) throw "This device is sealed. Joining waits until the seal ends.";
+    if (state.devices.joining !== "ready") throw "Enter the code from your other device first.";
+    state.devices.joining = null;
+    state.devices.syncing = true;
+    state.devices.accountSyncs = true;
+  },
   backup_restore: ({ path }: { path: string }) => {
     if (state.session) throw "Restoring waits until the seal ends.";
     if (!state.backups.some((b) => b.path === path)) throw "That file isn't a Sanctum backup.";
@@ -864,6 +1113,15 @@ const handlers: Record<string, (a: any) => unknown> = {
     state.settings.set("emergency_used_at", String(Date.now()));
   },
   stats_overview: ({ from, to }: { from: string; to: string }) => statsOverview(from, to),
+  // Every running seal counted live, overlap once: in the mock they all run up to now, so the
+  // longest focus covers the others.
+  focus_minutes_live: ({ since }: { since: number }) => {
+    const now = Date.now();
+    const done = state.finished.filter(([s]) => s >= since).reduce((a, [, ms]) => a + ms, 0);
+    const here = state.session ? view().elapsedMs : 0;
+    const there = freshRemote(now).map((r) => r.focusMs + (r.idle ? 0 : Math.max(0, now - r.readAt)));
+    return Math.floor((done + Math.max(here, ...there, 0)) / 60_000);
+  },
   focus_minutes_since: ({ since }) => {
     // Finished sessions only; the UI adds the running one from its ticks.
     const done = state.finished.filter(([s]) => s >= since).reduce((a, [, ms]) => a + ms, 0);
@@ -1058,7 +1316,8 @@ function sampleEvents(): CalEvent[] {
 
 function gcalStatus(): GcalStatus {
   const g = state.gcal;
-  return { configured: true, connected: !!g.email, email: g.email, needsReconnect: false, syncing: false, connecting: false, lastSyncAt: g.lastSyncAt, error: null };
+  const lease = g.lease ?? { syncedBy: null, otherAccount: false, focusOff: false, unchecked: false };
+  return { configured: true, connected: !!g.email, email: g.email, needsReconnect: false, syncing: false, connecting: false, lastSyncAt: g.lastSyncAt, error: null, ...lease };
 }
 
 function withCalendar(e: CalEvent): CalEvent {
@@ -1069,17 +1328,31 @@ function withCalendar(e: CalEvent): CalEvent {
 const gcalHandlers: Record<string, (a: any) => unknown> = {
   gcal_status: () => gcalStatus(),
   gcal_connect: () => {
-    state.gcal = { email: "you@example.com", lastSyncAt: Date.now(), calendars: clone(MOCK_CALENDARS), events: sampleEvents() };
+    // Leftovers live in Google, so they outlast a sign-in.
+    state.gcal = { email: "you@example.com", lastSyncAt: Date.now(), calendars: clone(MOCK_CALENDARS), events: sampleEvents(), leftovers: state.gcal.leftovers };
     bus.emit(EV.gcal, gcalStatus());
     return gcalStatus();
   },
   gcal_cancel_connect: () => undefined,
   gcal_disconnect: () => {
-    state.gcal = { email: null, lastSyncAt: null, calendars: [], events: [] };
+    state.gcal = { email: null, lastSyncAt: null, calendars: [], events: [], leftovers: state.gcal.leftovers };
     return gcalStatus();
   },
-  gcal_remove_calendar: () => gcalHandlers.gcal_disconnect!({}),
+  gcal_remove_calendar: () => {
+    if (state.gcal.lease?.syncedBy) throw `${state.gcal.lease.syncedBy} syncs your calendar. Remove it there.`;
+    state.gcal.leftovers = [];
+    return gcalHandlers.gcal_disconnect!({});
+  },
   gcal_calendars: () => clone(state.gcal.calendars),
+  gcal_leftovers: () => {
+    if (!state.gcal.email) throw "Not connected to Google Calendar.";
+    return clone(state.gcal.leftovers);
+  },
+  gcal_remove_leftovers: ({ ids }: { ids: string[] }) => {
+    const before = state.gcal.leftovers.length;
+    state.gcal.leftovers = state.gcal.leftovers.filter((l) => !ids.includes(l.id));
+    return before - state.gcal.leftovers.length;
+  },
   gcal_set_selected: ({ id, selected }) => {
     const c = state.gcal.calendars.find((x) => x.id === id);
     if (c) c.selected = selected;
@@ -1256,6 +1529,12 @@ function endUnlocked() {
   bus.emit(EV.session, null);
 }
 
+/** The other devices' seals still running at `now` (live_seal::fresh). */
+function freshRemote(now: number): RemoteSeal[] {
+  const left = (r: RemoteSeal) => (r.idle ? r.remainingMs : r.remainingMs - Math.max(0, now - r.readAt));
+  return state.devices.remote.filter((r) => now - r.writtenAt <= 3 * 60_000 && left(r) > 0).sort((a, b) => left(b) - left(a));
+}
+
 function view(): SessionView {
   const s = state.session!;
   const now = Date.now();
@@ -1313,6 +1592,64 @@ function brokeOf(s: { plannedMinutes: number }) {
 export const mockControls = {
   ...trackerControls,
   ...insightControls,
+  /** The account on an address, as the mock server holds it. */
+  account(email: string): MockAccount | undefined {
+    return state.accounts.get(email.trim().toLowerCase());
+  },
+  /** The last code emailed to an address, as if read from the inbox. */
+  emailedCode(email: string): string | null {
+    return state.accounts.get(email.trim().toLowerCase())?.code?.digits ?? null;
+  },
+  accountCount(): number {
+    return state.accounts.size;
+  },
+  /** Another PC on the account's device list. `needsCode`: it hasn't published a key yet. */
+  otherPc(name: string, needsCode = false, lastSeenAt = "2026-12-02T08:00:00Z") {
+    const id = (state.devices.others.length + 1).toString(16).padStart(32, "a");
+    state.devices.others.push({ id, name, lastSeenAt, needsCode });
+    return id;
+  },
+  /** Turns sync on here, as if this PC joined (signed in already). */
+  syncing(legacyRecovery = false) {
+    state.devices.syncing = true;
+    state.devices.accountSyncs = true;
+    state.devices.legacyRecovery = legacyRecovery;
+  },
+  /** The sync loop's status changes, as Rust would report it. */
+  /** Who holds the calendar lease, as this device sees it (3.5d). */
+  gcalLease(patch: Partial<{ syncedBy: string | null; otherAccount: boolean; focusOff: boolean; unchecked: boolean }>) {
+    state.gcal.lease = { syncedBy: null, otherAccount: false, focusOff: false, unchecked: false, ...state.gcal.lease, ...patch };
+    bus.emit(EV.gcal, gcalStatus());
+  },
+  /** Another device's seal, as the next sync pass would read it (3.5f). Returns the list. */
+  remoteSeal(deviceName: string, patch: Partial<RemoteSeal> = {}): RemoteSeal[] {
+    const now = Date.now();
+    const seal: RemoteSeal = {
+      deviceId: (state.devices.remote.length + 1).toString(16).padStart(32, "b"),
+      deviceName,
+      syncId: `remote-${state.devices.remote.length + 1}`,
+      profileName: "Deep work",
+      startedAt: now - 20 * 60_000,
+      remainingMs: 40 * 60_000,
+      focusMs: 20 * 60_000,
+      idle: false,
+      readAt: now,
+      writtenAt: now,
+      ...patch,
+    };
+    state.devices.remote = [...state.devices.remote.filter((r) => r.deviceId !== seal.deviceId), seal];
+    bus.emit("sanctum://remote-seals", clone(freshRemote(now)));
+    return clone(state.devices.remote);
+  },
+  /** The other devices' seals ended (or went stale). */
+  remoteSealsClear() {
+    state.devices.remote = [];
+    bus.emit("sanctum://remote-seals", []);
+  },
+  syncStatus(patch: Partial<SyncStatus>) {
+    state.devices.sync = { ...state.devices.sync, ...patch };
+    bus.emit("sanctum://sync-status", clone(state.devices.sync));
+  },
   /** The partner answers the pending unlock request. */
   partnerAnswers(approve: boolean, note: string | null = null) {
     if (mockLadder?.third?.kind !== "partner") return;
@@ -1334,6 +1671,10 @@ export const mockControls = {
   gcalAccount(email: string | null, unreachable = false) {
     state.gcal.email = email;
     state.gcal.unreachable = unreachable;
+  },
+  /** Events Sanctum made on its calendar that nothing links to (Setup's Clean up). */
+  gcalLeftovers(list: GcalLeftover[]) {
+    state.gcal.leftovers = list;
   },
   /** Tampering breaks the running seal (clock, guard, extension). */
   tamper(kind: "clock" | "guard" | "extension", detail: string) {

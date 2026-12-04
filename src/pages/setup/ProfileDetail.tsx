@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSingleFlight } from "../../lib/useSingleFlight";
 import { Button } from "../../components/Button";
 import { AppIcon, Dialog } from "../../components/controls";
 import { ChevronIcon, GlobeIcon, PlusIcon, XIcon } from "../../components/icons";
@@ -53,9 +54,9 @@ function RulePanel({
   onRemove: (rule: Rule) => void;
 }) {
   const [draft, setDraft] = useState("");
-  const submit = async () => {
+  const submit = useSingleFlight(async () => {
     if (draft.trim() && (await onSubmit(draft))) setDraft("");
-  };
+  });
   const iconButton =
     "flex h-6 w-6 shrink-0 items-center justify-center rounded-control text-muted opacity-0 transition-[opacity,background-color,color] duration-ui ease-ui hover:bg-line hover:text-danger-text focus-visible:opacity-100 focus-visible:text-danger-text group-hover:opacity-100 group-focus-within:opacity-100";
   return (
@@ -87,7 +88,7 @@ function RulePanel({
           </div>
         ))}
       </div>
-      <div className="flex h-[38px] shrink-0 items-center gap-[10px] border-t border-line px-[14px]">
+      <div className="flex h-row shrink-0 items-center gap-[10px] border-t border-line px-[14px]">
         <PlusIcon className="text-muted" />
         <input
           aria-label={placeholder}

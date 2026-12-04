@@ -2,10 +2,12 @@ import { play } from "../lib/sound";
 import type { BreakView } from "../lib/types";
 import { brokeFix } from "../pages/headlines";
 import { EVENTS, errorText, onNative } from "../lib/native";
-import type { CheckinDue, GcalStatus, HeldStats, QuietStatus, SessionView } from "../lib/types";
+import type { CheckinDue, GcalStatus, HeldStats, QuietStatus, SessionView, SyncStatus } from "../lib/types";
 import { useCalendar } from "./calendar";
 import { usePlanner } from "./planner";
 import { useStore } from "./store";
+import { reloadSynced } from "./synced";
+import { useSyncStatus } from "./syncStatus";
 import { useTrackers } from "./trackers";
 import { quitSaved } from "./quit";
 
@@ -38,6 +40,8 @@ export function connectNativeEvents(): () => void {
     onNative<GcalStatus>(EVENTS.gcal, (s) => useCalendar.getState().applyStatus(s)),
     // Edits made in Google changed routines or items.
     onNative(EVENTS.planner, () => void usePlanner.getState().reload()),
+    onNative<string[]>(EVENTS.synced, (tables) => reloadSynced(Array.isArray(tables) ? tables : [])),
+    onNative<SyncStatus>(EVENTS.syncStatus, (s) => useSyncStatus.getState().apply(s)),
     onNative<CheckinDue>(EVENTS.checkin, (d) => void useTrackers.getState().showDue(d)),
     // Quiet hours started, ended, or paused; the tray or the overlay asks for the pause dialog.
     onNative<QuietStatus>(EVENTS.quiet, (q) => store().applyQuiet(q)),

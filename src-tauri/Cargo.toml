@@ -1,6 +1,6 @@
 [package]
 name = "sanctum"
-version = "0.4.4"
+version = "0.5.0"
 description = "Focus hub and distraction blocker"
 edition = "2021"
 license = "MIT"
@@ -32,6 +32,12 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 base64 = "0.23"
 
 image = { version = "0.25", default-features = false, features = ["png"] }
+chacha20poly1305 = "0.10"
+spake2 = "0.4"
+# X25519 for handing a new vault key to each PC that stays when one is removed (phase 3).
+curve25519-dalek = "4.1"
+hkdf = "0.12"
+zeroize = "1"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"

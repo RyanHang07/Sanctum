@@ -28,5 +28,7 @@ jobs:
       - run: npm ci --prefix partner
       - run: npm run typecheck
       - run: npm test
+      # End-to-end: the window on the mock backend, in the runner's own Edge (no browser download).
+      - run: npx playwright test
       # No keys in CI: Calendar and accounts build as "not set up", which is a supported mode.
       - run: cargo test --manifest-path src-tauri/Cargo.toml --lib

@@ -13,9 +13,21 @@ use tauri::{AppHandle, Manager};
 
 const POLL_EVERY: Duration = Duration::from_secs(4);
 const EMERGENCY_KEY: &str = "emergency_used_at";
-/// Uptime when the emergency unlock was last used (2026-11-17), so a clock set forward can't
-/// bring it back before midnight.
+/// Uptime when the emergency unlock was last used here (2026-11-17), so a clock set forward can't
+/// bring it back before midnight. Stays on this PC; `emergency_used_at` syncs, so one unlock a
+/// day counts across all your PCs (2026-12-01). Stored as `<used at>:<uptime>`, so a use on
+/// another PC never borrows this PC's uptime.
 const EMERGENCY_UPTIME_KEY: &str = "emergency_used_uptime";
+
+/// This PC's uptime at `last_used`, if this PC recorded that use. A bare number (before
+/// 2026-12-01) belongs to the last use, since only this PC could have made it.
+fn uptime_at(last_used: Option<i64>, stored: Option<&str>) -> Option<u64> {
+    let last = last_used?;
+    match stored?.split_once(':') {
+        Some((at, up)) => (at.parse::<i64>().ok()? == last).then(|| up.parse().ok()).flatten(),
+        None => stored?.parse().ok(),
+    }
+}
 
 pub struct Unlock {
     ladder: Ladder,
@@ -74,7 +86,8 @@ fn emergency_next(shared: &Shared, now: i64) -> Option<i64> {
     let (last, uptime) = {
         let conn = shared.db.locked();
         let get = |k: &str| db::get_setting(&conn, k).ok().flatten();
-        (get(EMERGENCY_KEY).and_then(|v| v.parse().ok()), get(EMERGENCY_UPTIME_KEY).and_then(|v| v.parse().ok()))
+        let last: Option<i64> = get(EMERGENCY_KEY).and_then(|v| v.parse().ok());
+        (last, uptime_at(last, get(EMERGENCY_UPTIME_KEY).as_deref()))
     };
     let now = ladder::emergency_clock(now, last.zip(uptime), crate::tamper::uptime_ms());
     ladder::emergency_next(last, now)
@@ -360,7 +373,7 @@ pub fn emergency_unlock(app: AppHandle, reason: String) -> Result<(), String> {
     {
         let conn = shared.db.locked();
         let _ = db::set_setting(&conn, EMERGENCY_KEY, &now.to_string());
-        let _ = db::set_setting(&conn, EMERGENCY_UPTIME_KEY, &crate::tamper::uptime_ms().to_string());
+        let _ = db::set_setting(&conn, EMERGENCY_UPTIME_KEY, &format!("{now}:{}", crate::tamper::uptime_ms()));
     }
     finish(&app, session_id, &format!("Emergency: {reason}"), 1)?;
     cloud::notify(&app, "emergency_unlock", reason.to_string());
@@ -371,6 +384,19 @@ pub fn emergency_unlock(app: AppHandle, reason: String) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::cloud::PartnerLookup;
+
+    #[test]
+    fn the_uptime_check_only_uses_this_pcs_own_record_of_the_use() {
+        // Recorded here with the use it belongs to.
+        assert_eq!(uptime_at(Some(500), Some("500:42")), Some(42));
+        // A newer use synced from another PC: this PC's uptime says nothing about it.
+        assert_eq!(uptime_at(Some(900), Some("500:42")), None);
+        // From before 2026-12-01: a bare number, always this PC's last use.
+        assert_eq!(uptime_at(Some(500), Some("42")), Some(42));
+        assert_eq!(uptime_at(None, Some("500:42")), None);
+        assert_eq!(uptime_at(Some(500), None), None);
+        assert_eq!(uptime_at(Some(500), Some("junk")), None);
+    }
 
     #[test]
     fn offline_or_signed_out_never_reads_as_no_partner() {

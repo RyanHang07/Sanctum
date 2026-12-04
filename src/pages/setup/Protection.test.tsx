@@ -19,7 +19,7 @@ async function renderIt() {
       <Toast />
     </>,
   );
-  return within(await screen.findByRole("region", { name: "Protection" }));
+  return within(await screen.findByRole("region", { name: "App Guard" }));
 }
 
 describe("Protection", () => {

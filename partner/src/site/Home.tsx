@@ -86,7 +86,7 @@ export function Home() {
           ["Closes flagged apps", "Within a fraction of a second."],
           ["Blocks sites and tabs", "In Chrome, Edge, Brave, and Comet."],
           ["Reopens if closed", "Within seconds, with App Guard."],
-          ["Stays on your PC", "No tracking, no ads."],
+          ["Stays on your devices", "No tracking, no ads."],
         ].map(([a, b]) => (
           <li key={a} data-rise="">
             <strong>{a}</strong>
@@ -226,8 +226,8 @@ export function Home() {
         </h2>
         <div className="pillar-grid">
           <div className="pillar" data-rise="">
-            <strong>Stays on your PC</strong>
-            <p>Sessions, activity, notes, the journal, and stats live in a database on your PC.</p>
+            <strong>Stays on your devices</strong>
+            <p>Sessions, activity, notes, the journal, and stats live in a database on your PC. Sync between your devices is optional and end-to-end encrypted.</p>
           </div>
           <div className="pillar" data-rise="">
             <strong>Open source</strong>

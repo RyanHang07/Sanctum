@@ -207,7 +207,7 @@ export function ProtectionSection() {
     );
 
   return (
-    <Section title="Protection">
+    <Section title="App Guard">
       {line}
       {on && status?.lastError ? (
         <p role="alert" className="m-0 border-b border-line-soft bg-broken-tint px-[14px] py-2 text-body text-broken-text">

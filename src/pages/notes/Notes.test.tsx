@@ -61,6 +61,23 @@ describe("old plain notes become documents (v0.2)", () => {
 });
 
 describe("Notes page", () => {
+  it("shows an edit synced in from another device while the note is open", async () => {
+    render(<NotesPage />);
+    await act(async () => fireEvent.click((await screen.findAllByRole("button", { name: "New note" }))[0]!));
+    await act(async () => void editorOf().chain().focus().insertContent("Draft").run());
+    await act(() => useNotes.getState().flush());
+    const [mine] = await native.listNotes();
+    // Another device's version lands in the database, and the store reads it (synced.ts).
+    const theirs = JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "From the laptop" }] }] });
+    await native.saveNote({ id: mine!.id, title: "", body: "From the laptop", doc: theirs });
+    await act(() => useNotes.getState().sync());
+    expect(within(screen.getByLabelText("Note text")).getByText("From the laptop")).toBeInTheDocument();
+    // Typing here after that saves on top of the new text.
+    await act(async () => void editorOf().chain().focus("end").insertContent(", edited here").run());
+    await act(() => useNotes.getState().flush());
+    expect((await native.listNotes())[0]!.body).toBe("From the laptop, edited here");
+  });
+
   it("edits blocks, saves the document and its text, and searches the text", async () => {
     render(<NotesPage />);
     await act(async () => fireEvent.click((await screen.findAllByRole("button", { name: "New note" }))[0]!));

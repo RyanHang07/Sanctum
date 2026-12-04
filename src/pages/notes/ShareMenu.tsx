@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { useNotes } from "../../state/notes";
 import { useStore } from "../../state/store";
+import { SIGN_IN_TAB } from "../setup/tabs";
 import { native } from "../../lib/native";
 import type { CloudStatus, Note } from "../../lib/types";
 
@@ -58,7 +59,7 @@ export function ShareMenu({ n }: { n: Note }) {
   };
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative shrink-0">
       <button
         type="button"
         aria-expanded={open}
@@ -70,7 +71,7 @@ export function ShareMenu({ n }: { n: Note }) {
         }`}
       >
         <ShareGlyph />
-        {live ? "Shared" : "Share"}
+        <span className="hidden @[340px]:inline">{live ? "Shared" : "Share"}</span>
       </button>
       {open ? (
         <div role="dialog" aria-label="Share this note" className="absolute right-0 top-9 z-30 flex w-[320px] animate-rise-in flex-col gap-3 rounded-panel border border-line-input bg-panel p-4 shadow-toast">
@@ -83,10 +84,10 @@ export function ShareMenu({ n }: { n: Note }) {
                 variant="ghost"
                 onClick={() => {
                   setOpen(false);
-                  useStore.getState().openSetup("partner");
+                  useStore.getState().openSetup(SIGN_IN_TAB.id);
                 }}
               >
-                Open Setup › Partner
+                Open Setup › {SIGN_IN_TAB.label}
               </Button>
             </>
           ) : live ? (

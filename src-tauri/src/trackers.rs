@@ -82,7 +82,7 @@ fn db<T>(r: rusqlite::Result<T>) -> Result<T> {
 }
 
 pub fn list(conn: &Connection) -> rusqlite::Result<Vec<Tracker>> {
-    let mut stmt = conn.prepare("SELECT id, name, unit, kind, display, goal, sort FROM trackers ORDER BY sort, id")?;
+    let mut stmt = conn.prepare("SELECT id, name, unit, kind, display, goal, sort FROM trackers ORDER BY sort, sync_id, id")?;
     let rows = stmt.query_map([], |r| {
         Ok(Tracker { id: r.get(0)?, name: r.get(1)?, unit: r.get(2)?, kind: r.get(3)?, display: r.get(4)?, goal: r.get(5)?, sort: r.get(6)? })
     })?;
@@ -239,7 +239,7 @@ fn ids_json(ids: &[i64]) -> String {
 }
 
 pub fn list_checkins(conn: &Connection) -> rusqlite::Result<Vec<Checkin>> {
-    let mut stmt = conn.prepare("SELECT id, name, time, days_mask, tracker_ids, include_goal_review FROM checkins ORDER BY time, sort, id")?;
+    let mut stmt = conn.prepare("SELECT id, name, time, days_mask, tracker_ids, include_goal_review FROM checkins ORDER BY time, sort, sync_id, id")?;
     let rows = stmt.query_map([], |r| {
         let ids: String = r.get(4)?;
         Ok(Checkin {

@@ -33,7 +33,6 @@ pub const PARTNER_URL: &str = if env!("SANCTUM_PARTNER_URL").is_empty() { "http:
 const TARGET: &str = if cfg!(debug_assertions) { "Sanctum/account-dev" } else { "Sanctum/account" };
 pub const EVENT: &str = "sanctum://cloud";
 const GOOGLE_WAIT: Duration = Duration::from_secs(300);
-const EMAIL_WAIT: Duration = Duration::from_secs(15 * 60);
 
 struct Session {
     access: String,
@@ -46,6 +45,8 @@ pub struct State {
     pub(crate) http: Client,
     session: Mutex<Option<Session>>,
     connecting: AtomicBool,
+    /// An email-and-password call is in flight; a Google sign-in waits for it, and the reverse.
+    password_busy: AtomicBool,
     cancel: AtomicBool,
     error: Mutex<Option<String>>,
     /// Held while the refresh token is spent (2026-11-17): Supabase rotates it, so two refreshes
@@ -56,7 +57,7 @@ pub struct State {
 impl State {
     pub fn new() -> Self {
         let http = Client::builder().timeout(Duration::from_secs(20)).build().expect("http client");
-        State { http, session: Mutex::new(None), connecting: AtomicBool::new(false), cancel: AtomicBool::new(false), error: Mutex::new(None), refreshing: Mutex::new(()) }
+        State { http, session: Mutex::new(None), connecting: AtomicBool::new(false), password_busy: AtomicBool::new(false), cancel: AtomicBool::new(false), error: Mutex::new(None), refreshing: Mutex::new(()) }
     }
 }
 
@@ -74,13 +75,26 @@ struct AuthUser {
     email: Option<String>,
 }
 
-fn with_key(req: RequestBuilder) -> RequestBuilder {
+pub(crate) fn with_key(req: RequestBuilder) -> RequestBuilder {
     req.header("apikey", KEY)
 }
 
-fn error_text(res: reqwest::blocking::Response) -> String {
+/// A refusal from the database itself (its access rules, a constraint), said plainly: its own
+/// text names tables and policies, which mean nothing to the person reading it.
+pub const REFUSED: &str = "Sanctum's server turned that down. Try again in a few minutes.";
+
+pub(crate) fn error_text(res: reqwest::blocking::Response) -> String {
     let status = res.status();
     let body: Value = res.json().unwrap_or_default();
+    error_from(status, &body)
+}
+
+/// The message to show for an error reply. The server's own sentences (`raise exception`, code
+/// P0001) and sign-in errors pass through; database and PostgREST errors don't.
+fn error_from(status: reqwest::StatusCode, body: &Value) -> String {
+    if body["code"].as_str().is_some_and(|c| c != "P0001") {
+        return REFUSED.into();
+    }
     let msg = body["error"].as_str().or(body["msg"].as_str()).or(body["message"].as_str()).or(body["error_description"].as_str());
     msg.map(String::from).unwrap_or_else(|| format!("Sanctum's server said {status}."))
 }
@@ -114,8 +128,17 @@ fn cached_session(state: &State) -> Option<(String, String)> {
 }
 
 /// A fresh access token and the user id, refreshing (and rotating) the stored token as needed.
-fn session(state: &State) -> Result<(String, String), String> {
+pub(crate) fn session(state: &State) -> Result<(String, String), String> {
     single_flight(&state.refreshing, || cached_session(state), || refresh_session(state))
+}
+
+/// Asks the server again whether this sign-in still stands, past the cached access token: a
+/// password reset elsewhere ends the session at once, but its token keeps verifying until it
+/// expires. The error is the sign-in error when it's gone.
+pub(crate) fn recheck_session(state: &State) -> Result<(), String> {
+    let _one = state.refreshing.locked();
+    *state.session.locked() = None;
+    refresh_session(state).map(|_| ())
 }
 
 fn refresh_session(state: &State) -> Result<(String, String), String> {
@@ -159,7 +182,6 @@ pub(crate) fn send(req: RequestBuilder) -> Result<Value, String> {
 
 pub enum Method {
     Google,
-    Email(String),
 }
 
 fn redirect_for(state_token: &str) -> String {
@@ -205,7 +227,23 @@ pub fn parse_callback(request_line: &str, expected: &str) -> Callback {
     get("code").map(Callback::Code).unwrap_or(Callback::Failed("No sign-in code came back.".into()))
 }
 
+/// Text for the callback page. An error from the query string is shown there, so it's escaped
+/// (security review 2026-12-01).
+fn escape(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '&' => "&amp;".to_string(),
+            '<' => "&lt;".to_string(),
+            '>' => "&gt;".to_string(),
+            '"' => "&quot;".to_string(),
+            '\'' => "&#39;".to_string(),
+            c => c.to_string(),
+        })
+        .collect()
+}
+
 fn page(heading: &str, body: &str) -> String {
+    let (heading, body) = (escape(heading), escape(body));
     let html = format!(
         "<!doctype html><meta charset=utf-8><title>Sanctum</title>\
          <body style=\"margin:0;height:100vh;display:grid;place-items:center;background:#0B0D12;color:#E6E9EF;font:14px system-ui,sans-serif\">\
@@ -265,24 +303,20 @@ fn sign_in(app: &AppHandle, method: Method) -> Result<(), String> {
             app.opener().open_url(google_url(&redirect, &pkce.challenge), None::<&str>).map_err(|e| e.to_string())?;
             GOOGLE_WAIT
         }
-        Method::Email(email) => {
-            let url = reqwest::Url::parse_with_params(&format!("{URL}/auth/v1/otp"), &[("redirect_to", redirect.as_str())]).expect("static URL");
-            send(with_key(state.http.post(url)).json(&json!({
-                "email": email,
-                "create_user": true,
-                "code_challenge": pkce.challenge,
-                "code_challenge_method": "s256",
-            })))?;
-            EMAIL_WAIT
-        }
     };
     let code = wait_for_code(&listener, &expected, wait, &state.cancel)?;
     let t: TokenReply = serde_json::from_value(send(
         with_key(state.http.post(format!("{URL}/auth/v1/token?grant_type=pkce"))).json(&json!({ "auth_code": code, "code_verifier": pkce.verifier })),
     )?)
     .map_err(|e| e.to_string())?;
+    signed_in(app, t)
+}
+
+/// Keeps the session, then names the account: the name on Home becomes the name your partner sees.
+fn signed_in(app: &AppHandle, t: TokenReply) -> Result<(), String> {
+    let shared = app.state::<Shared>();
+    let state = &shared.cloud;
     store(state, t)?;
-    // The name on Home becomes the name your partner sees.
     let name = Some(shared.db.locked()).and_then(|c| crate::db::get_setting(&c, "display_name").ok().flatten()).filter(|n| !n.trim().is_empty());
     if let Some(name) = name {
         let (_, me) = session(state)?;
@@ -290,7 +324,204 @@ fn sign_in(app: &AppHandle, method: Method) -> Result<(), String> {
             let _ = send(req.json(&json!({ "display_name": name.trim() })));
         }
     }
+    // Sync paused by a lost sign-in picks up again now.
+    crate::live_run::wake(app);
     Ok(())
+}
+
+// --- Email and password (phase 2.5) --------------------------------------------------------
+//
+// Confirmation and reset use the 6-digit code from Supabase's email, typed into Sanctum (decided
+// 2026-12-01): it works when the email is read on a phone and needs no local port. Replies never
+// say whether an address has an account, and neither the password nor the code is ever logged
+// or echoed back.
+
+/// What a code is for: confirming a new account, or setting a new password.
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Purpose {
+    Confirm,
+    Reset,
+}
+
+/// Signed in, or waiting for the code sent to the address.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", tag = "step")]
+pub enum PasswordStep {
+    SignedIn,
+    Code,
+}
+
+pub fn check_email(email: &str) -> Result<String, String> {
+    let email = email.trim().to_lowercase();
+    let ok = email.len() >= 5
+        && !email.contains(char::is_whitespace)
+        && email.split_once('@').is_some_and(|(user, host)| !user.is_empty() && host.contains('.') && !host.starts_with('.') && !host.ends_with('.') && !host.contains('@'));
+    if ok {
+        Ok(email)
+    } else {
+        Err("That doesn't look like an email address.".into())
+    }
+}
+
+/// At least 8 characters; at most 72 bytes, where Supabase's hash stops reading.
+pub fn check_password(password: &str) -> Result<(), String> {
+    if password.chars().count() < 8 {
+        return Err("Use at least 8 characters.".into());
+    }
+    if password.len() > 72 {
+        return Err("Use at most 72 characters. Accented letters and emoji count as two or more.".into());
+    }
+    Ok(())
+}
+
+/// The six digits, with any spaces or dashes a paste brings along removed.
+pub fn check_code(code: &str) -> Result<String, String> {
+    let digits: String = code.chars().filter(|c| !c.is_whitespace() && *c != '-').collect();
+    if digits.len() == 6 && digits.chars().all(|c| c.is_ascii_digit()) {
+        Ok(digits)
+    } else {
+        Err("Enter the 6-digit code from the email.".into())
+    }
+}
+
+/// Supabase's error code for a failed auth call, mapped to what Sanctum says. Unknown codes get a
+/// plain line rather than the server's text.
+pub fn auth_error(code: &str) -> String {
+    match code {
+        "invalid_credentials" => "That email and password don't match.",
+        "otp_expired" | "otp_disabled" => "That code is wrong or expired. Send a new one.",
+        "weak_password" => "Pick a stronger password: longer, and not a common one.",
+        "same_password" => "Pick a password you haven't used here.",
+        "over_email_send_rate_limit" | "over_request_rate_limit" => "Too many tries. Wait a minute and try again.",
+        "signup_disabled" | "email_provider_disabled" => "Email sign-in is off for now. Continue with Google.",
+        _ => "Sanctum's server didn't accept that. Try again.",
+    }
+    .into()
+}
+
+/// A failed auth reply: its `error_code`, or `None` when Supabase sent none.
+fn auth_code_of(res: reqwest::blocking::Response) -> Option<String> {
+    let body: Value = res.json().unwrap_or_default();
+    body["error_code"].as_str().map(String::from)
+}
+
+/// POSTs an auth call; a failure comes back as its error code.
+fn auth_post(state: &State, path: &str, body: Value) -> Result<Value, Option<String>> {
+    let res = with_key(state.http.post(format!("{URL}/auth/v1/{path}"))).json(&body).send().map_err(|_| Some("unreachable".to_string()))?;
+    if !res.status().is_success() {
+        return Err(auth_code_of(res));
+    }
+    Ok(res.json().unwrap_or(Value::Null))
+}
+
+fn auth_message(code: Option<String>) -> String {
+    match code.as_deref() {
+        Some("unreachable") => "Can't reach Sanctum's server.".into(),
+        Some(c) => auth_error(c),
+        None => auth_error(""),
+    }
+}
+
+fn not_busy(state: &State) -> Result<(), String> {
+    if !configured() {
+        return Err("Accounts aren't set up in this build. See docs/self-hosting.md.".into());
+    }
+    if state.connecting.load(Ordering::SeqCst) {
+        return Err("Finish or cancel the Google sign-in first.".into());
+    }
+    Ok(())
+}
+
+/// A new account. Whether or not the address already has one, the reply is the same: enter the
+/// code from the email (no account enumeration). Supabase sends a code only for a new address.
+fn sign_up(app: &AppHandle, email: &str, password: &str) -> Result<PasswordStep, String> {
+    let state = &app.state::<Shared>().cloud;
+    match auth_post(state, "signup", json!({ "email": email, "password": password })) {
+        // Email confirmation off on the server: the reply is already a session.
+        Ok(v) if v.get("access_token").is_some() => {
+            signed_in(app, serde_json::from_value(v).map_err(|e| e.to_string())?)?;
+            Ok(PasswordStep::SignedIn)
+        }
+        Ok(_) => Ok(PasswordStep::Code),
+        Err(Some(c)) if c == "user_already_exists" || c == "email_exists" => Ok(PasswordStep::Code),
+        Err(c) => Err(auth_message(c)),
+    }
+}
+
+/// Signs in. An account still waiting for its code gets a fresh one, and the code step.
+fn sign_in_password(app: &AppHandle, email: &str, password: &str) -> Result<PasswordStep, String> {
+    let state = &app.state::<Shared>().cloud;
+    match auth_post(state, "token?grant_type=password", json!({ "email": email, "password": password })) {
+        Ok(v) => {
+            signed_in(app, serde_json::from_value(v).map_err(|e| e.to_string())?)?;
+            Ok(PasswordStep::SignedIn)
+        }
+        Err(Some(c)) if c == "email_not_confirmed" => {
+            let _ = auth_post(state, "resend", json!({ "type": "signup", "email": email }));
+            Ok(PasswordStep::Code)
+        }
+        Err(c) => Err(auth_message(c)),
+    }
+}
+
+/// Sends a code: a new confirmation code, or a reset code. Always "sent", whether or not the
+/// address has an account; only a rate limit or no connection is reported.
+fn send_code(state: &State, email: &str, purpose: Purpose) -> Result<(), String> {
+    let reply = match purpose {
+        Purpose::Confirm => auth_post(state, "resend", json!({ "type": "signup", "email": email })),
+        Purpose::Reset => auth_post(state, "recover", json!({ "email": email })),
+    };
+    match reply {
+        Err(Some(c)) if c == "unreachable" || c.starts_with("over_") => Err(auth_message(Some(c))),
+        _ => Ok(()),
+    }
+}
+
+fn verify(state: &State, email: &str, code: &str, purpose: Purpose) -> Result<TokenReply, String> {
+    let kind = match purpose {
+        Purpose::Confirm => "email",
+        Purpose::Reset => "recovery",
+    };
+    let v = auth_post(state, "verify", json!({ "type": kind, "email": email, "token": code })).map_err(auth_message)?;
+    serde_json::from_value(v).map_err(|_| auth_error(""))
+}
+
+/// Confirms a new account with its code, which signs it in.
+fn confirm(app: &AppHandle, email: &str, code: &str) -> Result<(), String> {
+    let t = verify(&app.state::<Shared>().cloud, email, code, Purpose::Confirm)?;
+    signed_in(app, t)
+}
+
+/// The new password went in, but other sign-ins couldn't be ended.
+pub const OTHERS_STILL_IN: &str = "Your new password is saved, but your other devices are still signed in. Reset it again to sign them out.";
+
+/// Sets a new password with a reset code, then signs out every other session: whoever knew the
+/// old password is out. The code proved the address, so this PC stays signed in even if the
+/// password is refused, and says so.
+fn reset(app: &AppHandle, email: &str, code: &str, password: &str) -> Result<(), String> {
+    let state = &app.state::<Shared>().cloud;
+    let t = verify(state, email, code, Purpose::Reset)?;
+    let access = t.access_token.clone();
+    let put = with_key(state.http.put(format!("{URL}/auth/v1/user"))).bearer_auth(&access).json(&json!({ "password": password })).send();
+    let saved = match put {
+        Ok(res) if res.status().is_success() => Ok(()),
+        Ok(res) => Err(auth_message(auth_code_of(res))),
+        Err(_) => Err(auth_message(Some("unreachable".into()))),
+    };
+    // The reply to the password change may carry a rotated session; the verify one still works.
+    signed_in(app, t)?;
+    match saved {
+        Ok(()) => {
+            // Checked (review E3): a reset that left the old password's sessions signed in says so.
+            let out = with_key(state.http.post(format!("{URL}/auth/v1/logout?scope=others"))).bearer_auth(&access).send();
+            match out {
+                Ok(res) if res.status().is_success() => Ok(()),
+                _ => Err(OTHERS_STILL_IN.into()),
+            }
+        }
+        Err(e) => Err(format!("Signed in, but the new password wasn't saved. {e}")),
+    }
 }
 
 // --- Status and partner ------------------------------------------------------------------
@@ -317,7 +548,7 @@ fn status_of(state: &State) -> Status {
     }
 }
 
-fn emit(app: &AppHandle) {
+pub(crate) fn emit(app: &AppHandle) {
     let _ = app.emit(EVENT, status_of(&app.state::<Shared>().cloud));
 }
 
@@ -429,7 +660,11 @@ pub fn partner_lookup(app: &AppHandle) -> PartnerLookup {
     let shared = app.state::<Shared>();
     match partner_status(&shared.cloud) {
         Ok(status) => {
-            remember_partner(&shared.db.locked(), &status);
+            let conn = shared.db.locked();
+            if holds_partner(sealed_now(&shared), &status, remembered_partner(&conn)) {
+                return PartnerLookup::Unknown(OTHER_ACCOUNT_MID_SEAL.into());
+            }
+            remember_partner(&conn, &status);
             status.partner.as_ref().map_or(PartnerLookup::None, |p| PartnerLookup::Linked(partner_label(p)))
         }
         Err(e) => PartnerLookup::Unknown(e),
@@ -439,9 +674,26 @@ pub fn partner_lookup(app: &AppHandle) -> PartnerLookup {
 /// Saves a good partner answer before handing it back.
 fn known(shared: &Shared, status: Result<PartnerStatus, String>) -> Result<PartnerStatus, String> {
     if let Ok(s) = &status {
-        remember_partner(&shared.db.locked(), s);
+        let conn = shared.db.locked();
+        if !holds_partner(sealed_now(shared), s, remembered_partner(&conn)) {
+            remember_partner(&conn, s);
+        }
     }
     status
+}
+
+fn sealed_now(shared: &Shared) -> bool {
+    shared.sealed() || shared.engine.is_active()
+}
+
+/// Why a seal still waits for the partner after "no partner" came back mid-seal.
+const OTHER_ACCOUNT_MID_SEAL: &str = "This seal started with a partner. Sign in with that account, or wait until the seal ends.";
+
+/// During a seal, "no partner" doesn't replace a remembered one (review E7): a partner can't be
+/// removed mid-seal, so that answer means another account signed in, and the seal keeps its
+/// partner until it ends.
+fn holds_partner(sealed: bool, status: &PartnerStatus, remembered: Option<String>) -> bool {
+    sealed && status.partner.is_none() && remembered.is_some()
 }
 
 /// Level 3 with a partner: files the request and emails them. Returns its id.
@@ -505,7 +757,13 @@ fn start_sign_in(app: AppHandle, method: Method) -> Result<Status, String> {
         return Err("Accounts aren't set up in this build. See docs/self-hosting.md.".into());
     }
     let state = &app.state::<Shared>().cloud;
+    // Claim first, then look at the other kind (review E4): password_call does the same in the
+    // other order, so of two that start together at least one sees the other and backs out.
     if state.connecting.swap(true, Ordering::SeqCst) {
+        return Err("Already signing in.".into());
+    }
+    if state.password_busy.load(Ordering::SeqCst) {
+        state.connecting.store(false, Ordering::SeqCst);
         return Err("Already signing in.".into());
     }
     state.cancel.store(false, Ordering::SeqCst);
@@ -528,13 +786,63 @@ pub fn cloud_sign_in_google(app: AppHandle) -> Result<Status, String> {
     start_sign_in(app, Method::Google)
 }
 
-#[tauri::command]
-pub fn cloud_sign_in_email(app: AppHandle, email: String) -> Result<Status, String> {
-    let email = email.trim().to_lowercase();
-    if !email.contains('@') || email.contains(' ') || email.len() < 5 {
-        return Err("That doesn't look like an email address.".into());
+/// Runs an email-and-password call off the main thread, then tells every window.
+async fn password_call<T: Send + 'static>(app: AppHandle, f: impl FnOnce(&AppHandle) -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    let state = &app.state::<Shared>().cloud;
+    not_busy(state)?;
+    if state.password_busy.swap(true, Ordering::SeqCst) {
+        return Err("Already signing in.".into());
     }
-    start_sign_in(app, Method::Email(email))
+    // Checked again now that this call holds the flag, so a Google sign-in can't slip in between.
+    if state.connecting.load(Ordering::SeqCst) {
+        state.password_busy.store(false, Ordering::SeqCst);
+        return Err("Finish or cancel the Google sign-in first.".into());
+    }
+    let joined = tauri::async_runtime::spawn_blocking(move || {
+        let out = f(&app);
+        app.state::<Shared>().cloud.password_busy.store(false, Ordering::SeqCst);
+        emit(&app);
+        out
+    })
+    .await;
+    joined.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn cloud_sign_up(app: AppHandle, email: String, password: String) -> Result<PasswordStep, String> {
+    let email = check_email(&email)?;
+    check_password(&password)?;
+    password_call(app, move |app| sign_up(app, &email, &password)).await
+}
+
+#[tauri::command]
+pub async fn cloud_sign_in_password(app: AppHandle, email: String, password: String) -> Result<PasswordStep, String> {
+    let email = check_email(&email)?;
+    if password.is_empty() {
+        return Err("Enter your password.".into());
+    }
+    password_call(app, move |app| sign_in_password(app, &email, &password)).await
+}
+
+#[tauri::command]
+pub async fn cloud_send_code(app: AppHandle, email: String, purpose: Purpose) -> Result<(), String> {
+    let email = check_email(&email)?;
+    password_call(app, move |app| send_code(&app.state::<Shared>().cloud, &email, purpose)).await
+}
+
+#[tauri::command]
+pub async fn cloud_confirm(app: AppHandle, email: String, code: String) -> Result<Status, String> {
+    let email = check_email(&email)?;
+    let code = check_code(&code)?;
+    password_call(app, move |app| confirm(app, &email, &code).map(|_| status_of(&app.state::<Shared>().cloud))).await
+}
+
+#[tauri::command]
+pub async fn cloud_reset_password(app: AppHandle, email: String, code: String, password: String) -> Result<Status, String> {
+    let email = check_email(&email)?;
+    let code = check_code(&code)?;
+    check_password(&password)?;
+    password_call(app, move |app| reset(app, &email, &code, &password).map(|_| status_of(&app.state::<Shared>().cloud))).await
 }
 
 #[tauri::command]
@@ -551,7 +859,14 @@ pub async fn cloud_sign_out(app: AppHandle) -> Result<Status, String> {
             return Err("Signing out waits until the seal ends.".into());
         }
     }
-    tauri::async_runtime::spawn_blocking(move || sign_out(&app)).await.map_err(|e| e.to_string())
+    // Signing out turns sync off on this PC and keeps its data (plan 3.5): joining again takes
+    // a new code. Recording stops too, and the sync status clears (review E2).
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::live_run::left(&app);
+        sign_out(&app)
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Deletes the account for good (v0.1): profile, partner links both ways, PIN, requests, and
@@ -559,13 +874,18 @@ pub async fn cloud_sign_out(app: AppHandle) -> Result<Status, String> {
 /// is part of the seal.
 #[tauri::command]
 pub async fn cloud_delete_account(app: AppHandle) -> Result<Status, String> {
-    if app.state::<Shared>().sealed() {
-        return Err("Deleting the account waits until the seal ends.".into());
+    {
+        let shared = app.state::<Shared>();
+        if shared.sealed() || shared.engine.is_active() {
+            return Err("Deleting the account waits until the seal ends.".into());
+        }
     }
     tauri::async_runtime::spawn_blocking(move || {
         let state = &app.state::<Shared>().cloud;
         let (req, _) = authed(state, state.http.post(format!("{URL}/functions/v1/account-delete")))?;
         send(req.json(&json!({ "confirm": "delete" })))?;
+        // The synced data went with the account: sync is off here, not paused (review E1).
+        crate::live_run::left(&app);
         // The partner links went with the account.
         remember_partner(&app.state::<Shared>().db.locked(), &PartnerStatus::default());
         // The session died with the account; just clear what this PC kept.
@@ -665,7 +985,79 @@ pub async fn cloud_request_removal(app: AppHandle, shared: TauriState<'_, Shared
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn database_errors_never_reach_the_screen() {
+        use reqwest::StatusCode as S;
+        let rls = json!({ "code": "42501", "message": "new row violates row-level security policy for table \"sync_ops\"" });
+        assert_eq!(error_from(S::FORBIDDEN, &rls), REFUSED);
+        assert_eq!(error_from(S::BAD_REQUEST, &json!({ "code": "PGRST204", "message": "Could not find the column" })), REFUSED);
+        // The server's own sentences and sign-in errors pass through.
+        assert_eq!(error_from(S::BAD_REQUEST, &json!({ "code": "P0001", "message": "This pairing can't take a delivery now." })), "This pairing can't take a delivery now.");
+        // Add a device's rate limit (sync_pairings_rate) reads as the server wrote it.
+        assert_eq!(error_from(S::BAD_REQUEST, &json!({ "code": "P0001", "message": "Wait a moment before making another code." })), "Wait a moment before making another code.");
+        assert_eq!(error_from(S::BAD_REQUEST, &json!({ "code": 400, "error_code": "weak_password", "msg": "Password is too weak" })), "Password is too weak");
+    }
+
     use super::*;
+
+    #[test]
+    fn checks_an_email_address() {
+        assert_eq!(check_email("  Me@Example.com ").unwrap(), "me@example.com");
+        for bad in ["", "me", "me@", "@example.com", "me@example", "me @example.com", "me@.com", "me@example.", "a@b@c.com"] {
+            assert!(check_email(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn checks_a_password() {
+        assert!(check_password("1234567").is_err());
+        assert!(check_password("12345678").is_ok());
+        // Counted in characters for the minimum, in bytes for the hash's limit.
+        assert!(check_password("ééééééé").is_err());
+        assert!(check_password(&"a".repeat(72)).is_ok());
+        assert!(check_password(&"a".repeat(73)).is_err());
+        // 40 accented letters are 80 bytes: refused, and the message says why.
+        let e = check_password(&"é".repeat(40)).unwrap_err();
+        assert!(e.contains("Accented letters and emoji"), "{e}");
+    }
+
+    #[test]
+    fn reads_a_code_as_pasted() {
+        assert_eq!(check_code("123456").unwrap(), "123456");
+        assert_eq!(check_code(" 123 456 ").unwrap(), "123456");
+        assert_eq!(check_code("123-456").unwrap(), "123456");
+        for bad in ["12345", "1234567", "12345a", "١٢٣٤٥٦", ""] {
+            assert!(check_code(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn auth_errors_never_say_whether_an_account_exists() {
+        // A wrong password and an unknown address read the same; unknown codes get a plain line.
+        assert_eq!(auth_error("invalid_credentials"), "That email and password don't match.");
+        assert_eq!(auth_error("user_not_found"), auth_error("anything_else"));
+        assert!(!auth_error("whatever").contains("whatever"));
+        assert_eq!(auth_error("otp_expired"), "That code is wrong or expired. Send a new one.");
+    }
+
+    #[test]
+    fn a_purpose_and_a_step_cross_the_bridge_as_words() {
+        assert_eq!(serde_json::from_str::<Purpose>("\"confirm\"").unwrap(), Purpose::Confirm);
+        assert_eq!(serde_json::from_str::<Purpose>("\"reset\"").unwrap(), Purpose::Reset);
+        assert_eq!(serde_json::to_string(&PasswordStep::Code).unwrap(), r#"{"step":"code"}"#);
+        assert_eq!(serde_json::to_string(&PasswordStep::SignedIn).unwrap(), r#"{"step":"signedIn"}"#);
+    }
+
+    #[test]
+    fn the_callback_page_shows_errors_as_text() {
+        let reply = page("You're not signed in.", "<script>alert(1)</script> & \"x\"");
+        assert!(!reply.contains("<script>"));
+        assert!(reply.contains("&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;x&quot;"));
+        assert!(reply.contains("You&#39;re not signed in."));
+        // Content-Length counts the escaped page.
+        let (head, body) = reply.split_once("\r\n\r\n").unwrap();
+        assert!(head.contains(&format!("Content-Length: {}", body.len())));
+    }
 
     #[test]
     fn reads_the_callback() {
@@ -717,6 +1109,19 @@ mod tests {
         // Only a good answer of "none" clears it.
         remember_partner(&conn, &PartnerStatus::default());
         assert_eq!(remembered_partner(&conn), None);
+    }
+
+    #[test]
+    fn another_account_mid_seal_keeps_the_seals_partner() {
+        // Review E7: during a seal, "no partner" (another account signed in) doesn't replace
+        // the remembered partner; outside a seal, or with a partner, it's taken as it comes.
+        let sam = || Some("Sam".to_string());
+        let none = PartnerStatus::default();
+        let linked = PartnerStatus { partner: Some(Partner { name: Some("Alex".into()), status: "active".into(), ..Default::default() }), ..Default::default() };
+        assert!(holds_partner(true, &none, sam()));
+        assert!(!holds_partner(false, &none, sam()));
+        assert!(!holds_partner(true, &none, None));
+        assert!(!holds_partner(true, &linked, sam()));
     }
 
     #[test]

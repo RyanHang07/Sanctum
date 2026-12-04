@@ -11,8 +11,8 @@ beforeEach(() => {
 });
 
 describe("Delete account", () => {
-  it("deletes after typing delete, and signs this PC out", async () => {
-    await native.cloudSignInEmail("me@example.com");
+  it("deletes after typing delete, and signs this device out", async () => {
+    await native.cloudSignInGoogle();
     const onDone = vi.fn();
     render(<DeleteAccount onDone={onDone} />);
     fireEvent.click(screen.getByRole("button", { name: "Delete account" }));

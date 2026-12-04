@@ -322,6 +322,14 @@ fn set_sealed(app: &AppHandle, sealed: bool) {
     crate::focus::on_seal(app, sealed);
     let _ = tray::refresh(app, sealed);
     crate::browser::push_rules(app);
+    if sealed {
+        // The other devices see this seal within a tick (3.5f).
+        crate::live_run::seal_changed(app);
+    } else {
+        // Changes from other PCs held during the seal land now, after this device's live note
+        // is cleared.
+        crate::live_run::wake(app);
+    }
 }
 
 /// Friendly name for an exe from the app scan (when it has run), else the exe stem.
@@ -1136,6 +1144,8 @@ pub fn on_idle_event(app: &AppHandle, event: &crate::activity::Event, threshold_
     if let Some(total) = saved {
         let _ = session::save_idle(&shared.db.locked(), id, total);
     }
+    // The other devices' countdown holds while idle, and moves on after (3.5f).
+    crate::live_run::seal_changed(app);
     let _ = app.emit(EV_TICK, view.clone());
     if let Event::IdleEnded { since, until } = event {
         if until - since < threshold_ms {

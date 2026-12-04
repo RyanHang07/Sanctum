@@ -23,7 +23,42 @@ Deno.serve(async (req) => {
   if (!user) return fail("Sign in first.", 401);
   const { confirm } = await req.json().catch(() => ({}));
   if (confirm !== "delete") return fail("Confirm the deletion first.");
+  // Every sign-in ends first (review E6): sync's file writes need a live session, so no device
+  // can upload between the sweep below and the delete.
+  const { error: out } = await db.auth.admin.signOut(jwt, "global");
+  if (out) return fail("Couldn't delete the account. Try again.", 500);
+  // Sync's encrypted snapshots go next (2026-12-01): storage files don't cascade with the user.
+  const gone = await removeFolder(db, "sync-snapshots", user.id);
+  if (!gone) return fail("Couldn't delete the account. Try again.", 500);
   const { error } = await db.auth.admin.deleteUser(user.id);
   if (error) return fail("Couldn't delete the account. Try again.", 500);
   return json({ deleted: true });
 });
+
+const PAGE = 1000;
+
+// Every file under <bucket>/<prefix>, folders included (join/<id>/<i>, recovery/<id>/<i>).
+async function removeFolder(db: ReturnType<typeof createClient>, bucket: string, prefix: string): Promise<boolean> {
+  const files: string[] = [];
+  const walk = async (dir: string): Promise<boolean> => {
+    // A page at a time (review E6): a folder can hold more than one page.
+    for (let offset = 0; ; offset += PAGE) {
+      const { data, error } = await db.storage.from(bucket).list(dir, { limit: PAGE, offset });
+      if (error) return false;
+      for (const item of data ?? []) {
+        const path = `${dir}/${item.name}`;
+        // Folders have no id.
+        if (item.id === null) {
+          if (!(await walk(path))) return false;
+        } else files.push(path);
+      }
+      if ((data ?? []).length < PAGE) return true;
+    }
+  };
+  if (!(await walk(prefix))) return false;
+  for (let i = 0; i < files.length; i += 100) {
+    const { error } = await db.storage.from(bucket).remove(files.slice(i, i + 100));
+    if (error) return false;
+  }
+  return true;
+}

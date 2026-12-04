@@ -73,13 +73,15 @@ export function DayChart({
     last.current = { heights };
     if (!before || !root.current) return;
     const bars = Array.from(root.current.querySelectorAll<HTMLElement>("[data-bar]"));
-    const moved = bars.filter((_, i) => before.heights[i] !== undefined && before.heights[i] !== heights[i]);
+    // A transform, not the height (motion spec §1): each bar sits at its new height and grows or
+    // shrinks into it from the bottom. A bar going to nothing has no height to scale, so it snaps.
+    const moved = bars.filter((_, i) => before.heights[i] !== undefined && before.heights[i] !== heights[i] && heights[i] > 0);
     if (!moved.length) return;
     run(() => {
       const tl = gsap.timeline({ id: "stats-bars", defaults: { duration: DUR.glide, ease: EASE.glide } });
       moved.forEach((bar) => {
         const i = bars.indexOf(bar);
-        tl.fromTo(bar, { height: `${before.heights[i]}%` }, { height: `${heights[i]}%` }, 0);
+        tl.fromTo(bar, { scaleY: before.heights[i] / heights[i], transformOrigin: "50% 100%" }, { scaleY: 1, clearProps: "transform" }, 0);
       });
       return tl;
     });
@@ -175,9 +177,14 @@ export function FocusRuler({ totalMin, targetMin }: { totalMin: number; targetMi
   useEffect(() => {
     const before = was.current;
     was.current = fill;
-    if (before === null || before === fill || !root.current) return;
+    if (before === null || before === fill || fill === 0 || !root.current) return;
     const el = root.current.querySelector("[data-fill]");
-    run(() => gsap.timeline({ id: "stats-focus" }).fromTo(el, { width: `${before}%` }, { width: `${fill}%`, duration: DUR.glide, ease: EASE.glide }));
+    // scaleX from the old fill, as the day ruler does, so no frame reflows the ruler.
+    run(() =>
+      gsap
+        .timeline({ id: "stats-focus" })
+        .fromTo(el, { scaleX: before / fill, transformOrigin: "0% 50%" }, { scaleX: 1, duration: DUR.glide, ease: EASE.glide, clearProps: "transform" }),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fill]);
 
@@ -185,7 +192,8 @@ export function FocusRuler({ totalMin, targetMin }: { totalMin: number; targetMi
     ? `${minutes(totalMin)} focused against a ${minutes(targetMin)} target, on a ${s.scaleH} hour scale`
     : `${minutes(totalMin)} focused, on a ${s.scaleH} hour scale`;
   return (
-    <div ref={root} className="flex flex-col gap-[6px]">
+    // Size-contained, so the ruler spans its tile without widening it; narrow, it labels only its ends (2026-12-03).
+    <div ref={root} data-testid="focus-ruler-box" className="@container/ruler flex flex-col gap-[6px]">
       <div role="img" aria-label={label} data-testid="focus-ruler" className="relative h-4">
         {s.ticks.map((t, i) => (
           <span
@@ -204,7 +212,8 @@ export function FocusRuler({ totalMin, targetMin }: { totalMin: number; targetMi
         {s.labels.map((h) => (
           <span
             key={h}
-            className={`absolute ${targetMin === h * 60 ? "text-second-text" : ""}`}
+            data-label={h && h !== s.scaleH ? "mid" : "end"}
+            className={`absolute ${targetMin === h * 60 ? "text-second-text" : ""} ${h && h !== s.scaleH ? "@max-[160px]/ruler:hidden" : ""}`}
             style={h === s.scaleH ? { right: 0 } : { left: `${(h / s.scaleH) * 100}%`, transform: h ? "translateX(-50%)" : undefined }}
           >
             {h}

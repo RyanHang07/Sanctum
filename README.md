@@ -29,7 +29,7 @@ Most blockers are easy to talk your way out of. Sanctum is built around three id
 - **Someone else holds the key.** Leaving early means a written reason, a wait, and retyping a paragraph, and with a partner, their approval from their phone with a PIN only they know.
 - **Your day in one place.** Today's tasks, routines, and Google Calendar sit next to the focus button, so the next block starts the right profile with one keystroke.
 
-It's free, open source, and local first: your activity, history, trackers, and notes never leave your PC.
+It's free, open source, and local first: your activity, history, trackers, and notes stay on your devices, and reach your other devices only if you turn on sync, end-to-end encrypted.
 
 ---
 
@@ -171,7 +171,7 @@ Setup is grouped into Focus, Protection, Tracking, and App. One Distractions lis
 
 ## Install
 
-1. Download `Sanctum_x.y.z_x64-setup.exe` (currently 0.4.4) from the [latest release](https://github.com/ryanhang07/sanctum/releases/latest) and run it. It installs for your user, with no admin prompt.
+1. Download `Sanctum_x.y.z_x64-setup.exe` (currently 0.5.0) from the [latest release](https://github.com/ryanhang07/sanctum/releases/latest) and run it. It installs for your user, with no admin prompt.
 2. Sanctum isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info**, then **Run anyway**.
 3. First-run setup walks you through profiles, your Distractions list, and a theme. After that Sanctum keeps itself up to date: it downloads new versions in the background, and **Restart to update** installs them.
 
@@ -195,7 +195,7 @@ Then, in the app (the [docs](https://sanctum-desktop.vercel.app/docs) walk throu
 
 ## Privacy
 
-Sanctum is local first. Sessions, activity (which app and window is in front), tasks, trackers, notes, the journal, and stats are stored in a database on your PC and never uploaded. A note you choose to share is encrypted on your PC first, with a key only the link carries. Google Calendar data travels only between your PC and Google. The optional account stores just what the partner and sharing features need: your email, partner links, a hashed PIN, unlock requests, and the ciphertext of notes you share until their links end. Read the full [privacy policy](https://sanctum-desktop.vercel.app/privacy) and [terms](https://sanctum-desktop.vercel.app/terms).
+Sanctum is local first. Sessions, activity (which app and window is in front), tasks, trackers, notes, the journal, and stats are stored in a database on your PC. They're uploaded only if you turn on sync between your devices, and then end-to-end encrypted with a key only your devices hold; the server keeps just the ciphertext, your devices' names, and when each last synced. A note you choose to share is encrypted on your PC first, with a key only the link carries. Google Calendar data travels only between your PC and Google. The optional account stores just what the partner, sharing, and sync features need: your email, partner links, a hashed PIN, unlock requests, the ciphertext of notes you share until their links end, and, with sync on, your encrypted data. Read the full [privacy policy](https://sanctum-desktop.vercel.app/privacy) and [terms](https://sanctum-desktop.vercel.app/terms).
 
 ## FAQ
 

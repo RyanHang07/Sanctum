@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SETUP_TABS } from "../pages/setup/tabs";
 import { SearchIcon } from "./icons";
-import { useStore, type SetupTab } from "../state/store";
+import { useStore } from "../state/store";
 import { useTrackers } from "../state/trackers";
 import { usePlanner } from "../state/planner";
 import { noteTitle, useNotes } from "../state/notes";
@@ -10,6 +11,7 @@ import { guessDistraction } from "../lib/rules";
 import { todayKey } from "../lib/planner";
 import { useTheme } from "../state/theme";
 import { THEMES } from "../theme/themes";
+import { ExitFade } from "../lib/exitFade";
 
 // Command bar (SPEC 4.0, Ctrl K): jump anywhere, enter focus with any profile, and act on what
 // you typed (add it as a task for today, or flag it as a distraction). Arrow keys and Enter.
@@ -22,22 +24,6 @@ export interface Command {
   run: () => unknown;
 }
 
-// The same names as Setup's list, so a section is called one thing everywhere.
-const SETUP_TABS: { id: SetupTab; label: string }[] = [
-  { id: "profiles", label: "Profiles" },
-  { id: "distractions", label: "Distractions" },
-  { id: "goals", label: "Goals" },
-  { id: "protection", label: "App Guard" },
-  { id: "browser", label: "Browser Extension" },
-  { id: "partner", label: "Partner" },
-  { id: "trackers", label: "Trackers" },
-  { id: "tracking", label: "Activity" },
-  { id: "calendar", label: "Calendar" },
-  { id: "appearance", label: "Appearance" },
-  { id: "sounds", label: "Sound and Alerts" },
-  { id: "behaviour", label: "Behavior" },
-  { id: "data", label: "Your Data" },
-];
 
 /** Every command for the current state; `query` adds the ones that act on typed text. */
 export function commandsFor(query: string): Command[] {
@@ -206,61 +192,63 @@ export function CommandBar() {
     else groups.push({ name: c.group, items: [{ c, i }] });
   });
   return (
-    <div className="fixed inset-0 z-40 animate-fade-in bg-scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command bar"
-        className="absolute left-1/2 top-[96px] flex max-h-[440px] w-[520px] -translate-x-1/2 animate-rise-in flex-col overflow-hidden rounded-dialog border border-line-input bg-panel shadow-dialog"
-      >
-        {/* The search row shows keyboard focus as an accent underline; the field itself opts out of the ring. */}
-        <label className="flex h-12 shrink-0 items-center gap-[10px] border-b border-line px-4 text-muted transition-colors duration-ui ease-ui has-[:focus-visible]:border-sealed">
-          <SearchIcon size={14} />
-          <input
-            autoFocus
-            role="combobox"
-            aria-expanded="true"
-            aria-controls="command-list"
-            aria-activedescendant={commands[active] ? `command-${commands[active]!.id}` : undefined}
-            aria-label="Search or command"
-            placeholder="Go to, enter focus, add a task, flag a site…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onKey}
-            className="focus-ring-off min-w-0 grow bg-transparent text-[14px] text-text placeholder:text-muted"
-          />
-          <span className="font-mono text-micro text-muted">Esc</span>
-        </label>
-        <div ref={list} id="command-list" role="listbox" aria-label="Commands" className="min-h-0 overflow-y-auto py-1">
-          {groups.map((g, gi) => (
-            <div key={`${g.name}-${gi}`} role="group" aria-labelledby={`command-group-${gi}`}>
-              <div id={`command-group-${gi}`} role="presentation" className="label px-4 pb-1 pt-2">
-                {g.name}
-              </div>
-              {g.items.map(({ c, i }) => (
-                <div
-                  key={c.id}
-                  id={`command-${c.id}`}
-                  data-index={i}
-                  role="option"
-                  aria-selected={i === active}
-                  onMouseMove={() => setActive(i)}
-                  onClick={() => run(c)}
-                  className={`mx-1 flex h-9 cursor-pointer items-center gap-3 rounded-control px-3 text-body ${i === active ? "bg-raised text-text" : "text-text-2"}`}
-                >
-                  <span className="min-w-0 grow truncate">{c.label}</span>
-                  {c.hint ? <span className="shrink-0 font-mono text-micro text-muted">{c.hint}</span> : null}
+    <ExitFade>
+      <div className="fixed inset-0 z-40 animate-fade-in bg-scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Command bar"
+          className="absolute left-1/2 top-[96px] flex max-h-[440px] w-[520px] -translate-x-1/2 animate-rise-in flex-col overflow-hidden rounded-dialog border border-line-input bg-panel shadow-dialog"
+        >
+          {/* The search row shows keyboard focus as an accent underline; the field itself opts out of the ring. */}
+          <label className="flex h-12 shrink-0 items-center gap-[10px] border-b border-line px-4 text-muted transition-colors duration-ui ease-ui has-[:focus-visible]:border-sealed">
+            <SearchIcon size={14} />
+            <input
+              autoFocus
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="command-list"
+              aria-activedescendant={commands[active] ? `command-${commands[active]!.id}` : undefined}
+              aria-label="Search or command"
+              placeholder="Go to, enter focus, add a task, flag a site…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={onKey}
+              className="focus-ring-off min-w-0 grow bg-transparent text-[14px] text-text placeholder:text-muted"
+            />
+            <span className="font-mono text-micro text-muted">Esc</span>
+          </label>
+          <div ref={list} id="command-list" role="listbox" aria-label="Commands" className="min-h-0 overflow-y-auto py-1">
+            {groups.map((g, gi) => (
+              <div key={`${g.name}-${gi}`} role="group" aria-labelledby={`command-group-${gi}`}>
+                <div id={`command-group-${gi}`} role="presentation" className="label px-4 pb-1 pt-2">
+                  {g.name}
                 </div>
-              ))}
-            </div>
-          ))}
-          {!commands.length ? <p className="m-0 px-4 py-3 text-body text-muted">Nothing matches.</p> : null}
+                {g.items.map(({ c, i }) => (
+                  <div
+                    key={c.id}
+                    id={`command-${c.id}`}
+                    data-index={i}
+                    role="option"
+                    aria-selected={i === active}
+                    onMouseMove={() => setActive(i)}
+                    onClick={() => run(c)}
+                    className={`mx-1 flex h-9 cursor-pointer items-center gap-3 rounded-control px-3 text-body ${i === active ? "bg-raised text-text" : "text-text-2"}`}
+                  >
+                    <span className="min-w-0 grow truncate">{c.label}</span>
+                    {c.hint ? <span className="shrink-0 font-mono text-micro text-muted">{c.hint}</span> : null}
+                  </div>
+                ))}
+              </div>
+            ))}
+            {!commands.length ? <p className="m-0 px-4 py-3 text-body text-muted">Nothing matches.</p> : null}
+          </div>
+          {/* How many commands match, said to screen readers as you type. */}
+          <p data-testid="command-count" aria-live="polite" aria-atomic="true" className="sr-only">
+            {`${commands.length} ${commands.length === 1 ? "result" : "results"}`}
+          </p>
         </div>
-        {/* How many commands match, said to screen readers as you type. */}
-        <p data-testid="command-count" aria-live="polite" aria-atomic="true" className="sr-only">
-          {`${commands.length} ${commands.length === 1 ? "result" : "results"}`}
-        </p>
       </div>
-    </div>
+    </ExitFade>
   );
 }

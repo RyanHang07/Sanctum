@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../components/Button";
 import { FoldIcon, PlusIcon, PopOutIcon, SearchIcon } from "../../components/icons";
 import { native } from "../../lib/native";
+import { useMedia } from "../../lib/useMedia";
 import { noteTitle, notePreview, useNotes } from "../../state/notes";
 import { Glide } from "../../lib/motion";
 import { gsap, RISE_FROM, RISE_TO, useGSAP } from "../../lib/gsap";
@@ -63,6 +64,13 @@ function InWindow({ id }: { id: number }) {
   );
 }
 
+/**
+ * A window too thin for the list and a readable note side by side (2026-12-03). The sidebar is
+ * its icon rail below NARROW, so at 860px the note beside the list would get under 400px: too
+ * little for its header and toolbar. Below this the page shows one at a time, list or note.
+ */
+export const NOTES_ONE_PANE = "(max-width: 860px)";
+
 export function NotesPage() {
   const { notes, loaded, openId, load, open, create, flush, remove } = useNotes();
   const windowed = useNoteWindows();
@@ -85,6 +93,36 @@ export function NotesPage() {
   const q = query.trim().toLowerCase();
   const shown = useMemo(() => (q ? notes.filter((n) => `${n.title}\n${n.body}`.toLowerCase().includes(q)) : notes), [notes, q]);
   const current = notes.find((n) => n.id === openId) ?? null;
+
+  // One pane at a time on a thin window: the list, or the open note with the fold button as the
+  // way back. Picking a note (or a new one) shows it; the list's fold setting is left alone.
+  const onePane = useMedia(NOTES_ONE_PANE);
+  const [paneList, setPaneList] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => setPaneList(false), [openId]);
+  const listOpen = onePane ? paneList || !current : !listHidden;
+  const fullList = onePane && listOpen;
+  const showNote = () => {
+    setPaneList(false);
+    // The row that had focus is gone with the list: land on the note.
+    requestAnimationFrame(() => section.current?.querySelector<HTMLElement>('input[aria-label="Title"], button')?.focus());
+  };
+  const openNote = (id: number) => {
+    open(id);
+    if (onePane) showNote();
+  };
+  const onFold = () => {
+    if (!onePane) return toggleList();
+    if (paneList) showNote();
+    else setPaneList(true);
+  };
+  const onListKey = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || !fullList || !current || e.defaultPrevented) return;
+    e.preventDefault();
+    setPaneList(false);
+    document.querySelector<HTMLElement>("[data-notes-fold]")?.focus();
+  };
+  const foldLabel = onePane ? (listOpen ? "Back to the note" : "Show all notes") : listHidden ? "Expand notes sidebar" : "Collapse notes sidebar";
 
   const confirmDeleteNote = async () => {
     if (!confirmDelete) return;
@@ -109,7 +147,7 @@ export function NotesPage() {
       {loaded && !notes.length ? (
         <div className="flex grow flex-col items-center justify-center gap-3 text-center">
           <h2 className="m-0 text-[16px] font-semibold">No notes yet</h2>
-          <p className="m-0 max-w-[360px] text-body text-muted">For anything that isn’t a task: ideas, lists, what you learned. They stay on this PC.</p>
+          <p className="m-0 max-w-[360px] text-body text-muted">For anything that isn’t a task: ideas, lists, what you learned. They stay on your devices.</p>
           <Button variant="primary" onClick={() => void create()}>
             New note
           </Button>
@@ -120,26 +158,31 @@ export function NotesPage() {
               and the list fade as the column narrows. A 3px inset keeps the focus ring in view. */}
           <aside
             aria-label="All notes"
-            className={`-mb-[3px] -ml-[3px] -mt-[3px] mr-[13px] flex shrink-0 flex-col gap-2 overflow-hidden p-[3px] transition-[width] duration-state ease-glide motion-reduce:transition-none ${listHidden ? "w-[40px]" : "w-[266px]"}`}
+            onKeyDown={onListKey}
+            className={`-mb-[3px] -ml-[3px] -mt-[3px] flex flex-col gap-2 overflow-hidden p-[3px] transition-[width] duration-state ease-glide motion-reduce:transition-none ${
+              fullList ? "-mr-[3px] min-w-0 grow" : `mr-[13px] shrink-0 ${listOpen ? "w-[266px]" : "w-[40px]"}`
+            }`}
           >
             {/* The fold button, boxed like the search beside it (2026-11-20), with hover text
                 that says what a click does. It stays put as the list folds; the search fades. */}
-            <div className="flex w-[260px] shrink-0 items-center gap-2">
+            <div className={`flex shrink-0 items-center gap-2 ${fullList ? "w-full" : "w-[260px]"}`}>
               <Button
+                data-notes-fold=""
                 variant="ghost"
-                aria-label={listHidden ? "Expand notes sidebar" : "Collapse notes sidebar"}
-                title={listHidden ? "Expand notes sidebar" : "Collapse notes sidebar"}
-                aria-expanded={!listHidden}
+                aria-label={foldLabel}
+                title={foldLabel}
+                aria-expanded={listOpen}
                 aria-controls="notes-list"
+                disabled={fullList && !current}
                 className="group h-control w-control shrink-0 !px-0"
-                onClick={toggleList}
+                onClick={onFold}
               >
                 {/* The same 14px icon as the app sidebar's fold button (2026-11-20). */}
-                <FoldIcon className={`shrink-0 ${listHidden ? "" : "rotate-180"}`} />
+                <FoldIcon className={`shrink-0 ${listOpen ? "rotate-180" : ""}`} />
               </Button>
               <label
-                inert={listHidden}
-                className={`focus-ring-within flex h-control min-w-0 grow items-center gap-2 rounded-control border border-line-input bg-panel px-[10px] text-muted transition-opacity duration-enter ease-ui ${listHidden ? "opacity-0" : "opacity-100"}`}
+                inert={!listOpen}
+                className={`focus-ring-within flex h-control min-w-0 grow items-center gap-2 rounded-control border border-line-input bg-panel px-[10px] text-muted transition-opacity duration-enter ease-ui ${listOpen ? "opacity-100" : "opacity-0"}`}
               >
                 <SearchIcon size={12} />
                 <input
@@ -151,17 +194,25 @@ export function NotesPage() {
                 />
               </label>
             </div>
-            <nav id="notes-list" inert={listHidden} className={`flex min-h-0 w-[260px] grow flex-col gap-px overflow-y-auto transition-opacity duration-enter ease-ui ${listHidden ? "opacity-0" : "opacity-100"}`}>
+            <nav
+              id="notes-list"
+              inert={!listOpen}
+              className={`flex min-h-0 grow flex-col gap-px overflow-y-auto transition-opacity duration-enter ease-ui ${fullList ? "w-full" : "w-[260px]"} ${listOpen ? "opacity-100" : "opacity-0"}`}
+            >
               {shown.map((n) => (
                 // Glides up as it becomes the most recently edited.
                 <Glide key={n.id}>
-                  <NoteRow n={n} active={n.id === openId} windowed={windowed.includes(n.id)} onOpen={() => open(n.id)} />
+                  <NoteRow n={n} active={n.id === openId} windowed={windowed.includes(n.id)} onOpen={() => openNote(n.id)} />
                 </Glide>
               ))}
               {!shown.length ? <p className="m-0 px-3 py-2 text-meta text-muted">No notes match.</p> : null}
             </nav>
           </aside>
-          <section className="flex min-h-0 min-w-0 grow flex-col rounded-panel border border-line bg-panel py-5 pl-4 pr-8">
+          <section
+            ref={section}
+            hidden={fullList}
+            className={`min-h-0 min-w-0 grow flex-col rounded-panel border border-line bg-panel py-5 pl-4 pr-8 ${fullList ? "hidden" : "flex"}`}
+          >
             {!current ? (
               <p className="m-auto text-body text-muted">Pick a note, or write a new one.</p>
             ) : windowed.includes(current.id) ? (

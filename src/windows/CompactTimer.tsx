@@ -120,7 +120,8 @@ export function CompactTimer() {
         held ? "border-second" : "border-sealed-line"
       }`}
     >
-      <div aria-hidden="true" className="absolute inset-y-0 left-0 bg-sealed transition-[width] duration-glide ease-glide motion-reduce:transition-none" style={{ width: `${pct}%` }} />
+      {/* scaleX, not width (motion spec §12): the fill never reflows the timer. */}
+      <div aria-hidden="true" data-testid="timer-fill" className="absolute inset-0 origin-left bg-sealed transition-transform duration-glide ease-glide motion-reduce:transition-none" style={{ transform: `scaleX(${pct / 100})` }} />
       {/* Visuals clipped to unfilled (panel) area. */}
       <div aria-hidden="true" className={`${layer} text-text`} style={{ clipPath: `inset(0 0 0 ${pct}%)` }}>
         <Content progress={progress} sub={sub} name={name} remaining={remaining} onFill={false} />

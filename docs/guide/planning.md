@@ -18,9 +18,9 @@ Week (Ctrl 2) shows seven days of tasks and events, with each day's routines fol
 
 ## Google Calendar
 
-Connect in **Setup › Calendar**. Sanctum makes its own **Sanctum** calendar for your timed tasks and the routines you choose, and shows the calendars you pick.
+Connect in **Setup › My Account › Google Calendar**. Sanctum makes its own **Sanctum** calendar for your timed tasks and the routines you choose, and shows the calendars you pick.
 
-- Timed items sync both ways; untimed ones stay on your PC.
+- Timed items sync both ways; untimed ones stay in Sanctum.
 - Routines stay in Sanctum until you turn on **Show on Google Calendar** in one (it needs a time). Then it's one recurring event in Google, and turning it off removes that event.
 - Checking something off adds ✓ to the event.
 - A block titled `#focus:Deep Work` suggests that profile when it starts.

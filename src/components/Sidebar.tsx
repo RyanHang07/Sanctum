@@ -1,10 +1,11 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import pkg from "../../package.json";
 import { Mark } from "./Mark";
 import { AnimatedMark } from "./AnimatedMark";
 import { JournalIcon, LockIcon, NotesIcon, FoldIcon, SetupIcon, StatsIcon, TodayIcon, TrackersIcon, WeekIcon } from "./icons";
 import { TABS, type AppState, type TabId, isTabLocked } from "../state/appState";
 import { useStore } from "../state/store";
+import { syncNeedsYou, useSyncStatus } from "../state/syncStatus";
 import { NARROW, useMedia } from "../lib/useMedia";
 import { DUR, EASE, gsap, useGSAP } from "../lib/gsap";
 import { useMotion } from "../lib/useMotion";
@@ -52,10 +53,10 @@ export function StatePill({ state, meta, compact = false }: { state: AppState; m
       role={compact ? "status" : undefined}
       aria-label={compact ? label : undefined}
       title={compact ? label : undefined}
-      className={`flex h-control w-full items-center gap-[10px] overflow-hidden rounded-control border px-[11px] transition-colors duration-700 ${p.box}`}
+      className={`flex h-control w-full items-center gap-[10px] overflow-hidden rounded-control border px-[11px] transition-colors duration-moment ease-drift ${p.box}`}
     >
       <span className="flex w-4 shrink-0 justify-center">
-        <span className={`h-[7px] w-[7px] rounded-full transition-colors duration-700 ${p.dot}`} />
+        <span className={`h-[7px] w-[7px] rounded-full transition-colors duration-moment ease-drift ${p.dot}`} />
       </span>
       <span aria-hidden={compact || undefined} className={`flex min-w-0 grow items-center gap-[10px] ${fade(compact)}`}>
         <span className="shrink-0 whitespace-nowrap text-meta font-medium">{p.label}</span>
@@ -107,6 +108,9 @@ function NavList({ collapsed }: { collapsed: boolean }) {
   const appState = useStore((s) => s.appState);
   const activeTab = useStore((s) => s.activeTab);
   const navigate = useStore((s) => s.navigate);
+  // A dot on Setup only when sync needs you (decided 2026-12-02).
+  const syncDot = useSyncStatus((s) => syncNeedsYou(s.status));
+  useEffect(() => void useSyncStatus.getState().load(), []);
   const root = useRef<HTMLDivElement>(null);
   const indicator = useRef<HTMLSpanElement>(null);
   const placed = useRef(false);
@@ -119,9 +123,9 @@ function NavList({ collapsed }: { collapsed: boolean }) {
       const item = root.current?.querySelectorAll<HTMLElement>("[data-nav-item]")[activeIndex];
       if (!el || !item) return;
       const y = item.offsetTop; // read once per navigation
-      // One transform tween per navigation; a new one takes over mid-glide (overwrite).
+      // One transform tween per navigation, moving as the segmented indicator does (180ms snap); a new one takes over mid-glide (overwrite).
       // The first placement, and every move under reduced motion, lands without a glide.
-      if (live && placed.current) gsap.to(el, { y, duration: DUR.state, ease: EASE.ui, overwrite: true });
+      if (live && placed.current) gsap.to(el, { y, duration: DUR.enter, ease: EASE.snap, overwrite: true });
       else gsap.set(el, { y, overwrite: true });
       placed.current = true;
     },
@@ -145,6 +149,7 @@ function NavList({ collapsed }: { collapsed: boolean }) {
           : locked
             ? "text-locked cursor-not-allowed"
             : "text-muted hover:bg-raised hover:text-text-2";
+        const dot = t.id === "setup" && syncDot && !locked;
         const tip = locked ? `${t.label} is locked while you're sealed` : `${t.label} (${t.key})`;
         return (
           <button
@@ -153,7 +158,7 @@ function NavList({ collapsed }: { collapsed: boolean }) {
             data-nav-item={t.id}
             aria-current={on ? "page" : undefined}
             aria-disabled={locked || undefined}
-            aria-description={locked ? "Locked while sealed" : undefined}
+            aria-description={locked ? "Locked while sealed" : dot ? "Sync needs you" : undefined}
             aria-label={collapsed ? t.label : undefined}
             title={collapsed ? tip : undefined}
             onClick={() => navigate(t.id)}
@@ -165,6 +170,7 @@ function NavList({ collapsed }: { collapsed: boolean }) {
             >
               {TAB_ICONS[t.id]}
             </span>
+            {dot ? <span data-sync-dot="" aria-hidden="true" className="absolute left-[25px] top-[7px] h-[6px] w-[6px] rounded-full bg-danger" /> : null}
             {locked ? <LockIcon size={9} className={`absolute bottom-[5px] left-[30px] transition-opacity duration-enter ease-ui ${collapsed ? "opacity-100" : "opacity-0"}`} /> : null}
             <span aria-hidden={collapsed || undefined} className={`flex min-w-0 grow items-center gap-[10px] ${fade(collapsed)}`}>
               <span className="grow whitespace-nowrap">{t.label}</span>
@@ -225,7 +231,7 @@ export function Sidebar({ pillMeta }: { pillMeta?: string }) {
         <span
           // The rail keeps only its button: the version slides in with the expanded sidebar, not on hover.
           aria-hidden={collapsed || undefined}
-          className={`overflow-hidden whitespace-nowrap font-mono text-micro text-muted transition-all duration-ui ease-ui ${
+          className={`overflow-hidden whitespace-nowrap font-mono text-micro text-muted transition-[opacity,max-width] duration-ui ease-ui ${
             collapsed ? "max-w-0 opacity-0" : "max-w-[64px] opacity-100"
           }`}
         >

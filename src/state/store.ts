@@ -30,6 +30,7 @@ export interface UnlockResult {
 }
 
 export type SetupTab =
+  | "account"
   | "profiles"
   | "distractions"
   | "goals"
@@ -42,6 +43,7 @@ export type SetupTab =
   | "appearance"
   | "sounds"
   | "behaviour"
+  | "devices"
   | "data";
 
 export interface Settings {
@@ -374,6 +376,8 @@ export const useStore = create<Store>()((set, get) => {
         activeTab,
         sealedAt: sealed ? (get().sealedAt ?? Date.now()) : null,
         lockedToast: sealed ? get().lockedToast : null,
+        // Leaving the seal closes the ladder, so it can't reopen on the next one (2026-12-02).
+        endEarlyOpen: sealed ? get().endEarlyOpen : false,
       });
       // Rust mirrors the state for the tray; a failed write there is logged, not shown.
       native.setAppState(appState).catch((e: unknown) => console.error("setAppState", e));
@@ -573,7 +577,9 @@ export const useStore = create<Store>()((set, get) => {
       sessionEpoch++;
       const cur = get();
       if (session) {
-        set({ session, appState: "sealed", sealedAt: session.startedAt, held: null });
+        // A new session starts with the ladder shut; a tick of the same one leaves it as it is.
+        const fresh = cur.session?.id !== session.id;
+        set({ session, appState: "sealed", sealedAt: session.startedAt, held: null, ...(fresh ? { endEarlyOpen: false } : {}) });
         if (isTabLocked("sealed", cur.activeTab)) set({ activeTab: "today" });
       } else {
         set({ session: null, endEarlyOpen: false, ...(cur.session ? { appState: "open" as const, sealedAt: null } : {}) });

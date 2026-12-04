@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSingleFlight } from "../lib/useSingleFlight";
 import { Mark } from "../components/Mark";
 import { AnimatedMark } from "../components/AnimatedMark";
 import { Check } from "../components/controls";
@@ -7,6 +8,7 @@ import { Kbd } from "../components/Button";
 import { broadcast, errorText, EVENTS, native, onNative } from "../lib/native";
 import { agendaFor, longTime, shortTime, todayKey, type AgendaItem } from "../lib/planner";
 import { useStore } from "../state/store";
+import { remoteSealLine, useLiveRemoteSeals } from "../state/remoteSeals";
 import { clock, countdown } from "../lib/time";
 import { durationsMin } from "../theme/tokens";
 import type { NextCheckin, Profile, Routine, RoutineCheck, SessionView, Todo } from "../lib/types";
@@ -91,6 +93,20 @@ function Select<T extends string | number>({ label, value, options, onChange, cl
       </select>
       <ChevronIcon size={11} className="pointer-events-none absolute right-[9px] text-muted" />
     </label>
+  );
+}
+
+/** Another device's seal, the same line as Home (plan 3.5f). Show only. */
+function RemoteSealLine({ sealedHere }: { sealedHere: boolean }) {
+  const { seals, now } = useLiveRemoteSeals();
+  const line = remoteSealLine(seals, now, sealedHere);
+  if (!line) return null;
+  return (
+    <p data-testid="tray-remote-seal" title={line.text} className="m-0 flex min-w-0 items-center gap-[6px] text-meta text-text-2">
+      <span aria-hidden="true" className="h-[6px] w-[6px] shrink-0 rounded-full bg-sealed" />
+      <span className="min-w-0 truncate">{line.text}</span>
+      {line.more > 0 ? <span className="shrink-0 rounded-[4px] bg-sealed-tint px-[6px] py-[2px] font-mono text-micro text-text-2">+{line.more}</span> : null}
+    </p>
   );
 }
 
@@ -189,7 +205,7 @@ export function TrayPanel() {
     refresh();
     void broadcast(EVENTS.planner);
   };
-  const add = async () => {
+  const add = useSingleFlight(async () => {
     const title = draft.trim();
     if (!title) return;
     try {
@@ -205,7 +221,7 @@ export function TrayPanel() {
     setDraft((d) => (d.trim() === title ? "" : d));
     refresh();
     void broadcast(EVENTS.planner);
-  };
+  });
 
   const s = data.session;
   const sealed = !!s;
@@ -252,6 +268,7 @@ export function TrayPanel() {
               {s.profileName} · until {clock(s.endsAt)}
             </span>
           </div>
+          <RemoteSealLine sealedHere />
           <div aria-hidden="true" data-testid="seal-ruler" className="flex flex-col gap-1">
             <div className="h-1 overflow-hidden rounded-full bg-line">
               <div
@@ -281,6 +298,7 @@ export function TrayPanel() {
         </div>
       ) : (
         <div className="flex flex-col gap-2 p-[14px]">
+          <RemoteSealLine sealedHere={false} />
           <div className="flex gap-[6px]">
             <Select
               label="Profile"

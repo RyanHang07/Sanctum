@@ -112,7 +112,8 @@ pub fn open_session(conn: &Connection) -> rusqlite::Result<Option<OpenSession>> 
     conn.query_row(
         "SELECT s.id, s.started_at, s.planned_minutes, s.idle_ms, s.last_seen_at,
                 (SELECT MIN(started_at) FROM idle_periods i WHERE i.session_id = s.id AND i.ended_at IS NULL)
-           FROM sessions s WHERE s.ended_at IS NULL ORDER BY s.started_at DESC LIMIT 1",
+           FROM sessions s WHERE s.ended_at IS NULL AND s.device_id IS (SELECT value FROM settings WHERE key = 'device_id')
+          ORDER BY s.started_at DESC LIMIT 1",
         [],
         |r| {
             Ok(OpenSession {

@@ -9,7 +9,7 @@ Stats (Ctrl 3) has four tabs.
 - **Activity**: time by app and by site, for today, 7 days, or 30 days. Change a category with one click, everywhere or only in one profile ("YouTube is productive in Study"). The days already recorded are recounted.
 - **Day**: one strip for the day, colored productive, neutral, or distracting, with each focus session above it. Hover a stretch to see what it was.
 
-Activity comes from the window in front: the app and its title, every 2 seconds, kept on your PC. Raw activity is cleared after 30 days (**Setup › Activity › Keep history for**), so Activity and Day reach back that far. Setup › Activity also sorts apps and sites into Productive, Neutral, and Distracting, with a **Block** button on distracting ones. Sessions keep their totals for good, but the detail of what was blocked and what happened goes after 90 days.
+Activity comes from the window in front: the app and its title, every 2 seconds, kept on your devices. Raw activity is cleared after 30 days (**Setup › Activity › Keep history for**), so Activity and Day reach back that far. Setup › Activity also sorts apps and sites into Productive, Neutral, and Distracting, with a **Block** button on distracting ones. Sessions keep their totals for good, but the detail of what was blocked and what happened goes after 90 days.
 
 ## From your own history
 
@@ -37,4 +37,4 @@ Trackers (Ctrl 4) follow anything else: a number, yes or no, 1 to 10, or a short
 
 A check-in (Setup › Trackers › Check-ins) asks for a few trackers at a set time, for example a weigh-in at 8:00 AM on Mondays and Thursdays. Log it, snooze it 15 minutes, or skip today. Check-ins never interrupt a seal; they wait until it ends.
 
-Tracker data stays on your PC and is never shown to a partner.
+Tracker data stays on your devices and is never shown to a partner.

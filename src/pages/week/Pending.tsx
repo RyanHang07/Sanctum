@@ -3,6 +3,7 @@
 // in List. Not in Month or Routines. Drag an item onto a day to give it one; drop one here to park it.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSingleFlight } from "../../lib/useSingleFlight";
 import { ChevronIcon, PlusIcon } from "../../components/icons";
 import { usePlanner } from "../../state/planner";
 import { addDays, fromKey, pendingFor, todayKey, weekStart, type AgendaItem } from "../../lib/planner";
@@ -90,7 +91,7 @@ function PendingRow({ t, week, onOpen }: { t: Todo; week: string; onOpen?: (i: A
 function AddPending({ week, className = "" }: { week: string; className?: string }) {
   const [title, setTitle] = useState("");
   const profiles = useStore((s) => s.profiles);
-  const save = async () => {
+  const save = useSingleFlight(async () => {
     let text = title.trim();
     if (!text) return;
     let on = week;
@@ -108,7 +109,7 @@ function AddPending({ week, className = "" }: { week: string; className?: string
           : { title: name, dueDate: on, dueTime: null, durationMin: p.durationMin, profileId: p.profileId, undated: true },
       );
     if (ok) setTitle("");
-  };
+  });
   return (
     <label className={`focus-ring-within flex h-8 shrink-0 cursor-text items-center gap-[10px] rounded-control px-2 text-muted transition-colors duration-ui ease-ui hover:bg-raised ${className}`}>
       <PlusIcon size={11} className="shrink-0" />

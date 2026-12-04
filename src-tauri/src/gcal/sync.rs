@@ -16,6 +16,10 @@ pub const K_TZ: &str = "gcal_tz";
 pub const K_SYNC_TOKEN: &str = "gcal_sync_token";
 pub const K_RECONNECT: &str = "gcal_needs_reconnect";
 pub const K_LAST_SYNC: &str = "gcal_last_sync";
+/// Which Google account the links belong to. Synced under no switch, so every PC knows (3.5d).
+pub const K_LINKS_ACCOUNT: &str = "gcal_links_account";
+/// When this PC last took the calendar lease, as the server stamped it (lease.rs). This PC's own.
+pub const K_LEASE_TAKEN: &str = "gcal_lease_taken";
 
 pub const SANCTUM_SUMMARY: &str = "Sanctum";
 /// Also how Sanctum finds its calendar again after a disconnect.
@@ -204,6 +208,25 @@ fn has_pending(conn: &Connection, kind: &str, ref_id: i64) -> rusqlite::Result<b
 /// turned off is queued too, so its event comes down.
 pub fn backfill(conn: &Connection) -> rusqlite::Result<()> {
     let today = today(conn);
+    queue_all(conn, &today, false)
+}
+
+/// Taking the calendar lease (lease.rs, 3.5d): everything the calendar should show from a week
+/// back is pushed again, linked items without a time too (their events come down), since the
+/// last holder may have stopped with changes it hadn't sent. An item already right in Google
+/// is a patch that changes nothing.
+pub fn handover(conn: &Connection) -> rusqlite::Result<()> {
+    let from = add_days(&today(conn), -7);
+    queue_all(conn, &from, true)
+}
+
+fn queue_all(conn: &Connection, today: &str, linked: bool) -> rusqlite::Result<()> {
+    let today = today.to_string();
+    let todos = if linked {
+        "SELECT id FROM todos WHERE (due_time IS NOT NULL OR gcal_event_id IS NOT NULL) AND due_date >= ?1 ORDER BY id"
+    } else {
+        "SELECT id FROM todos WHERE due_time IS NOT NULL AND due_date >= ?1 ORDER BY id"
+    };
     let ids = |sql: &str, arg: Option<&str>| -> rusqlite::Result<Vec<i64>> {
         let mut stmt = conn.prepare(sql)?;
         let rows = match arg {
@@ -215,7 +238,7 @@ pub fn backfill(conn: &Connection) -> rusqlite::Result<()> {
     for id in ids("SELECT id FROM daily_goals WHERE (active = 1 AND time IS NOT NULL AND on_calendar = 1) OR gcal_event_id IS NOT NULL ORDER BY id", None)? {
         enqueue(conn, Job::Routine(id))?;
     }
-    for id in ids("SELECT id FROM todos WHERE due_time IS NOT NULL AND due_date >= ?1 ORDER BY id", Some(&today))? {
+    for id in ids(todos, Some(&today))? {
         enqueue(conn, Job::Todo(id))?;
     }
     let mut stmt = conn.prepare("SELECT goal_id, date FROM daily_goal_checks WHERE date >= ?1")?;
@@ -238,11 +261,12 @@ pub struct PushRoutine {
     pub event_id: Option<String>,
     pub start_date: Option<String>,
     pub on_calendar: bool,
+    pub sync_id: Option<String>,
 }
 
 pub fn push_routine(conn: &Connection, id: i64) -> rusqlite::Result<Option<PushRoutine>> {
     conn.query_row(
-        "SELECT id, name, active, days_mask, time, duration_min, gcal_event_id, gcal_start_date, on_calendar FROM daily_goals WHERE id = ?1",
+        "SELECT id, name, active, days_mask, time, duration_min, gcal_event_id, gcal_start_date, on_calendar, sync_id FROM daily_goals WHERE id = ?1",
         [id],
         |r| {
             Ok(PushRoutine {
@@ -255,6 +279,7 @@ pub fn push_routine(conn: &Connection, id: i64) -> rusqlite::Result<Option<PushR
                 event_id: r.get(6)?,
                 start_date: r.get(7)?,
                 on_calendar: r.get::<_, i64>(8)? != 0,
+                sync_id: r.get(9)?,
             })
         },
     )
@@ -269,11 +294,12 @@ pub struct PushTodo {
     pub duration_min: Option<i64>,
     pub done: bool,
     pub event_id: Option<String>,
+    pub sync_id: Option<String>,
 }
 
 pub fn push_todo(conn: &Connection, id: i64) -> rusqlite::Result<Option<PushTodo>> {
     conn.query_row(
-        "SELECT id, title, due_date, due_time, duration_min, done_at IS NOT NULL, gcal_event_id FROM todos WHERE id = ?1",
+        "SELECT id, title, due_date, due_time, duration_min, done_at IS NOT NULL, gcal_event_id, sync_id FROM todos WHERE id = ?1",
         [id],
         |r| {
             Ok(PushTodo {
@@ -284,6 +310,7 @@ pub fn push_todo(conn: &Connection, id: i64) -> rusqlite::Result<Option<PushTodo
                 duration_min: r.get(4)?,
                 done: r.get(5)?,
                 event_id: r.get(6)?,
+                sync_id: r.get(7)?,
             })
         },
     )
@@ -296,6 +323,16 @@ fn span(d: &str, t: &str, minutes: Option<i64>, tz: &str) -> Option<(Value, Valu
     Some((json!({ "dateTime": wall(start), "timeZone": tz }), json!({ "dateTime": wall(end), "timeZone": tz })))
 }
 
+/// The private tag on an event Sanctum made: the item's sync id, the same on every PC, so a new
+/// lease holder can find an event whose link hasn't reached it yet (3.5d). A row from before
+/// sync ids falls back to its local id. Older events keep the tag they were made with.
+fn tag(kind: &str, sync_id: Option<&str>, id: i64) -> String {
+    match sync_id.filter(|s| !s.is_empty()) {
+        Some(s) => format!("{kind}:{s}"),
+        None => format!("{kind}:{id}"),
+    }
+}
+
 /// One recurring series per routine, anchored at `start_date`.
 pub fn routine_body(r: &PushRoutine, start_date: &str, tz: &str) -> Option<Value> {
     let (start, end) = span(start_date, r.time.as_deref()?, r.duration_min, tz)?;
@@ -305,7 +342,7 @@ pub fn routine_body(r: &PushRoutine, start_date: &str, tz: &str) -> Option<Value
         "start": start,
         "end": end,
         "recurrence": [rrule(r.days_mask)],
-        "extendedProperties": { "private": { "sanctum": format!("routine:{}", r.id) } },
+        "extendedProperties": { "private": { "sanctum": tag("routine", r.sync_id.as_deref(), r.id) } },
     }))
 }
 
@@ -316,21 +353,24 @@ pub fn todo_body(t: &PushTodo, tz: &str) -> Option<Value> {
         "description": FROM_SANCTUM,
         "start": start,
         "end": end,
-        "extendedProperties": { "private": { "sanctum": format!("todo:{}", t.id) } },
+        "extendedProperties": { "private": { "sanctum": tag("todo", t.sync_id.as_deref(), t.id) } },
     }))
 }
 
-pub fn set_routine_link(conn: &Connection, id: i64, event: Option<(&str, &str)>, start_date: Option<&str>) -> rusqlite::Result<()> {
-    conn.execute(
+/// Links (or unlinks) a routine's event. False when the routine is gone: deleted while its
+/// event was being made, so nothing will ever delete that event but the caller (review F6).
+pub fn set_routine_link(conn: &Connection, id: i64, event: Option<(&str, &str)>, start_date: Option<&str>) -> rusqlite::Result<bool> {
+    let n = conn.execute(
         "UPDATE daily_goals SET gcal_event_id = ?1, gcal_etag = ?2, gcal_start_date = ?3 WHERE id = ?4",
         params![event.map(|e| e.0), event.map(|e| e.1), start_date, id],
     )?;
-    Ok(())
+    Ok(n > 0)
 }
 
-pub fn set_todo_link(conn: &Connection, id: i64, event: Option<(&str, &str)>) -> rusqlite::Result<()> {
-    conn.execute("UPDATE todos SET gcal_event_id = ?1, gcal_etag = ?2 WHERE id = ?3", params![event.map(|e| e.0), event.map(|e| e.1), id])?;
-    Ok(())
+/// As [`set_routine_link`], for a todo.
+pub fn set_todo_link(conn: &Connection, id: i64, event: Option<(&str, &str)>) -> rusqlite::Result<bool> {
+    let n = conn.execute("UPDATE todos SET gcal_event_id = ?1, gcal_etag = ?2 WHERE id = ?3", params![event.map(|e| e.0), event.map(|e| e.1), id])?;
+    Ok(n > 0)
 }
 
 pub fn routine_done(conn: &Connection, id: i64, d: &str) -> rusqlite::Result<bool> {
@@ -343,18 +383,63 @@ pub fn routine_done(conn: &Connection, id: i64, d: &str) -> rusqlite::Result<boo
     )
 }
 
-/// Forgets every link to Google (after the Sanctum calendar is removed).
+/// Forgets every link to Google (after the Sanctum calendar is removed), and so which account
+/// they were for.
 pub fn unlink_all(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
-        "UPDATE daily_goals SET gcal_event_id = NULL, gcal_etag = NULL, gcal_start_date = NULL;
-         UPDATE todos SET gcal_event_id = NULL, gcal_etag = NULL;",
+        "UPDATE daily_goals SET gcal_event_id = NULL, gcal_etag = NULL, gcal_start_date = NULL
+           WHERE gcal_event_id IS NOT NULL OR gcal_etag IS NOT NULL OR gcal_start_date IS NOT NULL;
+         UPDATE todos SET gcal_event_id = NULL, gcal_etag = NULL WHERE gcal_event_id IS NOT NULL OR gcal_etag IS NOT NULL;
+         DELETE FROM settings WHERE key = 'gcal_links_account';",
     )
+}
+
+/// A PC that writes to Google records the account the links are for, if none is yet (3.5d).
+pub fn claim_links(conn: &Connection) -> rusqlite::Result<()> {
+    let Some(mine) = db::get_setting(conn, K_ACCOUNT)? else { return Ok(()) };
+    let links = db::get_setting(conn, K_LINKS_ACCOUNT)?.filter(|a| !a.trim().is_empty());
+    if links.is_none() {
+        db::set_setting(conn, K_LINKS_ACCOUNT, &mine.trim().to_lowercase())?;
+    }
+    Ok(())
+}
+
+/// A PC without the lease doesn't push: the holder hears of each change through sync and queues
+/// its own. Deletes stay a month, so an event still goes if this PC takes the lease before the
+/// holder pushed its delete.
+pub fn prune_reader(conn: &Connection, now: i64) -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM gcal_outbox WHERE kind <> 'delete' OR created_at < ?1", [now - 30 * 86_400_000])?;
+    Ok(())
+}
+
+/// A full listing after taking the lease: an event tagged with an item's sync id that nothing
+/// here links to yet is that item's (its link hadn't arrived from the last holder), so it's
+/// linked rather than made twice. True if it linked one.
+pub fn adopt(conn: &Connection, item: &Value) -> rusqlite::Result<bool> {
+    if item["status"].as_str() == Some("cancelled") || !item["recurringEventId"].is_null() {
+        return Ok(false);
+    }
+    let Some((kind, sid)) = item["extendedProperties"]["private"]["sanctum"].as_str().and_then(|t| t.split_once(':')) else { return Ok(false) };
+    if sid.len() != 32 || !sid.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Ok(false);
+    }
+    let (Some(id), Some(etag)) = (item["id"].as_str(), item["etag"].as_str()) else { return Ok(false) };
+    let n = match kind {
+        "routine" => conn.execute(
+            "UPDATE daily_goals SET gcal_event_id = ?1, gcal_etag = ?2, gcal_start_date = COALESCE(?3, gcal_start_date)
+             WHERE sync_id = ?4 AND gcal_event_id IS NULL",
+            params![id, etag, timed(item).map(|t| t.0), sid],
+        )?,
+        "todo" => conn.execute("UPDATE todos SET gcal_event_id = ?1, gcal_etag = ?2 WHERE sync_id = ?3 AND gcal_event_id IS NULL", params![id, etag, sid])?,
+        _ => 0,
+    };
+    Ok(n > 0)
 }
 
 /// Clears everything a connection left behind, except the links (reconnecting reuses them).
 pub fn forget_account(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch("DELETE FROM gcal_events; DELETE FROM gcal_outbox; DELETE FROM gcal_calendars;")?;
-    for k in [K_ACCOUNT, K_SANCTUM, K_SYNC_TOKEN, K_RECONNECT, K_LAST_SYNC] {
+    for k in [K_ACCOUNT, K_SANCTUM, K_SYNC_TOKEN, K_RECONNECT, K_LAST_SYNC, K_LEASE_TAKEN] {
         conn.execute("DELETE FROM settings WHERE key = ?1", [k])?;
     }
     Ok(())
@@ -466,6 +551,50 @@ pub fn own_event_ids(conn: &Connection) -> rusqlite::Result<HashSet<String>> {
     )?;
     let rows = stmt.query_map([], |r| r.get(0))?;
     rows.collect()
+}
+
+/// An event Sanctum made that nothing here links to, as Setup lists it before removing it.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Leftover {
+    pub id: String,
+    pub title: String,
+    /// Local start, "YYYY-MM-DD" and "HH:MM" (no time for an all-day event).
+    pub date: Option<String>,
+    pub time: Option<String>,
+    pub repeats: bool,
+}
+
+/// Leftovers on the Sanctum calendar (2026-11-30, run by hand from Setup): events Sanctum made
+/// (its private tag) that no routine or item here links to. They come from data that's gone,
+/// such as an earlier install, Start over's "Erase anyway", a restored backup, or a test build
+/// on the same account, since a new connection reuses the calendar. Events without the tag are
+/// someone's own and never count.
+pub fn orphans(conn: &Connection, items: &[Value]) -> rusqlite::Result<Vec<Leftover>> {
+    let own = own_event_ids(conn)?;
+    let mut out: Vec<Leftover> = items
+        .iter()
+        .filter(|i| i["status"].as_str() != Some("cancelled"))
+        // One day of a series goes with its series.
+        .filter(|i| i["recurringEventId"].is_null())
+        .filter(|i| i["extendedProperties"]["private"]["sanctum"].is_string())
+        .filter_map(|i| {
+            let id = i["id"].as_str().filter(|id| !own.contains(*id))?;
+            let (date, time) = match timed(i) {
+                Some((d, t, _)) => (Some(d), Some(t)),
+                None => (i["start"]["date"].as_str().map(str::to_string), None),
+            };
+            Some(Leftover {
+                id: id.to_string(),
+                title: strip_done(i["summary"].as_str().unwrap_or_default()),
+                date,
+                time,
+                repeats: i["recurrence"].is_array(),
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| (&a.date, &a.time, &a.title).cmp(&(&b.date, &b.time, &b.title)));
+    Ok(out)
 }
 
 // --- calendars and the event cache ---
@@ -786,6 +915,56 @@ mod tests {
     }
 
     #[test]
+    fn linking_an_item_deleted_meanwhile_says_so() {
+        // Review F6: the push then deletes the event it just made.
+        let conn = fresh();
+        let rent = todo(&conn, "Pay rent", "2026-11-30", Some("09:00"));
+        let gym = routine(&conn, "Gym", 127, Some("07:00"));
+        assert!(set_todo_link(&conn, rent, Some(("ev-rent", "e"))).unwrap());
+        assert!(set_routine_link(&conn, gym, Some(("ev-gym", "e")), Some("2026-11-30")).unwrap());
+        conn.execute("DELETE FROM todos WHERE id = ?1", [rent]).unwrap();
+        conn.execute("DELETE FROM daily_goals WHERE id = ?1", [gym]).unwrap();
+        assert!(!set_todo_link(&conn, rent, Some(("ev-rent2", "e"))).unwrap());
+        assert!(!set_routine_link(&conn, gym, Some(("ev-gym2", "e")), Some("2026-11-30")).unwrap());
+    }
+
+    #[test]
+    fn leftovers_are_only_untracked_events_sanctum_made() {
+        let conn = fresh();
+        let gym = routine(&conn, "Gym", 127, Some("07:00"));
+        set_routine_link(&conn, gym, Some(("ev-gym", "e1")), Some("2026-11-30")).unwrap();
+        let rent = todo(&conn, "Pay rent", "2026-11-30", Some("09:00"));
+        set_todo_link(&conn, rent, Some(("ev-rent", "e2"))).unwrap();
+        let tag = |what: &str| json!({ "private": { "sanctum": what } });
+        let items = vec![
+            // Linked here: kept.
+            json!({ "id": "ev-gym", "summary": "Gym", "extendedProperties": tag(&format!("routine:{gym}")) }),
+            json!({ "id": "ev-rent", "summary": "Pay rent", "extendedProperties": tag(&format!("todo:{rent}")) }),
+            // Made by Sanctum from data that's gone: leftovers.
+            json!({ "id": "ev-old-weigh", "summary": "Weigh-in", "recurrence": ["RRULE:FREQ=DAILY"], "extendedProperties": tag("routine:3"),
+                    "start": { "dateTime": at("2026-11-24", "11:15") }, "end": { "dateTime": at("2026-11-24", "12:15") } }),
+            json!({ "id": "ev-old-meeting", "summary": "✓ Morning meeting, 9am", "extendedProperties": tag("todo:9"), "start": { "date": "2026-11-20" }, "end": { "date": "2026-11-21" } }),
+            // Someone's own event on the Sanctum calendar: never touched.
+            json!({ "id": "ev-mine", "summary": "Dentist" }),
+            json!({ "id": "ev-other-tag", "summary": "x", "extendedProperties": { "private": { "app": "other" } } }),
+            // Already gone, and one day of a series (it goes with its series).
+            json!({ "id": "ev-gone", "status": "cancelled", "extendedProperties": tag("routine:4") }),
+            json!({ "id": "ev-old-weigh_20261130", "recurringEventId": "ev-old-weigh", "extendedProperties": tag("routine:3") }),
+        ];
+        // Listed by date, titled without the ✓, the series marked as repeating.
+        let found = orphans(&conn, &items).unwrap();
+        assert_eq!(
+            found,
+            vec![
+                Leftover { id: "ev-old-meeting".into(), title: "Morning meeting, 9am".into(), date: Some("2026-11-20".into()), time: None, repeats: false },
+                Leftover { id: "ev-old-weigh".into(), title: "Weigh-in".into(), date: Some("2026-11-24".into()), time: Some("11:15".into()), repeats: true },
+            ]
+        );
+        // Nothing linked, so everything Sanctum made is a leftover (a fresh install reusing the calendar).
+        assert_eq!(orphans(&fresh(), &items).unwrap().len(), 4);
+    }
+
+    #[test]
     fn weekdays_round_trip_through_rrule() {
         assert_eq!(rrule(127), "RRULE:FREQ=DAILY");
         assert_eq!(rrule(0b0101010), "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR");
@@ -885,7 +1064,18 @@ mod tests {
 
     #[test]
     fn builds_event_bodies() {
-        let r = PushRoutine { id: 3, title: "Gym".into(), active: true, days_mask: 42, time: Some("07:00".into()), duration_min: Some(90), event_id: None, start_date: None, on_calendar: true };
+        let r = PushRoutine {
+            id: 3,
+            title: "Gym".into(),
+            active: true,
+            days_mask: 42,
+            time: Some("07:00".into()),
+            duration_min: Some(90),
+            event_id: None,
+            start_date: None,
+            on_calendar: true,
+            sync_id: None,
+        };
         let b = routine_body(&r, "2026-09-30", "America/New_York").unwrap();
         assert_eq!(b["start"], json!({ "dateTime": "2026-09-30T07:00:00", "timeZone": "America/New_York" }));
         assert_eq!(b["end"]["dateTime"], "2026-09-30T08:30:00");
@@ -893,7 +1083,7 @@ mod tests {
         assert_eq!(b["extendedProperties"]["private"]["sanctum"], "routine:3");
         assert!(routine_body(&PushRoutine { time: None, ..r }, "2026-09-30", "UTC").is_none());
 
-        let t = PushTodo { id: 9, title: "Mock interview".into(), date: "2026-10-01".into(), time: Some("23:30".into()), duration_min: None, done: true, event_id: None };
+        let t = PushTodo { id: 9, title: "Mock interview".into(), date: "2026-10-01".into(), time: Some("23:30".into()), duration_min: None, done: true, event_id: None, sync_id: None };
         let b = todo_body(&t, "UTC").unwrap();
         assert_eq!(b["summary"], "✓ Mock interview");
         assert_eq!(b["end"]["dateTime"], "2026-10-02T00:30:00", "default hour, across midnight");
@@ -993,5 +1183,88 @@ mod tests {
         assert!(planner::list_routines(&conn).unwrap().is_empty());
         // Unknown events are left alone.
         assert!(!apply_remote(&conn, &json!({ "id": "someone-elses", "summary": "x" })).unwrap());
+    }
+
+    // --- The calendar lease (3.5d) ---
+
+    fn sid(conn: &Connection, tbl: &str, id: i64) -> String {
+        conn.query_row(&format!("SELECT sync_id FROM {tbl} WHERE id = ?1"), [id], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn events_are_tagged_with_the_sync_id() {
+        let conn = fresh();
+        let t = todo(&conn, "Call", "2026-10-01", Some("09:00"));
+        let r = routine(&conn, "Gym", 42, Some("07:00"));
+        let tb = todo_body(&push_todo(&conn, t).unwrap().unwrap(), "UTC").unwrap();
+        let rb = routine_body(&push_routine(&conn, r).unwrap().unwrap(), "2026-10-01", "UTC").unwrap();
+        assert_eq!(tb["extendedProperties"]["private"]["sanctum"], format!("todo:{}", sid(&conn, "todos", t)));
+        assert_eq!(rb["extendedProperties"]["private"]["sanctum"], format!("routine:{}", sid(&conn, "daily_goals", r)));
+    }
+
+    #[test]
+    fn a_new_holder_links_an_event_by_its_tag_instead_of_making_it_again() {
+        let conn = fresh();
+        let t = todo(&conn, "Call", "2026-10-01", Some("09:00"));
+        let r = routine(&conn, "Gym", 42, Some("07:00"));
+        let tag = |kind: &str, s: &str| json!({ "private": { "sanctum": format!("{kind}:{s}") } });
+        let ev = json!({ "id": "ev-call", "etag": "\"1\"", "extendedProperties": tag("todo", &sid(&conn, "todos", t)),
+            "start": { "dateTime": at("2026-10-01", "09:00") }, "end": { "dateTime": at("2026-10-01", "10:00") } });
+        assert!(adopt(&conn, &ev).unwrap());
+        assert_eq!(push_todo(&conn, t).unwrap().unwrap().event_id.as_deref(), Some("ev-call"));
+        // Linked already: left alone.
+        assert!(!adopt(&conn, &json!({ "id": "ev-other", "etag": "x", "extendedProperties": tag("todo", &sid(&conn, "todos", t)) })).unwrap());
+        assert_eq!(push_todo(&conn, t).unwrap().unwrap().event_id.as_deref(), Some("ev-call"));
+        let series = json!({ "id": "ev-gym", "etag": "e", "extendedProperties": tag("routine", &sid(&conn, "daily_goals", r)),
+            "start": { "dateTime": at("2026-10-05", "07:00") }, "end": { "dateTime": at("2026-10-05", "08:00") } });
+        assert!(adopt(&conn, &series).unwrap());
+        let pr = push_routine(&conn, r).unwrap().unwrap();
+        assert_eq!((pr.event_id.as_deref(), pr.start_date.as_deref()), (Some("ev-gym"), Some("2026-10-05")));
+        // An old local-id tag means nothing on another PC; a day of a series, or a cancelled event, isn't adopted.
+        let t2 = todo(&conn, "Old", "2026-10-02", Some("09:00"));
+        assert!(!adopt(&conn, &json!({ "id": "ev-old", "etag": "x", "extendedProperties": tag("todo", &t2.to_string()) })).unwrap());
+        assert!(!adopt(&conn, &json!({ "id": "ev-day", "etag": "x", "recurringEventId": "ev-gym", "extendedProperties": tag("todo", &sid(&conn, "todos", t2)) })).unwrap());
+        assert!(!adopt(&conn, &json!({ "id": "ev-x", "status": "cancelled", "extendedProperties": tag("todo", &sid(&conn, "todos", t2)) })).unwrap());
+    }
+
+    #[test]
+    fn taking_over_queues_a_week_back_and_linked_items_without_a_time() {
+        let conn = fresh();
+        connect(&conn);
+        let today = today(&conn);
+        let old = todo(&conn, "Long ago", &add_days(&today, -30), Some("09:00"));
+        let recent = todo(&conn, "Yesterday", &add_days(&today, -1), Some("09:00"));
+        let untimed = todo(&conn, "No time now", &today, None);
+        set_todo_link(&conn, untimed, Some(("ev-u", "e"))).unwrap();
+        handover(&conn).unwrap();
+        let jobs: Vec<Job> = pending(&conn).unwrap().into_iter().map(|(_, j)| j).collect();
+        assert!(jobs.contains(&Job::Todo(recent)) && jobs.contains(&Job::Todo(untimed)));
+        assert!(!jobs.contains(&Job::Todo(old)));
+    }
+
+    #[test]
+    fn a_reader_lets_its_queue_go_but_keeps_deletes_for_a_month() {
+        let conn = fresh();
+        connect(&conn);
+        let t = todo(&conn, "Call", "2026-10-01", Some("09:00"));
+        enqueue(&conn, Job::Todo(t)).unwrap();
+        enqueue(&conn, Job::Delete("ev-gone".into())).unwrap();
+        conn.execute("INSERT INTO gcal_outbox (kind, event_id, created_at) VALUES ('delete', 'ev-ancient', 0)", []).unwrap();
+        prune_reader(&conn, now_ms()).unwrap();
+        let jobs: Vec<Job> = pending(&conn).unwrap().into_iter().map(|(_, j)| j).collect();
+        assert_eq!(jobs, vec![Job::Delete("ev-gone".into())]);
+    }
+
+    #[test]
+    fn the_links_remember_their_account_until_the_calendar_goes() {
+        let conn = fresh();
+        db::set_setting(&conn, K_ACCOUNT, " Me@Example.com").unwrap();
+        claim_links(&conn).unwrap();
+        assert_eq!(db::get_setting(&conn, K_LINKS_ACCOUNT).unwrap().as_deref(), Some("me@example.com"));
+        db::set_setting(&conn, K_ACCOUNT, "other@example.com").unwrap();
+        claim_links(&conn).unwrap();
+        assert_eq!(db::get_setting(&conn, K_LINKS_ACCOUNT).unwrap().as_deref(), Some("me@example.com"), "kept");
+        unlink_all(&conn).unwrap();
+        assert_eq!(db::get_setting(&conn, K_LINKS_ACCOUNT).unwrap(), None);
     }
 }

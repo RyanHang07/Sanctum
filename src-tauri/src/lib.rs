@@ -7,15 +7,20 @@ mod browser;
 mod classify;
 mod cloud;
 mod db;
+mod devices;
 mod distractions;
 mod dnd;
 mod engine;
 mod gcal;
+mod keys;
 pub mod guard;
 mod ladder;
 mod unlock;
 mod updates;
 mod launcher;
+mod live;
+mod live_run;
+mod live_seal;
 mod notes;
 mod note_windows;
 mod focus;
@@ -31,6 +36,11 @@ mod quiet;
 mod session;
 mod startup;
 mod stats;
+mod pairing;
+mod snapshot;
+mod sync;
+mod sync_server;
+mod vault;
 mod tamper;
 mod trackers;
 mod tray;
@@ -45,6 +55,11 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 /// Passed by the autostart entry so we can tell a login launch from a manual one.
 pub const AUTOSTART_ARG: &str = "--autostart";
+
+/// A test build's own name (SANCTUM_INSTANCE at build time, scripts/synctest/README.md), empty
+/// in every normal build. A tagged build keeps its own Credential Manager entries and leaves the
+/// browsers' extension bridge to the Sanctum you use.
+pub(crate) const INSTANCE: &str = env!("SANCTUM_INSTANCE");
 
 /// Mirror of the frontend store's state (SPEC 4.0). The UI owns it and pushes changes here
 /// so the tray and close handling can enforce the sealed rules.
@@ -212,6 +227,8 @@ const SET_EXACT: &[&str] = &[
     "partner_summary_sent_week",
     cloud::K_PARTNER_LINKED,
     cloud::K_PARTNER_NAME,
+    // Sessions and the guard find this PC's open seal by it (security review 2026-12-01).
+    sync::K_DEVICE,
 ];
 const SET_PREFIX: &[&str] = &["emergency_", "journal_pin", "guard_", "gcal_"];
 /// Settings the window may not read: secrets.
@@ -570,7 +587,9 @@ async fn reset_all(app: AppHandle, force: bool) -> Result<(), String> {
             return Err(WAITS.into());
         }
         let connected = gcal::sync::connected(&shared.db.locked());
-        if connected && !force {
+        // A PC that syncs with others shares the Sanctum calendar with them (3.5d): starting over
+        // here signs this PC out of Google and leaves the calendar to them.
+        if connected && !force && vault::owner().is_none() {
             gcal::remove_calendar(&app).map_err(|e| format!("{CALENDAR_STUCK} {e}"))?;
         } else {
             let _ = gcal::sign_out(&app);
@@ -825,6 +844,8 @@ pub fn run() {
                 db_generation: db::Generation::default(),
             });
             app.manage(note_windows::Open::default());
+            app.manage(devices::State::default());
+            app.manage(live_run::State::default());
             // Windows are created here, not by Tauri, so no page can call a command before
             // Shared is managed (that panics inside WebView2 and aborts the app).
             for cfg in app.config().app.windows.clone() {
@@ -847,9 +868,14 @@ pub fn run() {
             activity::spawn(app.handle().clone());
             gcal::spawn(app.handle().clone());
             trackers::spawn(app.handle().clone());
-            // The browser extension (4b). A failure here leaves app blocking untouched.
-            if let Err(e) = browser::register(&dir) {
-                eprintln!("browser bridge registration failed: {e}");
+            devices::spawn_recovery(app.handle().clone());
+            live_run::spawn(app.handle().clone());
+            // The browser extension (4b). A failure here leaves app blocking untouched. A test
+            // build leaves the browsers pointed at the Sanctum you use.
+            if INSTANCE.is_empty() {
+                if let Err(e) = browser::register(&dir) {
+                    eprintln!("browser bridge registration failed: {e}");
+                }
             }
             if let Err(e) = browser::start(app.handle(), &dir) {
                 eprintln!("browser bridge server failed: {e}");
@@ -888,6 +914,7 @@ pub fn run() {
                 if window.app_handle().try_state::<Shared>().is_some() {
                     if *focused {
                         unlock::returned_to_window(window.app_handle());
+                        live_run::wake(window.app_handle());
                     } else {
                         unlock::left_window(window.app_handle());
                     }
@@ -979,7 +1006,11 @@ pub fn run() {
             guard_uninstall,
             cloud::cloud_status,
             cloud::cloud_sign_in_google,
-            cloud::cloud_sign_in_email,
+            cloud::cloud_sign_up,
+            cloud::cloud_sign_in_password,
+            cloud::cloud_send_code,
+            cloud::cloud_confirm,
+            cloud::cloud_reset_password,
             cloud::cloud_cancel_sign_in,
             cloud::cloud_sign_out,
             cloud::cloud_partner,
@@ -1016,6 +1047,24 @@ pub fn run() {
             backup::backup_create,
             backup::backup_list,
             backup::backup_restore,
+            live_run::sync_status,
+            live_run::sync_remote_seals,
+            live_run::focus_minutes_live,
+            devices::sync_catch_up,
+            devices::devices_status,
+            devices::devices_rename,
+            devices::devices_remove,
+            devices::devices_set_category,
+            devices::devices_start_sync,
+            devices::devices_save_recovery_key,
+            devices::devices_offer,
+            devices::devices_offer_poll,
+            devices::devices_offer_cancel,
+            devices::devices_join_code,
+            devices::devices_join_poll,
+            devices::devices_recover,
+            devices::devices_join_cancel,
+            devices::devices_join_confirm,
             backup::data_reveal,
             dnd::dnd_set_enabled,
             dnd::dnd_set_quiet,
@@ -1071,6 +1120,8 @@ pub fn run() {
             gcal::gcal_cancel_connect,
             gcal::gcal_disconnect,
             gcal::gcal_remove_calendar,
+            gcal::gcal_leftovers,
+            gcal::gcal_remove_leftovers,
             gcal::gcal_calendars,
             gcal::gcal_set_selected,
             gcal::gcal_events,

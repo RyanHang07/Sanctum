@@ -168,23 +168,174 @@ struct Tally {
     distracting_s: i64,
 }
 
-/// Everything the Stats tab shows for `from..=to` (date keys). `live_ms` is the running
-/// session's focus so far, counted today.
-pub fn overview(conn: &Connection, from: NaiveDate, to: NaiveDate, today: NaiveDate, live_ms: i64) -> rusqlite::Result<Overview> {
+/// A finished session, its focus counted once.
+pub struct Focused {
+    pub started_at: i64,
+    /// Focus with downtime taken out, less any time a session started earlier already covered.
+    pub focus_ms: i64,
+    pub outcome: Option<String>,
+    pub broken_at: Option<i64>,
+    /// The running session (Stats only): counted today.
+    pub live: bool,
+}
+
+/// The running session, for Stats: when it started, its focus so far, and now.
+#[derive(Clone, Copy, Debug)]
+pub struct Live {
+    pub started_at: i64,
+    pub focus_ms: i64,
+    pub now: i64,
+}
+
+/// Another device's running seal (live_seal.rs, plan 3.5f): its span from start to now, its focus
+/// so far as the budget. Dropped once the finished session with the same sync id is here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RemoteLive {
+    pub sync_id: String,
+    pub started_at: i64,
+    pub focus_ms: i64,
+    pub now: i64,
+}
+
+/// Every finished session in start order. One PC never runs two at once, but with sync, sessions
+/// from two PCs can overlap; that time counts once (the plan, 2026-12-01). A later session is
+/// credited at most for the focused time no earlier one covered.
+pub fn focused_sessions(conn: &Connection) -> rusqlite::Result<Vec<Focused>> {
+    focused_with(conn, None, &[])
+}
+
+/// Focus since `since`: finished sessions, this device's running one and other devices' running
+/// seals, overlap counted once (Home's ruler and total while another device is sealed, 3.5f).
+pub fn focus_ms_since_live(conn: &Connection, since: i64, live: Option<Live>, remote: &[RemoteLive]) -> rusqlite::Result<i64> {
+    Ok(focused_with(conn, live.filter(|l| l.focus_ms > 0), remote)?.iter().filter(|s| s.live || s.started_at >= since).map(|s| s.focus_ms).sum())
+}
+
+/// When a session was focused: its span less its recorded idle stretches. Without any (pruned,
+/// or never idle) it's the whole span, and the session's focus is placed from its start.
+fn focused_spans(started_at: i64, ended_at: i64, idle: &[(i64, i64)]) -> Vec<(i64, i64)> {
+    let mut out = Vec::new();
+    let mut at = started_at;
+    for &(from, to) in idle {
+        let (from, to) = (from.max(started_at), to.min(ended_at));
+        if to <= from || to <= at {
+            continue;
+        }
+        if from > at {
+            out.push((at, from));
+        }
+        at = at.max(to);
+    }
+    if at < ended_at {
+        out.push((at, ended_at));
+    }
+    out
+}
+
+/// Takes up to `budget` of `spans` that `covered` (sorted, disjoint) doesn't already hold, from
+/// the earliest on, and adds what it took to `covered`. Returns how much it took.
+fn credit(covered: &mut Vec<(i64, i64)>, spans: &[(i64, i64)], mut budget: i64) -> i64 {
+    let mut taken = Vec::new();
+    for &(from, to) in spans {
+        let mut at = from;
+        for &(cf, ct) in covered.iter() {
+            if budget <= 0 || at >= to {
+                break;
+            }
+            if ct <= at {
+                continue;
+            }
+            if cf > at {
+                let end = cf.min(to).min(at + budget);
+                taken.push((at, end));
+                budget -= end - at;
+            }
+            at = at.max(ct);
+        }
+        if budget > 0 && at < to {
+            let end = to.min(at + budget);
+            taken.push((at, end));
+            budget -= end - at;
+        }
+    }
+    let got = taken.iter().map(|(f, t)| t - f).sum();
+    covered.extend(taken);
+    covered.sort_unstable();
+    let mut merged: Vec<(i64, i64)> = Vec::with_capacity(covered.len());
+    for &(f, t) in covered.iter() {
+        match merged.last_mut() {
+            Some(last) if f <= last.1 => last.1 = last.1.max(t),
+            _ => merged.push((f, t)),
+        }
+    }
+    *covered = merged;
+    got
+}
+
+/// [`focused_sessions`] with the running session swept in too, so time a session from another
+/// PC already covered isn't counted again while this one runs (review H4). Each session covers
+/// only the stretches it was focused (its idle periods, synced with it, are left out), so a
+/// session idle on one PC while another PC's ran isn't counted twice for the time after its
+/// idle stretch either (sandbox test 3.9, 2026-12-03). Other devices' running seals (`remote`)
+/// join as live entries too, unless their finished session is already here (3.5f).
+fn focused_with(conn: &Connection, live: Option<Live>, remote: &[RemoteLive]) -> rusqlite::Result<Vec<Focused>> {
+    let mut stmt = conn.prepare(
+        "SELECT started_at, ended_at, MAX(0, MIN(planned_minutes * 60000, ended_at - started_at - idle_ms) - gap_ms), outcome, COALESCE(broken_at, ended_at), id
+         FROM sessions WHERE ended_at IS NOT NULL ORDER BY started_at, id",
+    )?;
+    let mut rows = stmt
+        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get(3)?, r.get(4)?, Some(r.get::<_, i64>(5)?))))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut lives: Vec<(i64, i64, i64)> = live.map(|l| (l.started_at, l.now, l.focus_ms)).into_iter().collect();
+    for r in remote.iter().filter(|r| r.focus_ms > 0) {
+        let finished: bool = conn.query_row("SELECT EXISTS (SELECT 1 FROM sessions WHERE sync_id = ?1 AND ended_at IS NOT NULL)", [&r.sync_id], |x| x.get(0))?;
+        if !finished {
+            lives.push((r.started_at, r.now, r.focus_ms));
+        }
+    }
+    if !lives.is_empty() {
+        for (started_at, now, focus_ms) in lives {
+            rows.push((started_at, now.max(started_at), focus_ms, None, None, None));
+        }
+        // Stable: a running session goes after a finished one with the same start.
+        rows.sort_by_key(|r| r.0);
+    }
+    let mut idle: HashMap<i64, Vec<(i64, i64)>> = HashMap::new();
+    {
+        let mut stmt = conn.prepare("SELECT session_id, started_at, ended_at FROM idle_periods WHERE session_id IS NOT NULL AND ended_at IS NOT NULL ORDER BY started_at")?;
+        for row in stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?)))? {
+            let (sid, from, to) = row?;
+            idle.entry(sid).or_default().push((from, to));
+        }
+    }
+    let mut covered: Vec<(i64, i64)> = Vec::new();
+    let mut out = Vec::new();
+    for (started_at, ended_at, focus, outcome, broken_at, id) in rows {
+        let spans = focused_spans(started_at, ended_at, id.and_then(|i| idle.get(&i)).map_or(&[][..], |v| v.as_slice()));
+        // Covered only as far as this session was focused: time it sat idle (the user moved to
+        // another PC) or asleep is left for a session that was focused then (review H1).
+        let credit = credit(&mut covered, &spans, focus);
+        out.push(Focused { started_at, focus_ms: credit, outcome, broken_at, live: id.is_none() });
+    }
+    Ok(out)
+}
+
+/// Everything the Stats tab shows for `from..=to` (date keys). `live` is the running session,
+/// its focus so far counted today.
+pub fn overview(conn: &Connection, from: NaiveDate, to: NaiveDate, today: NaiveDate, live: Option<Live>) -> rusqlite::Result<Overview> {
+    overview_with(conn, from, to, today, live, &[])
+}
+
+/// [`overview`] with other devices' running seals counted today too (3.5f).
+pub fn overview_with(conn: &Connection, from: NaiveDate, to: NaiveDate, today: NaiveDate, live: Option<Live>, remote: &[RemoteLive]) -> rusqlite::Result<Overview> {
     let days = Days::load(conn);
     let goal_min = db::get_setting(conn, "daily_goal_min")?.and_then(|v| v.parse().ok()).filter(|g: &i64| *g > 0).unwrap_or(DEFAULT_GOAL_MIN);
     let rest_mask: i64 = db::get_setting(conn, REST_DAYS_KEY)?.and_then(|v| v.parse().ok()).unwrap_or(0);
 
     // Sessions, all time: the streak needs the whole history.
     let mut tally: BTreeMap<NaiveDate, Tally> = BTreeMap::new();
-    let mut stmt = conn.prepare(
-        "SELECT started_at, MAX(0, MIN(planned_minutes * 60000, ended_at - started_at - idle_ms) - gap_ms), outcome, COALESCE(broken_at, ended_at)
-         FROM sessions WHERE ended_at IS NOT NULL",
-    )?;
-    let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, Option<i64>>(3)?)))?;
-    for row in rows {
-        let (started, focus, outcome, broke) = row?;
-        let t = tally.entry(days.of(started)).or_default();
+    for s in focused_with(conn, live.filter(|l| l.focus_ms > 0), remote)? {
+        let Focused { started_at: started, focus_ms: focus, outcome, broken_at: broke, live } = s;
+        let t = tally.entry(if live { today } else { days.of(started) }).or_default();
         t.focus_ms += focus;
         t.sessions += 1;
         if outcome.as_deref() == Some("broken") {
@@ -192,11 +343,6 @@ pub fn overview(conn: &Connection, from: NaiveDate, to: NaiveDate, today: NaiveD
             let bt = tally.entry(days.of(at)).or_default();
             bt.broken_at = Some(bt.broken_at.map_or(at, |b| b.min(at)));
         }
-    }
-    if live_ms > 0 {
-        let t = tally.entry(today).or_default();
-        t.focus_ms += live_ms;
-        t.sessions += 1;
     }
     let mut stmt = conn.prepare("SELECT ts FROM blocked_attempts")?;
     for ts in stmt.query_map([], |r| r.get::<_, i64>(0))? {
@@ -299,16 +445,18 @@ pub fn start_ms(days: &Days, d: NaiveDate) -> i64 {
 }
 
 #[tauri::command]
-pub fn stats_overview(shared: State<Shared>, from: String, to: String) -> Result<Overview, String> {
+pub fn stats_overview(shared: State<Shared>, sync: State<crate::live_run::State>, from: String, to: String) -> Result<Overview, String> {
     let parse = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|e| e.to_string());
     let (from, to) = (parse(&from)?, parse(&to)?);
     if to < from || (to - from).num_days() > 400 {
         return Err("That range is too long.".into());
     }
-    let live_ms = shared.engine.view().map(|v| v.elapsed_ms.max(0)).unwrap_or(0);
+    let now = session::now_ms();
+    let live = shared.engine.view().map(|v| Live { started_at: v.started_at, focus_ms: v.elapsed_ms.max(0), now });
+    let remote = crate::live_seal::stats_entries(&sync.remote_seals(), now);
     let conn = shared.db.locked();
-    let today = Days::load(&conn).of(session::now_ms());
-    overview(&conn, from, to, today, live_ms).map_err(|e| e.to_string())
+    let today = Days::load(&conn).of(now);
+    overview_with(&conn, from, to, today, live, &remote).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -352,6 +500,9 @@ mod tests {
         conn
     }
 
+    /// Nothing running (`None` here is DayStatus::None).
+    const IDLE: Option<Live> = Option::None;
+
     fn at(d: NaiveDate, hour: u32) -> i64 {
         use chrono::TimeZone;
         Local.from_local_datetime(&d.and_hms_opt(hour, 0, 0).unwrap()).earliest().unwrap().timestamp_millis()
@@ -364,6 +515,96 @@ mod tests {
         )
         .unwrap();
         conn.last_insert_rowid()
+    }
+
+    #[test]
+    fn overlapping_sessions_from_two_pcs_count_once() {
+        let conn = fresh();
+        let d = NaiveDate::from_ymd_opt(2026, 9, 21).unwrap();
+        // Desk 9:00-10:00; laptop 9:30-10:30 (half under the desk's); laptop 9:40-9:50 (all under).
+        session(&conn, at(d, 9), 60, "completed");
+        session(&conn, at(d, 9) + 30 * 60_000, 60, "completed");
+        session(&conn, at(d, 9) + 40 * 60_000, 10, "completed");
+        let f: Vec<i64> = focused_sessions(&conn).unwrap().iter().map(|s| s.focus_ms / 60_000).collect();
+        assert_eq!(f, vec![60, 30, 0], "start order: 9:00, 9:30 (half new), 9:40 (all covered)");
+        let o = overview(&conn, d, d, d, IDLE).unwrap();
+        assert_eq!(o.focus_min, 90, "9:00 to 10:30, once");
+        // A gap in between counts nothing extra: 11:00-11:30 is all its own.
+        session(&conn, at(d, 11), 30, "completed");
+        assert_eq!(overview(&conn, d, d, d, IDLE).unwrap().focus_min, 120);
+    }
+
+    #[test]
+    fn moving_to_another_pc_mid_seal_still_counts_the_whole_time() {
+        // Review H1: desk 9:00-11:00 sat idle from 9:30 while the laptop sealed 9:30-11:00.
+        let conn = fresh();
+        let d = NaiveDate::from_ymd_opt(2026, 9, 21).unwrap();
+        let desk = session(&conn, at(d, 9), 120, "completed");
+        conn.execute("UPDATE sessions SET idle_ms = 90 * 60000 WHERE id = ?1", [desk]).unwrap();
+        session(&conn, at(d, 9) + 30 * 60_000, 90, "completed");
+        assert_eq!(overview(&conn, d, d, d, IDLE).unwrap().focus_min, 120);
+        // The same with the desk asleep instead of idle.
+        conn.execute("UPDATE sessions SET idle_ms = 0, gap_ms = 90 * 60000 WHERE id = ?1", [desk]).unwrap();
+        assert_eq!(overview(&conn, d, d, d, IDLE).unwrap().focus_min, 120);
+    }
+
+    #[test]
+    fn time_after_an_idle_stretch_is_counted_once_too() {
+        // Sandbox test 3.9: the desk sealed 9:00-11:00 and sat idle 9:10-10:00; the laptop sealed
+        // 10:10-10:30, inside the desk's focused tail. The desk's 70 minutes hold it all.
+        let conn = fresh();
+        let d = NaiveDate::from_ymd_opt(2026, 9, 21).unwrap();
+        let desk = session(&conn, at(d, 9), 120, "completed");
+        conn.execute("UPDATE sessions SET idle_ms = 50 * 60000 WHERE id = ?1", [desk]).unwrap();
+        conn.execute(
+            "INSERT INTO idle_periods (started_at, ended_at, session_id) VALUES (?1, ?2, ?3)",
+            params![at(d, 9) + 10 * 60_000, at(d, 10), desk],
+        )
+        .unwrap();
+        session(&conn, at(d, 10) + 10 * 60_000, 20, "completed");
+        let f: Vec<i64> = focused_sessions(&conn).unwrap().iter().map(|s| s.focus_ms / 60_000).collect();
+        assert_eq!(f, vec![70, 0]);
+        assert_eq!(overview(&conn, d, d, d, IDLE).unwrap().focus_min, 70);
+        // Without its idle stretch on record, the desk's focus is placed from its start, as before.
+        conn.execute("DELETE FROM idle_periods", []).unwrap();
+        assert_eq!(overview(&conn, d, d, d, IDLE).unwrap().focus_min, 90);
+    }
+
+    #[test]
+    fn a_running_session_counts_only_time_no_other_pc_covered() {
+        // Review H4: the laptop sealed 9:00-9:40 and synced; the desk's session started 9:10
+        // and has run 50 minutes. 9:00 to 10:00 is 60 minutes, not 40 + 50.
+        let conn = fresh();
+        let d = NaiveDate::from_ymd_opt(2026, 9, 21).unwrap();
+        session(&conn, at(d, 9), 40, "completed");
+        let live = Live { started_at: at(d, 9) + 10 * 60_000, focus_ms: 50 * 60_000, now: at(d, 10) };
+        let o = overview(&conn, d, d, d, Some(live)).unwrap();
+        assert_eq!(o.focus_min, 60);
+        assert_eq!(o.days[0].sessions, 2);
+        // Nothing running: just the laptop's.
+        assert_eq!(overview(&conn, d, d, d, IDLE).unwrap().focus_min, 40);
+    }
+
+    #[test]
+    fn another_devices_live_seal_counts_once_and_never_twice_once_it_finishes() {
+        // Plan 3.5f: the laptop is sealed 9:30 to now (10:00), 30 minutes focused; this desk's
+        // own seal runs 9:40 to now. Overlap counts once: 9:30 to 10:00 is 30 minutes.
+        let conn = fresh();
+        let d = NaiveDate::from_ymd_opt(2026, 9, 21).unwrap();
+        let now = at(d, 10);
+        let remote = vec![RemoteLive { sync_id: "lap1".into(), started_at: at(d, 9) + 30 * 60_000, focus_ms: 30 * 60_000, now }];
+        let local = Live { started_at: at(d, 9) + 40 * 60_000, focus_ms: 20 * 60_000, now };
+        let o = overview_with(&conn, d, d, d, Some(local), &remote).unwrap();
+        assert_eq!(o.focus_min, 30);
+        assert_eq!(focus_ms_since_live(&conn, at(d, 0), Some(local), &remote).unwrap(), 30 * 60_000);
+        // The laptop alone, this desk open: its 30 minutes count live.
+        assert_eq!(overview_with(&conn, d, d, d, IDLE, &remote).unwrap().focus_min, 30);
+        // Its finished session arrives with the same sync id: the live entry is dropped.
+        session(&conn, at(d, 9) + 30 * 60_000, 30, "completed");
+        conn.execute("UPDATE sessions SET sync_id = 'lap1'", []).unwrap();
+        let o = overview_with(&conn, d, d, d, IDLE, &remote).unwrap();
+        assert_eq!((o.focus_min, o.days[0].sessions), (30, 1), "counted once, not twice");
+        assert_eq!(focus_ms_since_live(&conn, at(d, 0), IDLE, &remote).unwrap(), 30 * 60_000);
     }
 
     #[test]
@@ -385,7 +626,7 @@ mod tests {
         conn.execute("INSERT INTO activity (ts, exe, duration_s, category) VALUES (?1, 'code.exe', 3600, 'productive')", [at(day(1), 9)]).unwrap();
         conn.execute("INSERT INTO activity (ts, exe, duration_s, category) VALUES (?1, 'chrome.exe', 600, 'distracting')", [at(day(1), 13)]).unwrap();
 
-        let o = overview(&conn, mon, day(6), day(6), 20 * 60_000).unwrap();
+        let o = overview(&conn, mon, day(6), day(6), Some(Live { started_at: at(day(6), 9), focus_ms: 20 * 60_000, now: at(day(6), 9) + 20 * 60_000 })).unwrap();
         let statuses: Vec<_> = o.days.iter().map(|d| d.status).collect();
         assert_eq!(statuses, vec![Kept, Kept, Missed, Kept, Broken, Rest, Today]);
         assert_eq!(o.days[1].focus_min, 90);

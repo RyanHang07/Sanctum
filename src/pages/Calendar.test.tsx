@@ -90,6 +90,153 @@ describe("Setup: Connections", () => {
     expect(useCalendar.getState().status?.connected).toBe(false);
     expect(screen.getByText("Sanctum calendar removed.")).toBeInTheDocument();
   });
+
+  describe("the calendar lease (3.5d)", () => {
+    const clean = () => screen.getByRole("button", { name: "Clean up" });
+
+    it("names the device that syncs the calendar and sends Clean up there", async () => {
+      await setup();
+      render(<ConnectionsSection />);
+      await screen.findByRole("button", { name: "Clean up" });
+      expect(clean()).toBeEnabled();
+      expect(screen.getByText("Events Sanctum made that nothing in Sanctum uses anymore.")).toBeInTheDocument();
+
+      act(() => mockControls.gcalLease({ syncedBy: "Desktop" }));
+      expect(await screen.findByTestId("calendar-synced")).toHaveTextContent("Synced by Desktop");
+      expect(screen.getByText("One device writes to Google at a time. This one shows your calendars.")).toBeInTheDocument();
+      expect(screen.getByText("Runs on Desktop, which syncs your calendar.")).toBeInTheDocument();
+      expect(clean()).toBeDisabled();
+      // Removing it would delete the calendar every device shares (review F4).
+      expect(screen.getByRole("button", { name: "Remove Sanctum calendar" })).toBeDisabled();
+      expect(screen.getByTestId("calendar-status")).toHaveAttribute("data-tone", "ok");
+
+      // The lease comes back here: Clean up runs again.
+      act(() => mockControls.gcalLease({ syncedBy: null }));
+      await waitFor(() => expect(clean()).toBeEnabled());
+      expect(screen.getByTestId("calendar-synced")).toHaveTextContent("Synced just now");
+    });
+
+    it("flags a different Google account", async () => {
+      await setup();
+      render(<ConnectionsSection />);
+      await screen.findByRole("button", { name: "Clean up" });
+      act(() => mockControls.gcalLease({ otherAccount: true }));
+      expect(await screen.findByText("Your other devices sync with a different Google account.")).toBeInTheDocument();
+      expect(screen.getByTestId("calendar-status")).toHaveAttribute("data-tone", "attention");
+      expect(screen.getByText("Sign in with your synced Google account to write to it from here")).toBeInTheDocument();
+      expect(screen.getByText("Runs on a device with your synced Google account.")).toBeInTheDocument();
+      expect(clean()).toBeDisabled();
+    });
+
+    it("says when it couldn't check which device writes to Google (F9)", async () => {
+      await setup();
+      render(<ConnectionsSection />);
+      await screen.findByRole("button", { name: "Clean up" });
+      act(() => mockControls.gcalLease({ unchecked: true }));
+      expect(await screen.findByText("Connected. Can't check which device writes to Google, so this one only reads for now.")).toBeInTheDocument();
+    });
+
+    it("waits while Focus and planning doesn't sync", async () => {
+      await setup();
+      render(<ConnectionsSection />);
+      await screen.findByRole("button", { name: "Clean up" });
+      act(() => mockControls.gcalLease({ focusOff: true }));
+      expect(await screen.findByText("Waits while Focus and planning doesn’t sync.")).toBeInTheDocument();
+      expect(screen.getByText("Only this device’s tasks reach Google while Focus and planning doesn’t sync")).toBeInTheDocument();
+      expect(clean()).toBeDisabled();
+    });
+  });
+
+  describe("cleaning up leftover events (2026-11-30)", () => {
+    const LEFTOVERS = [
+      { id: "ev-meeting", title: "Morning meeting, 9am", date: "2026-11-24", time: null, repeats: false },
+      { id: "ev-sql", title: "Work session: SQL + DSA", date: "2026-11-24", time: "10:00", repeats: true },
+      { id: "ev-weigh", title: "Weigh-in", date: "2026-11-24", time: "11:15", repeats: false },
+    ];
+    const open = async () => {
+      render(
+        <>
+          <ConnectionsSection />
+          <Toast />
+        </>,
+      );
+      await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Clean up" })));
+      return screen.getByRole("alertdialog", { name: "Clean up the Sanctum calendar" });
+    };
+
+    it("runs only by hand: nothing is read or removed until you ask", async () => {
+      await setup();
+      mockControls.gcalLeftovers(LEFTOVERS);
+      const read = vi.spyOn(native, "gcalLeftovers");
+      const remove = vi.spyOn(native, "gcalRemoveLeftovers");
+      render(<ConnectionsSection />);
+      await screen.findByRole("button", { name: "Clean up" });
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sync now" })));
+      expect(read).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
+      read.mockRestore();
+      remove.mockRestore();
+    });
+
+    it("lists what it found and removes it only after confirming", async () => {
+      await setup();
+      mockControls.gcalLeftovers(LEFTOVERS);
+      const dialog = await open();
+      const list = await within(dialog).findByTestId("leftovers");
+      expect(within(dialog).getByRole("heading", { level: 1 })).toHaveTextContent("3 events on the Sanctum calendar belong to nothing in Sanctum.");
+      expect(dialog).toHaveTextContent("events you added yourself, stay.");
+      const rows = within(list).getAllByRole("listitem");
+      expect(rows.map((r) => r.textContent)).toEqual([
+        "Morning meeting, 9amNov 24, 2026",
+        "Work session: SQL + DSANov 24, 2026, 10:00a, repeats",
+        "Weigh-inNov 24, 2026, 11:15a",
+      ]);
+      const remove = vi.spyOn(native, "gcalRemoveLeftovers");
+      await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Remove 3 events" })));
+      expect(remove).toHaveBeenCalledWith(["ev-meeting", "ev-sql", "ev-weigh"]);
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(screen.getByText("Removed 3 events from the Sanctum calendar.")).toBeInTheDocument();
+      expect(await native.gcalLeftovers()).toEqual([]);
+      remove.mockRestore();
+    });
+
+    it("cancel removes nothing", async () => {
+      await setup();
+      mockControls.gcalLeftovers(LEFTOVERS);
+      const dialog = await open();
+      await within(dialog).findByTestId("leftovers");
+      await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" })));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(await native.gcalLeftovers()).toHaveLength(3);
+    });
+
+    it("says so when there's nothing to clean up, with no remove button", async () => {
+      await setup();
+      const dialog = await open();
+      expect(await within(dialog).findByText("Nothing on the Sanctum calendar needs cleaning up.")).toBeInTheDocument();
+      expect(within(dialog).queryByRole("button", { name: /^Remove/ })).toBeNull();
+      expect(within(dialog).getByRole("button", { name: "Close" })).toBeInTheDocument();
+    });
+
+    it("shows why when Google can't be read, and removes nothing", async () => {
+      await setup();
+      mockControls.gcalLeftovers(LEFTOVERS);
+      const read = vi.spyOn(native, "gcalLeftovers").mockRejectedValueOnce("Sanctum is syncing. Try again in a moment.");
+      const dialog = await open();
+      expect(await within(dialog).findByText("Sanctum is syncing. Try again in a moment.")).toBeInTheDocument();
+      expect(within(dialog).getByRole("heading", { level: 1 })).toHaveTextContent("The Sanctum calendar couldn't be checked.");
+      expect(within(dialog).queryByRole("button", { name: /^Remove/ })).toBeNull();
+      read.mockRestore();
+      expect(await native.gcalLeftovers()).toHaveLength(3);
+    });
+
+    it("says one event, not one events", async () => {
+      await setup();
+      mockControls.gcalLeftovers([LEFTOVERS[2]!]);
+      const dialog = await open();
+      expect(await within(dialog).findByRole("button", { name: "Remove 1 event" })).toBeInTheDocument();
+    });
+  });
 });
 
 describe("Week: calendar events", () => {

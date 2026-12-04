@@ -543,3 +543,26 @@ describe("Scheduled check-in", () => {
     off();
   });
 });
+
+describe("a unit beside its name or figure (2026-12-03)", () => {
+  it("sits a spacing step apart, so it doesn't read as one word", async () => {
+    const w = await native.saveTracker({ name: "Weight", kind: "number", unit: "lb" });
+    await act(() => useTrackers.getState().load());
+    await act(() => useTrackers.getState().log([{ trackerId: w.id, value: 182, text: null }]));
+    await act(async () => void render(<TrackersPage />));
+    const card = within(await screen.findByRole("region", { name: "Weight" }));
+    // On the card: the figure and its unit, 6px apart (gap-1.5), not 4.
+    const unit = card.getByText("lb", { selector: "span" });
+    expect(unit.parentElement).toHaveClass("gap-1.5");
+    expect(unit.parentElement).not.toHaveClass("gap-1");
+  });
+
+  it("keeps the unit off the name in Setup's list", async () => {
+    await native.saveTracker({ name: "Weight", kind: "number", unit: "lb" });
+    render(<TrackersTab />);
+    const row = await screen.findByRole("button", { name: "Edit Weight" });
+    const unit = within(row).getByText("lb");
+    expect(unit).toHaveClass("ml-2");
+    expect(unit.parentElement?.textContent).toBe("Weightlb");
+  });
+});

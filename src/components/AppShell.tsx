@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isEditableTarget } from "../lib/keys";
 import { Sidebar } from "./Sidebar";
 import { Toast } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
@@ -35,6 +36,7 @@ import { connectNativeEvents } from "../state/events";
 import { SAMPLE_EVENT } from "../pages/placeholders";
 import { meetingLabels } from "../lib/calendar";
 import { useNow } from "../lib/useNow";
+import { useLiveRemoteSeals } from "../state/remoteSeals";
 import { seedDevPlanner, seedDevProfiles, seedDevStats, seedDevTrackers } from "../lib/devSeed";
 import { usePlanner } from "../state/planner";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -58,18 +60,6 @@ function Page({ tab }: { tab: TabId }) {
   }
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
-  const el = target instanceof HTMLElement ? target : document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  if (!el) return false;
-  if (el.isContentEditable) return true;
-  const tag = el.tagName;
-  if (tag === "TEXTAREA" || tag === "SELECT") return true;
-  if (tag === "INPUT") {
-    const type = (el as HTMLInputElement).type?.toLowerCase();
-    return !["button", "submit", "reset", "checkbox", "radio", "range", "color", "file"].includes(type ?? "");
-  }
-  return Boolean(el.closest('[contenteditable="true"], [contenteditable="plaintext-only"], .ProseMirror, .note-doc'));
-}
 
 function useShortcuts() {
   useEffect(() => {
@@ -93,6 +83,8 @@ function useShortcuts() {
         e.preventDefault();
         s.navigate(tab.id);
       } else if (e.key === "Enter" && s.appState === "open") {
+        // Not from a field: Ctrl+Enter while typing a note or a title stays with the text (2026-12-02).
+        if (isEditableTarget(e.target)) return;
         e.preventDefault();
         void enterFocus();
       } else if (e.key.toLowerCase() === "b") {
@@ -239,6 +231,8 @@ export function AppShell() {
   const meeting = useStore((s) => s.meeting);
   const quiet = useStore((s) => s.quiet);
   const now = useNow(15_000);
+  // Another device's seal, named on the state line while this one is open (3.5f).
+  const remote = useLiveRemoteSeals(15_000).seals[0];
   const { ref: contentRef, shown } = usePageSwap(activeTab);
   useShortcuts();
   useNativeEvents();
@@ -267,7 +261,9 @@ export function AppShell() {
         ? (meeting ? meetingLabels(meeting, now) : SAMPLE_EVENT).left
         : quiet?.on && quiet.endsAt
           ? `Quiet to ${clock(quiet.endsAt)}`
-          : undefined;
+          : remote
+            ? `Sealed on ${remote.deviceName}`
+            : undefined;
 
   return (
     // Every animation follows Windows' "reduce motion" setting (v0.2; GSAP moments through useMotion).
@@ -281,7 +277,9 @@ export function AppShell() {
           data-page={shown}
           className="relative h-full data-swapping:overflow-hidden data-swapping:[&_*]:[scrollbar-color:transparent_transparent]"
         >
-          <div key={shown} className="h-full">
+          {/* Pages stop growing at the page token (1600px) and center: a 4K window doesn't stretch a
+              routine row across 3600px (viewport audit, 2026-12-03). */}
+          <div key={shown} className="mx-auto h-full w-full max-w-page">
             {/* One page failing keeps the sidebar, the seal's timer and End early; a new tab starts clean. */}
             <ErrorBoundary kind="page">
               <Page tab={shown} />

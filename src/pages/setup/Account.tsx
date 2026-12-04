@@ -6,6 +6,7 @@ import type { CloudStatus, PartnerStatus } from "../../lib/types";
 import { useStore } from "../../state/store";
 import { Row, Section } from "./parts";
 import { StatusLine, useCascade, type ConnectionTone } from "./status";
+import { SIGN_IN_TAB } from "./tabs";
 
 // Setup > Account (SPEC 4.6, M6): the optional account, and the accountability partner who
 // approves early unlocks. Sanctum works fully without either.
@@ -16,7 +17,7 @@ function hoursLeft(iso: string): string {
 }
 
 /** Cloud status and the partner link, refreshed on every cloud event. */
-function useCloud() {
+export function useCloud() {
   const [status, setStatus] = useState<CloudStatus | null>(null);
   const [partner, setPartner] = useState<PartnerStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,51 +53,6 @@ export function partnerTone(p: PartnerStatus | null): ConnectionTone {
 /** For the side list's dot: a partner holds the key, an invite is open, or no partner. */
 export function usePartnerStatus(): ConnectionTone {
   return partnerTone(useCloud().partner);
-}
-
-function SignIn({ status, onError }: { status: CloudStatus; onError: (e: string) => void }) {
-  const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  if (status.connecting) {
-    return (
-      <Row label={sentTo ? `Check ${sentTo}` : "Finish signing in in your browser"} hint={sentTo ? "Open the link on this PC within 15 minutes." : undefined}>
-        <Button variant="quiet" size="sm" onClick={() => void native.cloudCancelSignIn()}>
-          Cancel
-        </Button>
-      </Row>
-    );
-  }
-  const sendLink = async () => {
-    try {
-      await native.cloudSignInEmail(email);
-      setSentTo(email.trim());
-    } catch (e) {
-      onError(errorText(e));
-    }
-  };
-  return (
-    <div className="flex flex-col gap-2 px-[14px] py-3">
-      <span className="text-body">Sign in to add a partner</span>
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={() => void native.cloudSignInGoogle().catch((e) => onError(errorText(e)))}>
-          Continue with Google
-        </Button>
-        <span className="text-meta text-muted">or</span>
-        <input
-          aria-label="Email for a sign-in link"
-          type="email"
-          value={email}
-          placeholder="you@example.com"
-          onChange={(e) => setEmail(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void sendLink()}
-          className="h-control-sm min-w-0 grow rounded-control border border-line-input bg-transparent px-2 text-meta text-text transition-colors duration-ui ease-ui placeholder:text-muted hover:border-check-line focus:border-sealed"
-        />
-        <Button variant="ghost" size="sm" disabled={!email.trim()} onClick={() => void sendLink()}>
-          Email me a link
-        </Button>
-      </div>
-    </div>
-  );
 }
 
 /** Each Monday, last week's totals to your partner (v0.3.1, off to start): sharing progress
@@ -278,7 +234,7 @@ export function DeleteAccount({ onDone }: { onDone: () => void }) {
   };
   return (
     <>
-      <Row label="Delete account" hint="This PC's data stays">
+      <Row label="Delete account" hint="This device's data stays">
         {asking ? null : (
           <Button variant="danger-quiet" size="sm" disabled={sealed} onClick={() => setAsking(true)}>
             {sealed ? "Waits until the seal ends" : "Delete account"}
@@ -318,7 +274,7 @@ export function DeleteAccount({ onDone }: { onDone: () => void }) {
 }
 
 export function AccountSection() {
-  const { status, partner, setPartner, error, setError, load } = useCloud();
+  const { status, partner, setPartner, error, setError } = useCloud();
   const signedIn = !!status?.signedIn && !status.connecting;
   const rows = useCascade<HTMLDivElement>(!!status);
 
@@ -335,9 +291,9 @@ export function AccountSection() {
       </Section>
     );
   }
-  const email = partner?.email ?? status.email;
   return (
-    <Section title="Account">
+    // Titled Partner, so it isn't confused with My Account's Account; the tab says it already.
+    <Section title="Partner" titled={false}>
       {signedIn ? (
         partner ? (
           <PartnerRows p={partner} onChange={setPartner} onError={setError} />
@@ -352,15 +308,13 @@ export function AccountSection() {
         </StatusLine>
       )}
       <div ref={rows}>
-        {signedIn ? (
-          // Delete account lives in Your Data's danger zone, beside Start over (decided 2026-11-16).
-          <Row label={email ? `Signed in as ${email}` : "Signed in"}>
-            <Button variant="quiet" size="sm" onClick={() => void native.cloudSignOut().then(() => load())}>
-              Sign out
+        {/* Signing in and out, and deleting the account, live on My Account (phase 2.5). */}
+        {signedIn ? null : (
+          <Row label="Sign in to add a partner" hint="On My Account">
+            <Button variant="quiet" size="sm" onClick={() => useStore.getState().openSetup(SIGN_IN_TAB.id)}>
+              Go to {SIGN_IN_TAB.label}
             </Button>
           </Row>
-        ) : (
-          <SignIn status={status} onError={setError} />
         )}
       </div>
       {error ? <p className="m-0 border-t border-line-soft px-[14px] py-2 text-body text-broken-text">{error}</p> : null}

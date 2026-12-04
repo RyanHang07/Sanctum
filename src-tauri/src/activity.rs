@@ -90,6 +90,11 @@ pub struct Tracker {
 }
 
 impl Tracker {
+    /// The activity row still growing, which a snapshot leaves behind until it closes.
+    pub fn open_row(&self) -> Option<i64> {
+        self.row.as_ref().map(|r| r.id)
+    }
+
     /// Records one reading. Rows made during a seal are tagged with its session.
     pub fn step(&mut self, conn: &Connection, reading: Reading, cfg: &Config, classifier: &Classifier) -> rusqlite::Result<Option<Event>> {
         let Reading { now, idle_ms, fg, session_id } = reading;
@@ -168,7 +173,7 @@ pub const HISTORY_DAYS: i64 = 90;
 /// Deletes those rows once they're older than HISTORY_DAYS, never a running seal's.
 pub fn prune_history(conn: &Connection, now: i64) -> rusqlite::Result<usize> {
     let cutoff = now - HISTORY_DAYS * 24 * 3_600_000;
-    let open = "(SELECT id FROM sessions WHERE ended_at IS NULL)";
+    let open = "(SELECT id FROM sessions WHERE ended_at IS NULL AND device_id IS (SELECT value FROM settings WHERE key = 'device_id'))";
     let mut n = 0;
     for (table, ts) in [("blocked_attempts", "ts"), ("tamper_events", "ts"), ("unlock_attempts", "created_at")] {
         n += conn.execute(&format!("DELETE FROM {table} WHERE {ts} < ?1 AND (session_id IS NULL OR session_id NOT IN {open})"), [cutoff])?;

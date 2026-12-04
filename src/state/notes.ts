@@ -55,6 +55,22 @@ function sorted(list: Note[]): Note[] {
   return [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt || b.id - a.id);
 }
 
+/** Nothing written yet: no title, no text, and nothing in the document beyond empty lines. */
+export function isBlankNote(n: Pick<Note, "title" | "body" | "doc">): boolean {
+  if (n.title.trim() || n.body.trim()) return false;
+  if (!n.doc) return true;
+  try {
+    const only = (node: { type?: string; content?: unknown[] }): boolean =>
+      (node.type === "doc" || node.type === "paragraph") && (node.content ?? []).every((c) => only(c as { type?: string }));
+    return only(JSON.parse(n.doc) as { type?: string });
+  } catch {
+    return false;
+  }
+}
+
+/** The New note in flight, so a second click while it saves opens the same note. */
+let creating: Promise<Note | null> | null = null;
+
 function fail(e: unknown) {
   useStore.getState().showNotice({ lead: errorText(e) });
 }
@@ -141,15 +157,31 @@ export const useNotes = create<NotesStore>()((set, get) => {
     },
 
     create: async (body = "") => {
-      await get().flush();
-      try {
-        const n = await native.saveNote({ title: "", body });
-        set({ notes: sorted([n, ...get().notes]), openId: n.id });
-        return n;
-      } catch (e) {
-        fail(e);
-        return null;
+      // New note on a note that's still empty stays on it, rather than piling up blank
+      // "Untitled" notes (2026-12-02). A note made with text always makes a new one.
+      if (!body) {
+        if (creating) return creating;
+        const open = get().notes.find((n) => n.id === get().openId);
+        if (open && isBlankNote(open)) return open;
       }
+      const run = (async () => {
+        await get().flush();
+        try {
+          const n = await native.saveNote({ title: "", body });
+          set({ notes: sorted([n, ...get().notes]), openId: n.id });
+          return n;
+        } catch (e) {
+          fail(e);
+          return null;
+        }
+      })();
+      if (!body) {
+        creating = run;
+        void run.finally(() => {
+          if (creating === run) creating = null;
+        });
+      }
+      return run;
     },
 
     edit: (id, patch) => {

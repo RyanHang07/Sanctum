@@ -65,7 +65,7 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Note> {
 const COLS: &str = "id, title, body, pinned, created_at, updated_at, doc, share_token, share_expires_at, share_key, share_images";
 
 pub fn list(conn: &Connection) -> rusqlite::Result<Vec<Note>> {
-    let mut stmt = conn.prepare(&format!("SELECT {COLS} FROM notes ORDER BY pinned DESC, updated_at DESC, id DESC"))?;
+    let mut stmt = conn.prepare(&format!("SELECT {COLS} FROM notes ORDER BY pinned DESC, updated_at DESC, sync_id DESC, id DESC"))?;
     let rows = stmt.query_map([], row)?;
     rows.collect()
 }

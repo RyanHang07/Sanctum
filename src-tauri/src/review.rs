@@ -49,7 +49,7 @@ pub struct WeekTarget {
 /// goal for five days.
 pub fn default_target(conn: &Connection, today: NaiveDate) -> rusqlite::Result<i64> {
     let monday = monday_of(today);
-    let o = stats::overview(conn, monday - Duration::days(28), monday - Duration::days(1), today, 0)?;
+    let o = stats::overview(conn, monday - Duration::days(28), monday - Duration::days(1), today, None)?;
     if o.focus_min > 0 {
         let avg = o.focus_min / 4;
         return Ok(((avg + 15) / 30 * 30).max(30));
@@ -57,14 +57,14 @@ pub fn default_target(conn: &Connection, today: NaiveDate) -> rusqlite::Result<i
     Ok(o.goal_min * 5)
 }
 
-pub fn week_target(conn: &Connection, today: NaiveDate, running_ms: i64) -> rusqlite::Result<WeekTarget> {
+pub fn week_target(conn: &Connection, today: NaiveDate, running: Option<stats::Live>) -> rusqlite::Result<WeekTarget> {
     let monday = monday_of(today);
     let set: Option<i64> = db::get_setting(conn, TARGET_KEY)?.and_then(|v| v.parse().ok()).filter(|m: &i64| *m > 0);
     let target_min = match set {
         Some(m) => m,
         None => default_target(conn, today)?,
     };
-    let focus = stats::overview(conn, monday, today, today, running_ms)?.focus_min;
+    let focus = stats::overview(conn, monday, today, today, running)?.focus_min;
     Ok(WeekTarget { week: monday.format("%Y-%m-%d").to_string(), target_min, is_default: set.is_none(), focus_min: focus })
 }
 
@@ -165,7 +165,7 @@ pub fn maybe_send_summary(app: &AppHandle) {
         if db::get_setting(&conn, SENT_KEY).ok().flatten().as_deref() == Some(recap.week.as_str()) {
             return;
         }
-        let streak = stats::overview(&conn, today - Duration::days(6), today, today, 0).map(|o| o.current_streak).unwrap_or(0);
+        let streak = stats::overview(&conn, today - Duration::days(6), today, today, None).map(|o| o.current_streak).unwrap_or(0);
         let _ = db::set_setting(&conn, SENT_KEY, &recap.week);
         summary_line(&recap, streak)
     };
@@ -175,7 +175,8 @@ pub fn maybe_send_summary(app: &AppHandle) {
 // --- Suggestions from your own data ---
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase", tag = "kind")]
+// rename_all names the variants only; rename_all_fields names their fields.
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "kind")]
 pub enum Suggestion {
     /// "Your 45-minute seals finish 85% of the time; 90-minute ones 60%."
     Length { line: String, profile_id: Option<i64>, minutes: i64 },
@@ -302,9 +303,10 @@ fn capitalize(s: &str) -> String {
 
 #[tauri::command]
 pub fn review_week_target(shared: State<Shared>) -> Result<WeekTarget, String> {
-    let running = shared.engine.view().map(|v| v.elapsed_ms).unwrap_or(0);
+    let now = now_ms();
+    let running = shared.engine.view().map(|v| stats::Live { started_at: v.started_at, focus_ms: v.elapsed_ms.max(0), now });
     let conn = shared.db.locked();
-    let today = Days::load(&conn).of(now_ms());
+    let today = Days::load(&conn).of(now);
     week_target(&conn, today, running).map_err(|e| e.to_string())
 }
 
@@ -349,6 +351,14 @@ mod tests {
     use super::*;
     use chrono::{Local, TimeZone};
 
+    #[test]
+    fn suggestions_reach_the_screen_in_camel_case() {
+        let length = serde_json::to_value(Suggestion::Length { line: String::new(), profile_id: Some(2), minutes: 45 }).unwrap();
+        assert_eq!((&length["kind"], &length["profileId"]), (&"length".into(), &2.into()), "{length}");
+        let tempted = serde_json::to_value(Suggestion::Tempted { line: String::new(), what: "x".into(), after_min: 40 }).unwrap();
+        assert_eq!(tempted["afterMin"], 40, "{tempted}");
+    }
+
     fn fresh() -> Connection {
         let mut conn = Connection::open_in_memory().unwrap();
         db::prepare(&mut conn).unwrap();
@@ -376,19 +386,19 @@ mod tests {
         let conn = fresh();
         let wed = NaiveDate::from_ymd_opt(2026, 10, 28).unwrap();
         // New install: the daily goal for five days.
-        assert_eq!(week_target(&conn, wed, 0).unwrap(), WeekTarget { week: "2026-10-26".into(), target_min: 300, is_default: true, focus_min: 0 });
+        assert_eq!(week_target(&conn, wed, None).unwrap(), WeekTarget { week: "2026-10-26".into(), target_min: 300, is_default: true, focus_min: 0 });
         // Four weeks with 10h total: 2h 30m a week.
         for w in 1..=4 {
             seal(&conn, at(wed - Duration::days(7 * w), 9), 150, "completed");
         }
         seal(&conn, at(wed, 9), 45, "completed");
-        let t = week_target(&conn, wed, 15 * 60_000).unwrap();
+        let t = week_target(&conn, wed, Some(stats::Live { started_at: at(wed, 11), focus_ms: 15 * 60_000, now: at(wed, 11) + 15 * 60_000 })).unwrap();
         assert_eq!((t.target_min, t.is_default, t.focus_min), (150, true, 60));
         set_week_target(&conn, Some(600)).unwrap();
-        assert_eq!(week_target(&conn, wed, 0).unwrap().target_min, 600);
+        assert_eq!(week_target(&conn, wed, None).unwrap().target_min, 600);
         assert!(set_week_target(&conn, Some(10)).is_err());
         set_week_target(&conn, None).unwrap();
-        assert!(week_target(&conn, wed, 0).unwrap().is_default);
+        assert!(week_target(&conn, wed, None).unwrap().is_default);
     }
 
     #[test]

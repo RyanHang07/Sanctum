@@ -42,7 +42,7 @@ export function ActivityTodaySection() {
     };
   }, []);
   return (
-    <Section title="Today" action={<span className="text-meta text-muted">Stays on this PC</span>}>
+    <Section title="Today" action={<span className="text-meta text-muted">Stays on your devices</span>}>
       <div className="@container">
       <div data-testid="activity-today" className="grid grid-cols-2 gap-4 px-[14px] py-[14px] @[440px]:grid-cols-4">
         <Figure value={s?.productiveMin ?? 0} label={CATEGORY.productive.label} dot={CATEGORY.productive.dot} />

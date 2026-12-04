@@ -12,7 +12,7 @@ If you left a note last time on the same task (or in the same profile), it shows
 
 - The profile's apps and links open.
 - Anything on your Distractions list closes as it opens, with a note that sends you back to the work.
-- A thin seal line draws across the card, and the app takes your theme's accent. The card shows when the seal ends, the apps sealed, and the attempts blocked. Week, Stats, Trackers, and Setup lock until the seal ends; Today, Notes, and the Journal stay open.
+- A thin seal line draws across the card, and the app takes your theme's accent. The card shows when the seal ends, how many apps and sites are sealed, and the attempts blocked. Week, Stats, Trackers, and Setup lock until the seal ends; Today, Notes, and the Journal stay open.
 - Windows Do not disturb turns on, and your setting comes back after. Turn this off in **Setup › Sound and Alerts**.
 
 ## While you work

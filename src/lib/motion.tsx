@@ -6,10 +6,8 @@ import { useMotion } from "./useMotion";
 // runs on GSAP (src/lib/gsap.ts) behind the same API it had on Framer Motion, and every
 // animation here follows Windows' "reduce motion" and stops while the window is hidden (useMotion).
 
-/** The app's UI easing as a bezier (src/theme/extra.json "ui"). GSAP code uses EASE.ui from ./gsap. */
-export const EASE = [0.2, 0, 0, 1] as const;
-/** How long a row takes to glide to its new place. */
-export const GLIDE = { duration: DUR.enter, ease: EASE };
+/** How long a row takes to glide to its new place, on the ui curve (tokens in ./gsap). */
+export const GLIDE = { duration: DUR.enter, ease: EASES.ui };
 
 /**
  * A list row that glides to its new place when the list reorders (dragged, checked to the
@@ -25,7 +23,7 @@ export function Glide({ children, className }: { children: ReactNode; className?
   const last = useRef<{ x: number; y: number } | null>(null);
   const { live, contextSafe } = useMotion(ref);
   const glide = useRef(contextSafe((el: HTMLDivElement, x: number, y: number) => {
-    gsap.fromTo(el, { x, y }, { x: 0, y: 0, duration: GLIDE.duration, ease: EASES.ui, clearProps: "transform" });
+    gsap.fromTo(el, { x, y }, { x: 0, y: 0, duration: GLIDE.duration, ease: GLIDE.ease, clearProps: "transform" });
   }));
 
   // No dependency list on purpose: the row's place can change on any render of its list.
@@ -59,7 +57,7 @@ export function Glide({ children, className }: { children: ReactNode; className?
  * A number that rolls to its new value (focus time, a counter's total) instead of snapping.
  * The first value shows at once; reduced motion and a hidden window snap every time.
  */
-export function useRolling(value: number, duration = 0.45): number {
+export function useRolling(value: number, duration = DUR.glide): number {
   const [shown, setShown] = useState(value);
   const from = useRef(value);
   const scope = useRef<HTMLElement>(null);

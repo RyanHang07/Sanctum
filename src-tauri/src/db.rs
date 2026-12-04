@@ -40,6 +40,12 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
     ("0028_routine_calendar", include_str!("../migrations/0028_routine_calendar.sql")),
     ("0029_routine_sessions", include_str!("../migrations/0029_routine_sessions.sql")),
     ("0030_session_uptime", include_str!("../migrations/0030_session_uptime.sql")),
+    ("0031_sync_groundwork", include_str!("../migrations/0031_sync_groundwork.sql")),
+    ("0032_live_sync", include_str!("../migrations/0032_live_sync.sql")),
+    ("0033_sync_sent", include_str!("../migrations/0033_sync_sent.sql")),
+    ("0034_sync_paused", include_str!("../migrations/0034_sync_paused.sql")),
+    ("0035_sync_edit_clock", include_str!("../migrations/0035_sync_edit_clock.sql")),
+    ("0036_sync_switch_per_category", include_str!("../migrations/0036_sync_switch_per_category.sql")),
 ];
 
 /// Every table SPEC 5.1 requires.
@@ -86,6 +92,7 @@ pub fn files(path: &Path) -> [PathBuf; 3] {
 /// are copied to `backups` with the time `stamp`, and a failure comes back as a message that
 /// says where that copy is, instead of a panic. No copy, no migration.
 pub fn open_at_launch(path: &Path, backups: &Path, stamp: &str) -> Result<Connection, String> {
+    finish_interrupted_replace(path);
     // 2026-11-17: data from a newer Sanctum used to open as is. Read-only first, so the file is
     // left exactly as it was.
     if path.exists() {
@@ -144,6 +151,13 @@ pub fn replace(
     let tag = format!("{}-{}", chrono::Local::now().format("%Y%m%d%H%M%S%f"), std::process::id());
     let aside = live.clone().map(|p| PathBuf::from(format!("{}.old-{tag}", p.display())));
     let existed = live.clone().map(|p| p.exists());
+    // Names the aside files until the swap is done, so a crash in between is undone at the next
+    // launch (review D4): the old data goes back instead of opening a half-made database.
+    let marker = replacing(path);
+    if let Err(e) = std::fs::write(&marker, &tag) {
+        *conn = reopen(path);
+        return Err(format!("Sanctum couldn't start the swap ({e})"));
+    }
     let mut moved = Vec::new();
     let result = (|| {
         for (from, to) in live.iter().zip(&aside) {
@@ -160,6 +174,7 @@ pub fn replace(
     match result {
         Ok(fresh) => {
             *conn = fresh;
+            let _ = std::fs::remove_file(&marker);
             for (_, old) in moved {
                 let _ = std::fs::remove_file(old);
             }
@@ -172,6 +187,7 @@ pub fn replace(
             }
             let stuck: Vec<&PathBuf> = moved.iter().filter(|(from, old)| !put_back(old, from)).map(|(_, old)| *old).collect();
             if stuck.is_empty() {
+                let _ = std::fs::remove_file(&marker);
                 *conn = reopen(path);
                 return Err(e);
             }
@@ -181,6 +197,33 @@ pub fn replace(
             // In `files` order, so the database itself comes first when it's among them.
             Err(format!("{e}. Sanctum couldn't put your data back; it's kept at {}", stuck[0].display()))
         }
+    }
+}
+
+/// The marker a swap leaves while the old files are aside: it holds their tag.
+fn replacing(path: &Path) -> PathBuf {
+    PathBuf::from(format!("{}.replacing", path.display()))
+}
+
+/// A swap that never finished (the app was closed or crashed mid-way): the half-made files go
+/// and the old ones come back, as a failed swap does. Without a marker, nothing happens.
+pub fn finish_interrupted_replace(path: &Path) {
+    let marker = replacing(path);
+    let Ok(tag) = std::fs::read_to_string(&marker) else { return };
+    let tag = tag.trim();
+    let live = files(path);
+    let aside = live.clone().map(|p| PathBuf::from(format!("{}.old-{tag}", p.display())));
+    // Only when the old database itself is still aside: otherwise it's already back, or gone.
+    if tag.is_empty() || !aside[0].exists() {
+        let _ = std::fs::remove_file(&marker);
+        return;
+    }
+    for f in &live {
+        let _ = std::fs::remove_file(f);
+    }
+    let back = live.iter().zip(&aside).filter(|(_, old)| old.exists()).all(|(from, old)| put_back(old, from));
+    if back {
+        let _ = std::fs::remove_file(&marker);
     }
 }
 
@@ -232,7 +275,9 @@ fn empty() -> Connection {
 /// Connection setup shared by the app and the tests (which use an in-memory DB).
 pub fn prepare(conn: &mut Connection) -> rusqlite::Result<usize> {
     conn.pragma_update(None, "foreign_keys", true)?;
-    migrate(conn)
+    let applied = migrate(conn)?;
+    crate::sync::install(conn)?;
+    Ok(applied)
 }
 
 pub fn schema_version(conn: &Connection) -> rusqlite::Result<usize> {
@@ -250,7 +295,7 @@ pub fn migrate(conn: &mut Connection) -> rusqlite::Result<usize> {
     migrate_until(conn, MIGRATIONS.len())
 }
 
-fn migrate_until(conn: &mut Connection, until: usize) -> rusqlite::Result<usize> {
+pub(crate) fn migrate_until(conn: &mut Connection, until: usize) -> rusqlite::Result<usize> {
     let current = schema_version(conn)?;
     let mut applied = 0;
     for (i, (_name, sql)) in MIGRATIONS.iter().enumerate().take(until).skip(current) {
@@ -472,6 +517,42 @@ mod tests {
     /// The guard (or anything else) holding the file open: Windows refuses to move it, and the
     /// app stays on its real data.
     #[cfg(windows)]
+    #[test]
+    fn a_swap_cut_off_mid_way_is_undone_at_the_next_launch() {
+        // Review D4: the app stops after the old files went aside and a half-made one came in.
+        let dir = scratch("cutoff");
+        let path = dir.join("s.db");
+        let mut conn = open(&path).unwrap();
+        set_setting(&conn, "note", "kept").unwrap();
+        let cut = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = replace(
+                &mut conn,
+                &path,
+                |p| {
+                    std::fs::write(p, b"half a database").unwrap();
+                    panic!("the app stops here");
+                },
+                |_| Ok(()),
+            );
+        }));
+        assert!(cut.is_err());
+        drop(conn);
+        assert!(replacing(&path).exists(), "the marker says a swap was under way");
+        let conn = open_at_launch(&path, &dir.join("backups"), "x").unwrap();
+        assert_eq!(note(&conn).as_deref(), Some("kept"));
+        assert!(!replacing(&path).exists());
+        // A finished swap leaves no marker, so a launch after it changes nothing.
+        drop(conn);
+        let mut conn = open(&path).unwrap();
+        replace(&mut conn, &path, |_| Ok(()), |c| set_setting(c, "note", "fresh").map_err(|e| e.to_string())).unwrap();
+        assert!(!replacing(&path).exists());
+        drop(conn);
+        let conn = open_at_launch(&path, &dir.join("backups"), "x").unwrap();
+        assert_eq!(note(&conn).as_deref(), Some("fresh"));
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_database_held_open_elsewhere_is_left_as_it_was() {
         let dir = scratch("held");

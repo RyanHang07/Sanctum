@@ -192,7 +192,9 @@ export function agendaFor(
 ) {
   const progress = new Map(checks.map((c) => [`${c.routineId}:${c.date}`, c.completed]));
   const out: Record<string, AgendaItem[]> = {};
-  const byOrder = [...routines].sort((a, b) => a.sort - b.sort || a.id - b.id);
+  // Ties keep the backend's order (sort, then when made, then sync id), which every synced device
+  // shares. A local id would differ by device: each numbers rows in the order they arrived.
+  const byOrder = [...routines].sort((a, b) => a.sort - b.sort);
   for (const date of dates) {
     const day = dayOf(date);
     const items: AgendaItem[] = byOrder
@@ -247,7 +249,7 @@ export function pendingFor(week: string, today: string, ...sources: readonly (re
   for (const list of sources) for (const t of list) seen.set(t.id, t);
   return [...seen.values()]
     .filter((t) => !t.done && (t.undated ? t.dueDate === week || (thisWeek && t.dueDate < week) : thisWeek && t.dueDate < today))
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || Number(b.undated) - Number(a.undated) || a.sort - b.sort || a.id - b.id);
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || Number(b.undated) - Number(a.undated) || a.sort - b.sort);
 }
 
 /** Nearest focus length (15-minute steps to 2 h), rounding ties up and never below 15. */

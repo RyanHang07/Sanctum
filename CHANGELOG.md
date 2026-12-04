@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.5.0 (2026-12-03)
+
+- **Sync between your devices.** Sanctum can keep your profiles, distractions, tasks, routines, trackers, notes, journal, history, stats and settings the same on every device you use. It's optional and needs a Sanctum account. Turn it on in Setup › My Account, save the recovery key it shows once, and join from another device with a 6-digit code. Joining backs up that device's data first, then replaces it with your synced data.
+- **End-to-end encrypted.** Everything is encrypted on your device before it's sent, with a key only your devices hold. Sanctum's server stores only encrypted data, plus your devices' names, when each last synced, and the size and time of each encrypted change.
+- **Edits merge.** Each field keeps its newest edit, a delete beats a later edit, and a note or journal page edited on two devices keeps both versions.
+- **See a seal on your other devices.** A seal on one device shows on the others within a minute, on Home, in the sidebar, the tray and Devices, with its time left, and its focus counts toward today's total as it runs, once. It's shown only: nothing is blocked or ended on the other devices.
+- **Sync never loosens a seal.** A change from another device that would let you out waits until the seal ends, and there's one emergency unlock a day across all your devices.
+- **Choose what syncs.** Setup › My Account › What syncs has a switch for Focus and planning (with History and stats under it), Notes, Journal, Goals, Appearance and Behavior, for every device on the account. Turned back on, what each device changed meanwhile merges.
+- **Devices.** See each device and when it last synced, rename this one, and remove one you no longer use: it's signed out and can't read what syncs after, and it keeps its own data. A device away for a long time catches up from your latest synced data, after a backup.
+- **Google Calendar across devices.** One device writes to Google at a time, and Setup says which ("Synced by Desktop"); the others show your calendars. A slow sync stops writing if another device takes over. Clean up runs on the device that's writing.
+- **My Account.** Setup opens with My Account: sign-in, This device, Devices, What syncs, Google Calendar, Your Data and Delete account. Sign in with Google, or with your email and a password; codes by email confirm a new account and reset a password. App Guard and Browser Extension are now Blocking, Sounds joins Appearance, Do not disturb joins Behavior, and the Tomorrow options join Goals.
+- **This device doesn't link to the tab you're on.** Signed out on My Account, it says to sign in above instead of offering Go to My Account.
+- **Sturdy under real use.** An edit keeps the time it was made, so one made offline doesn't beat a newer one from another device. Turning on sync, a lost reply, a network blip, a long time away, or a crash mid-join doesn't lose the sync key, a change, or your data. Only a device you added with a code can get the sync key, and a removed device can't add itself back, remove others, or change the account's files. Setup says when changes from another device couldn't be opened, and when this device couldn't check which one writes to Google. Google's rate limits make a calendar change wait instead of dropping it.
+- **Found on two real devices.** A local two-device test (`scripts/synctest`) caught these before release:
+  - A code typed wrong on the joining device now says so on both devices, and nothing is sent. The joining device proves it got the right code before your synced data leaves; before, the device that syncs said "on its way" to a device that couldn't open it.
+  - The join screen shows when your synced data was made, not "Invalid Date", and Today's suggestions name the right profile.
+  - Lists show in the same order on every device. Items with the same place broke the tie by each device's own row number.
+  - A note open on one device shows an edit synced from another; the editor kept the text it opened with.
+  - A change from another device that waits for your seal to end is kept once, not again each time sync reads it.
+  - Focus on two devices at the same time counts once in Stats, including time after an idle stretch. Before, a device that went idle mid-session was still credited for the idle part, so the overlap counted twice.
+  - A password reset on another device pauses sync here with "Sync is paused. Sign in again to pick up where you left off.", as decided. Before, this device showed the server's refusal until its old sign-in ran out, up to an hour.
+  - A device removed from another one stops saying "Signed in" as soon as it notices, instead of up to an hour later.
+  - The server's database errors never reach the screen. They read "Sanctum's server turned that down. Try again in a few minutes."
+- **My Account, tidier.** Both sign-in buttons wear the primary style, and the Sign in row has no hint. This device shows only once you're signed in, or to say a lost sign-in paused sync. Last synced's time sits level with its label.
+- **Stats on a narrow window.** The focus tile shrinks to its figure instead of being cut off. Its note sits on the figure's line and shortens, with the whole sentence on hover, and the ruler keeps its end labels. When the focused tile is too narrow for its whole note, it shows only what's left (7h 48m to go.), since the ruler under it already marks the target. On a narrow page the chart sits over What tempted you and Where time went, which pair up below it when there's room, and the page scrolls.
+- **Email sign-in links are gone.** If you signed in with a link, you stay signed in. To sign in again later, choose Forgot password to set one.
+- **Privacy wording.** Setup, the guides and the privacy policy now say your data stays on your devices, and how sync reaches them.
+- **Add a device waits between codes.** After a code is made, Add a device and New code wait 30 seconds and count down ("New code in 24s"). Sanctum's server holds an account to one code every 30 seconds and 10 an hour, and says "Wait a moment before making another code." if it's asked sooner.
+- **Add a device opens in order.** The card rises in first, then its headline and code follow, instead of showing at full strength inside a card still arriving. With animations off, it all appears at once.
+- **A wrong recovery key reads in full.** The error shows under the field, where it wraps, instead of in the footer, where it was cut off beside Cancel and Continue.
+- **Notices fade out where they are.** A centered notice ("Interview Prep starts now.", the toast) no longer jumps left by half its width as it fades.
+- **My Account stands out.** It's title case, like the other named places, and bolder in Setup's list.
+- **Units sit apart.** A tracker's unit has a little more room from its name in Setup and from its figure on the Trackers page.
+- **Clean up leftover events.** A new connection reuses the Sanctum calendar in Google, so routines and items from data that's gone (an earlier install, Start over's "Erase anyway", a restored backup) could stay on it with nothing in Sanctum behind them. Setup › Google Calendar › Leftover events › Clean up lists the events Sanctum made that nothing here links to, and removes them only when you confirm. It never runs on its own, and events you added to the calendar yourself are never listed. Clean up and sync take turns at the calendar, so an event a sync is pushing is never caught before it is linked, and a development build, which keeps its own data, refuses to run it.
+- **Stats figures share one line.** On a narrow or vertical window, a tile whose label stayed on one line (Days kept) centered its figure lower than tiles whose label wrapped. Every figure now hangs from the top of its tile, at the same height at any window size.
+- **Ctrl+Enter stays with what you're typing.** In a note, a title or any other field it no longer starts a focus session; anywhere else it still does.
+- **Break the seal opens only when you ask.** An End early left open when a seal ended another way no longer opens over the next session.
+- **Quick add adds once.** A second Enter while the first is saving no longer adds the task twice.
+- **New note doesn't pile up empty notes.** With an empty note open, New note stays on it, and a quick double click makes one note.
+- **End-to-end tests.** Playwright drives the app on the mock backend in Edge (`npx playwright test`): shortcuts, the command bar, sign-in, notes, the journal PIN, a focus session from seal to held page, End early, Quick add, Week and Month, Setup's keyboard, and narrow windows.
+
 ## v0.4.4 (2026-11-24)
 
 - **A counter's tracker shows its real numbers.** Trackers adds up a counter routine's day (it charted each day's last amount, so a counter looked like it had lost its entries), the card shows today's total and the routine's goal, and the table labels its entries Routine.

@@ -34,7 +34,8 @@
     "lift": "0 8px 20px -10px rgba(0, 0, 0, 0.7)"
   },
   "size": {
-    "sidebar-rail": 60
+    "sidebar-rail": 60,
+    "page": 1600
   },
   "motion": {
     "duration": {

@@ -136,8 +136,10 @@ function Emergency({ v, onError }: { v: LadderView; onError: (e: string) => void
       busy.current = false;
     }
   };
+  // Its own line in the footer (basis-full), so the reason box keeps a usable width beside
+  // "Use it" instead of being crushed by the ladder's buttons in a narrow window.
   return (
-    <span className="flex min-w-0 grow items-center gap-2">
+    <span className="flex min-w-0 basis-full items-center gap-2">
       <input
         autoFocus
         aria-label="What's the emergency"
@@ -454,7 +456,7 @@ export function BreakSealDialog() {
         {body}
         {error || pollError ? <p className="m-0 text-meta text-broken-text">{error ?? pollError}</p> : null}
       </div>
-      <div className="flex items-center gap-2 border-t border-line bg-panel-footer px-[18px] py-3">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line bg-panel-footer px-[18px] py-3">
         <Emergency v={v} onError={say} />
         {action}
         <Button variant="primary" className="ml-auto shrink-0" onClick={stay}>

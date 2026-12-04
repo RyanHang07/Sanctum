@@ -24,7 +24,7 @@ afterEach(() => disconnect());
 describe("activity settings", () => {
   it("shows today's split", async () => {
     render(<ActivityTodaySection />);
-    expect(screen.getByRole("region", { name: "Today" })).toHaveTextContent("Stays on this PC");
+    expect(screen.getByRole("region", { name: "Today" })).toHaveTextContent("Stays on your devices");
     await waitFor(() => expect(screen.getByTestId("activity-today")).toHaveTextContent("2h 14mProductive"));
     expect(screen.getByTestId("activity-today")).toHaveTextContent("9mIdle");
   });

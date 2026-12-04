@@ -157,7 +157,7 @@ export function NoteEditor({
   return (
     <div ref={box} className="note-editor relative" style={{ paddingLeft: GUTTER, ["--note-size" as string]: `${size}px` }} onMouseMove={track} onMouseLeave={leave}>
       {editor && onSize ? (
-        <div className="sticky top-0 z-10 -mt-px mb-3 bg-panel pb-1 pt-px">
+        <div className="@container sticky top-0 z-10 -mt-px mb-3 bg-panel pb-1 pt-px">
           <NoteToolbar editor={editor} size={size} onSize={onSize} />
         </div>
       ) : null}

@@ -3,6 +3,7 @@ import { ChevronIcon } from "./icons";
 import { native } from "../lib/native";
 import { DUR, EASE, gsap, useGSAP } from "../lib/gsap";
 import { useMotion } from "../lib/useMotion";
+import { ExitFade } from "../lib/exitFade";
 
 /**
  * A hit area of at least 24x24 around a smaller control (WCAG 2.5.8), without changing what it
@@ -12,16 +13,27 @@ export const HIT = "relative before:absolute before:left-1/2 before:top-1/2 befo
 
 /** On/off switch from Setup.dc.html (32x18 track, white knob, cobalt when on), with a 24px-tall
  *  hit area (HIT). */
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`${HIT} box-border flex h-[18px] w-8 shrink-0 rounded-full p-[2px] transition-colors duration-ui ease-ui ${
-        checked ? "justify-end bg-sealed hover:brightness-110" : "justify-start bg-line-input hover:bg-check-line"
+      className={`${HIT} box-border flex h-[18px] w-8 shrink-0 rounded-full p-[2px] transition-colors duration-ui ease-ui disabled:cursor-default disabled:opacity-50 ${
+        checked ? "justify-end bg-sealed enabled:hover:brightness-110" : "justify-start bg-line-input enabled:hover:bg-check-line"
       }`}
     >
       <span className="h-[14px] w-[14px] rounded-full bg-sealed-on" />
@@ -402,19 +414,22 @@ export function Dialog({
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box, onClose, fallback);
   return (
-    <div className="fixed inset-0 z-40 animate-fade-in bg-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        ref={box}
-        tabIndex={-1}
-        role={alert ? "alertdialog" : "dialog"}
-        aria-modal="true"
-        aria-label={label}
-        style={{ width, top }}
-        className="absolute left-1/2 flex -translate-x-1/2 animate-rise-in flex-col overflow-hidden rounded-dialog border border-line-input bg-panel shadow-dialog outline-none"
-      >
-        {children}
+    <ExitFade>
+      <div className="fixed inset-0 z-40 animate-fade-in bg-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div
+          ref={box}
+          tabIndex={-1}
+          role={alert ? "alertdialog" : "dialog"}
+          aria-modal="true"
+          aria-label={label}
+          // Never taller than the window below its top: a long dialog scrolls inside (viewport audit, 2026-12-03).
+          style={{ width, top, maxHeight: `calc(100% - ${top + 16}px)` }}
+          className="absolute left-1/2 flex -translate-x-1/2 animate-rise-in flex-col overflow-y-auto overscroll-contain rounded-dialog border border-line-input bg-panel shadow-dialog outline-none"
+        >
+          {children}
+        </div>
       </div>
-    </div>
+    </ExitFade>
   );
 }
 

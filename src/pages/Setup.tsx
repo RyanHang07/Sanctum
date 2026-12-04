@@ -6,7 +6,7 @@ import { MiniSelect, Switch } from "../components/controls";
 import { ChevronRightIcon } from "../components/icons";
 import { ProfileDetail } from "./setup/ProfileDetail";
 import { ActivityTab } from "./setup/Activity";
-import { ConnectionsSection, useCalendarStatus } from "./setup/Connections";
+import { useCalendarStatus } from "./setup/Connections";
 import { BrowsersSection, useBrowserStatus } from "./setup/Browsers";
 import { AccountSection, usePartnerStatus } from "./setup/Account";
 import { Cascade, Row, Section } from "./setup/parts";
@@ -17,7 +17,8 @@ import { AboutSection } from "./setup/About";
 import { SoundsSection } from "./setup/Sounds";
 import { DndQuietRow, DndRow } from "./setup/Dnd";
 import { WeekTargetRow, WeeklyRecapRow } from "./setup/WeekTarget";
-import { DangerZone, DataSection } from "./setup/Data";
+import { MyAccountTab } from "./setup/MyAccount";
+import { isFolded, SETUP_TABS, tabFor, type Tab } from "./setup/tabs";
 import { ProtectionSection, useProtectionStatus } from "./setup/Protection";
 import { useStore, type SetupTab } from "../state/store";
 import { opensOf, ruleLabel } from "../lib/rules";
@@ -178,10 +179,44 @@ function GoalsSection() {
   );
 }
 
-/** Behavior: how Sanctum starts, closes, and shrinks, then About. */
+/** The Today list's Tomorrow switch and its dot. In Behavior, or in Goals when regrouped. */
+function TomorrowRows() {
+  const settings = useStore((s) => s.settings);
+  const { setTomorrowTab, setTomorrowMarkBefore } = useStore();
+  return (
+    <>
+      <Row label="Tomorrow on Today" hint="A Today | Tomorrow switch on the list">
+        <Switch label="Tomorrow on Today" checked={settings.tomorrowTab} onChange={setTomorrowTab} />
+      </Row>
+      {settings.tomorrowTab ? (
+        <Row label="Mark tomorrow" hint="The dot on the Tomorrow tab">
+          <MiniSelect
+            label="Mark tomorrow"
+            value={settings.tomorrowMarkBefore ?? ""}
+            options={TOMORROW_MARKS}
+            onChange={(v) => setTomorrowMarkBefore(v === "" ? null : v)}
+          />
+        </Row>
+      ) : null}
+    </>
+  );
+}
+
+/** Windows' Do not disturb while sealed and in quiet hours, in Behavior. */
+function DndSection() {
+  return (
+    <Section title="Do not disturb">
+      <DndRow />
+      <DndQuietRow />
+    </Section>
+  );
+}
+
+/** Behavior: how Sanctum starts, closes, and shrinks, then Do not disturb and About. The
+ *  Tomorrow rows live in Goals. */
 function BehaviorSection() {
   const settings = useStore((s) => s.settings);
-  const { setOnLogin, setCloseAction, setCompactOnFocus, setTomorrowTab, setTomorrowMarkBefore, openOnboarding } = useStore();
+  const { setOnLogin, setCloseAction, setCompactOnFocus, openOnboarding } = useStore();
   return (
     <>
       <Section
@@ -203,34 +238,9 @@ function BehaviorSection() {
         <Row label="Go compact when focus starts">
           <Switch label="Go compact when focus starts" checked={settings.compactOnFocus} onChange={setCompactOnFocus} />
         </Row>
-        <Row label="Tomorrow on Today" hint="A Today | Tomorrow switch on the list">
-          <Switch label="Tomorrow on Today" checked={settings.tomorrowTab} onChange={setTomorrowTab} />
-        </Row>
-        {settings.tomorrowTab ? (
-          <Row label="Mark tomorrow" hint="The dot on the Tomorrow tab">
-            <MiniSelect
-              label="Mark tomorrow"
-              value={settings.tomorrowMarkBefore ?? ""}
-              options={TOMORROW_MARKS}
-              onChange={(v) => setTomorrowMarkBefore(v === "" ? null : v)}
-            />
-          </Row>
-        ) : null}
       </Section>
+      <DndSection />
       <AboutSection />
-    </>
-  );
-}
-
-/** Sound and Alerts: the sounds, then Windows' Do not disturb. */
-function AlertsSection() {
-  return (
-    <>
-      <SoundsSection />
-      <Section title="Do not disturb">
-        <DndRow />
-        <DndQuietRow />
-      </Section>
     </>
   );
 }
@@ -258,24 +268,9 @@ function StartupRow() {
   );
 }
 
-// Four groups by what they're for (regrouped 2026-11-16): Focus, Protection, Tracking, App.
-// One section at a time on the right, under a short line saying what it does.
-type Tab = { id: SetupTab; label: string; blurb: string; group: "Focus" | "Protection" | "Tracking" | "App" };
-const TABS: Tab[] = [
-  { id: "profiles", group: "Focus", label: "Profiles", blurb: "What each kind of work opens." },
-  { id: "distractions", group: "Focus", label: "Distractions", blurb: "What every seal blocks." },
-  { id: "goals", group: "Focus", label: "Goals", blurb: "Your daily goal and streak." },
-  { id: "protection", group: "Protection", label: "App Guard", blurb: "Blocks sites and reopens Sanctum." },
-  { id: "browser", group: "Protection", label: "Browser Extension", blurb: "Seals sites and tabs." },
-  { id: "partner", group: "Protection", label: "Partner", blurb: "A friend who holds the key." },
-  { id: "trackers", group: "Tracking", label: "Trackers", blurb: "What you track, and when." },
-  { id: "tracking", group: "Tracking", label: "Activity", blurb: "What Sanctum notices. Stays here." },
-  { id: "calendar", group: "Tracking", label: "Calendar", blurb: "Two-way sync with Google Calendar." },
-  { id: "appearance", group: "App", label: "Appearance", blurb: "Themes for light and dark." },
-  { id: "sounds", group: "App", label: "Sound and Alerts", blurb: "Sounds and notifications." },
-  { id: "behaviour", group: "App", label: "Behavior", blurb: "How Sanctum starts and closes." },
-  { id: "data", group: "App", label: "Your Data", blurb: "Export, back up, or erase." },
-];
+// One section at a time on the right, under a short line saying what it does. The list is in
+// setup/tabs.ts, shared with the command bar.
+const TABS: Tab[] = SETUP_TABS;
 
 type Mark = { count?: number; attention?: boolean; ok?: boolean };
 
@@ -299,9 +294,8 @@ function useNavMarks(): Partial<Record<SetupTab, Mark>> {
     distractions: { count: distractions },
     trackers: { count: trackers },
   };
-  for (const [id, tone] of tones) if (tone === "attention") marks[id] = { attention: true };
-  // The extension shows green once any browser is connected (2026-11-20); others stay quiet when fine.
-  if (tones.some(([id, tone]) => id === "browser" && tone === "ok")) marks.browser = { ok: true };
+  // A folded section's dot shows on the tab that holds it now.
+  for (const [id, tone] of tones) if (tone === "attention") marks[tabFor(id)] = { attention: true };
   return marks;
 }
 
@@ -337,13 +331,16 @@ function SetupNav({ tab, onChange }: { tab: SetupTab; onChange: (t: SetupTab) =>
     e.currentTarget.querySelector<HTMLElement>(`#${tabId(next)}`)?.focus();
   };
   return (
-    <nav aria-label="Setup sections" className="flex w-[184px] shrink-0 flex-col @max-[800px]/setup:w-[136px]">
+    <nav aria-label="Setup sections" className="flex min-h-0 w-[184px] shrink-0 flex-col overflow-y-auto @max-[800px]/setup:w-[136px]">
       <div role="tablist" aria-label="Setup" aria-orientation="vertical" onKeyDown={onKey} className="flex flex-col gap-px">
         {groups.map((g, gi) => (
-          <div key={g.name} role="presentation" className="flex flex-col gap-px">
-            <span role="presentation" className={`px-[10px] pb-1 label ${gi === 0 ? "" : "pt-4"}`}>
-              {g.name}
-            </span>
+          <div key={g.name ?? "top"} role="presentation" className="flex flex-col gap-px">
+            {/* My Account sits above the groups with no header of its own. */}
+            {g.name ? (
+              <span role="presentation" className={`px-[10px] pb-1 label ${gi === 0 ? "" : "pt-4"}`}>
+                {g.name}
+              </span>
+            ) : null}
             {g.tabs.map((t) => {
               const mark = marks[t.id];
               const on = tab === t.id;
@@ -363,7 +360,8 @@ function SetupNav({ tab, onChange }: { tab: SetupTab; onChange: (t: SetupTab) =>
                     on ? "bg-raised font-medium text-text" : "text-text-2 hover:bg-raised/60 hover:text-text"
                   }`}
                 >
-                  <span className="min-w-0 grow truncate">{t.label}</span>
+                  {/* My Account leads the list in a bolder weight (2026-12-03), and nothing else sets it apart. */}
+                  <span className={`min-w-0 grow truncate ${t.id === "account" ? "font-semibold" : ""}`}>{t.label}</span>
                   {mark?.attention ? <StatusDot tone="attention" /> : mark?.ok ? <StatusDot tone="ok" /> : null}
                   {mark?.count ? (
                     <span aria-hidden="true" data-testid="nav-count" className="font-mono text-meta font-normal text-muted">
@@ -383,7 +381,9 @@ function SetupNav({ tab, onChange }: { tab: SetupTab; onChange: (t: SetupTab) =>
 export function Setup() {
   const editing = useStore((s) => s.profiles.find((p) => p.id === s.editingProfileId) ?? null);
   const profiles = useStore((s) => s.profiles);
-  const tab = useStore((s) => s.setupTab);
+  const asked = useStore((s) => s.setupTab);
+  // A link to a section folded into another tab opens that tab, then scrolls to the section.
+  const tab = tabFor(asked);
   const loadDistractions = useStore((s) => s.loadDistractions);
   useEffect(() => void loadDistractions(), [loadDistractions]);
   const setTab = (setupTab: SetupTab) => {
@@ -396,6 +396,10 @@ export function Setup() {
   const shownProfile = shown.startsWith("profile:") ? (profiles.find((p) => `profile:${p.id}` === shown) ?? null) : null;
   const picked = editing ? "profiles" : (TABS.find((t) => t.id === tab) ?? TABS[0]!).id;
   const current = (shownProfile ? TABS.find((t) => t.id === "profiles") : TABS.find((t) => t.id === shown)) ?? TABS[0]!;
+  useEffect(() => {
+    if (!isFolded(asked) || shown !== tab) return;
+    document.querySelector(`[data-setup-section="${asked}"]`)?.scrollIntoView?.({ block: "start" });
+  }, [asked, shown, tab]);
 
   return (
     <div className="@container/setup flex h-full flex-col gap-4 px-7 pb-6 pt-5">
@@ -425,19 +429,21 @@ export function Setup() {
             </div>
           ) : null}
           {current.id === "distractions" ? <DistractionsTab /> : null}
+          {current.id === "account" ? <MyAccountTab /> : null}
           {current.id === "goals" ? (
             <Cascade>
               <GoalsSection />
+              <Section title="Today">
+                <TomorrowRows />
+              </Section>
             </Cascade>
           ) : null}
           {current.id === "protection" ? (
             <div className="flex flex-col gap-4">
               <ProtectionSection />
-            </div>
-          ) : null}
-          {current.id === "browser" ? (
-            <div className="flex flex-col gap-4">
-              <BrowsersSection />
+              <div data-setup-section="browser" className="flex scroll-mt-2 flex-col gap-4">
+                <BrowsersSection titled />
+              </div>
             </div>
           ) : null}
           {current.id === "partner" ? (
@@ -447,26 +453,17 @@ export function Setup() {
           ) : null}
           {current.id === "trackers" ? <TrackersTab /> : null}
           {current.id === "tracking" ? <ActivityTab /> : null}
-          {current.id === "calendar" ? (
+          {current.id === "appearance" ? (
             <div className="flex flex-col gap-4">
-              <ConnectionsSection />
+              <AppearanceSection />
+              <div data-setup-section="sounds" className="flex scroll-mt-2 flex-col gap-4">
+                <SoundsSection />
+              </div>
             </div>
-          ) : null}
-          {current.id === "appearance" ? <AppearanceSection /> : null}
-          {current.id === "sounds" ? (
-            <Cascade>
-              <AlertsSection />
-            </Cascade>
           ) : null}
           {current.id === "behaviour" ? (
             <Cascade>
               <BehaviorSection />
-            </Cascade>
-          ) : null}
-          {current.id === "data" ? (
-            <Cascade>
-              <DataSection />
-              <DangerZone />
             </Cascade>
           ) : null}
           </>)}

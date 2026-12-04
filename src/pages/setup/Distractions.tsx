@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSingleFlight } from "../../lib/useSingleFlight";
 import { QuietHoursSection } from "./QuietHours";
 import { PauseModeSection } from "./PauseMode";
 import { BlockRow } from "./BlockRow";
@@ -49,13 +50,13 @@ function Row({ d, sealed }: { d: Distraction; sealed: boolean }) {
   const icon = "flex h-6 w-6 shrink-0 items-center justify-center rounded-control text-muted disabled:hidden";
   const iconButton = `${icon} ${fadeButton}`;
   const label = distractionLabel(d);
-  const submit = async () => {
+  const submit = useSingleFlight(async () => {
     if (!draft.trim()) return setAllowing(false);
     if (await allowPage(d.id, draft)) {
       setDraft("");
       setAllowing(false);
     }
-  };
+  });
   return (
     <div data-testid="distraction-row" className="flex flex-col">
       <div className="group flex h-row items-center gap-[10px] px-[14px] transition-colors duration-ui ease-ui hover:bg-raised">
@@ -199,9 +200,9 @@ function BlockList() {
     { scope: list, dependencies: [filter] },
   );
 
-  const submit = async () => {
+  const submit = useSingleFlight(async () => {
     if (draft.trim() && (await flag({ kind: "auto", value: draft }))) setDraft("");
-  };
+  });
   const option = (value: Filter, label: string) => ({
     value,
     label: (

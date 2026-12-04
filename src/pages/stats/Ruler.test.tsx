@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { DayChart, FocusRuler } from "./Ruler";
+import { gsap } from "../../lib/gsap";
 import { barPct, chartAxis, chartHours, focusScale, ticks } from "./scale";
 import { finish, moment, seek, setReducedMotion } from "../../test/motion";
 import type { DayStat, DayStatus, StatsOverview } from "../../lib/types";
@@ -122,11 +123,14 @@ describe("DayChart motion", () => {
     const later = WEEK.map((d, i): [DayStatus, number] => (i === 6 ? ["kept", 126] : d));
     rerender(chart(overview(later)));
     const today = bar(DATES[6]!);
+    // The bar sits at its new height and scales up into it from the old one: a transform, so no
+    // frame reflows the chart (viewport audit, 2026-12-03).
+    expect(today.style.height).toBe(`${(126 / 240) * 100}%`);
     seek("stats-bars", 0);
-    expect(today.style.height).toBe(`${(42 / 240) * 100}%`);
+    expect(Number(gsap.getProperty(today, "scaleY"))).toBeCloseTo(42 / 126);
     expect(today.querySelector("[data-kept-mark]")).toBeNull(); // no cap over kept days
     finish("stats-bars");
-    expect(today.style.height).toBe(`${(126 / 240) * 100}%`);
+    expect(today.style.transform).toBe("");
   });
 
   it("glides the bars to another week", () => {

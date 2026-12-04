@@ -85,7 +85,7 @@ describe("design tokens", () => {
     const ext = tailwindConfig.theme.extend;
     expect(ext).toBe(theme);
     expect(ext.borderRadius).toEqual({ control: "6px", panel: "8px", dialog: "12px" });
-    expect(ext.spacing).toEqual({ control: "32px", "control-sm": "26px", cta: "52px", row: "38px", sidebar: "220px", "sidebar-rail": "60px" });
+    expect(ext.spacing).toEqual({ control: "32px", "control-sm": "26px", cta: "52px", row: "38px", sidebar: "220px", "sidebar-rail": "60px", page: "1600px" });
     expect(Object.keys(ext.fontSize)).toEqual(["page-title", "body", "meta", "micro", "moment", "moment-dialog", "moment-compact", "held"]);
     expect(ext.fontFamily.sans[0]).toContain("Geist");
     expect(ext.fontFamily.mono[0]).toContain("Geist Mono");

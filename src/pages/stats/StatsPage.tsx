@@ -41,29 +41,45 @@ function Summary({ o, paused, targetMin }: { o: StatsOverview; paused: PauseSumm
   // Pause mode (v0.3.1): how often a pause turned you back.
   if (paused?.paused) cells.push([`${paused.turnedBack} of ${paused.paused}`, "Pauses turned back"]);
   // This week's target (v0.3.1) lives here, not on Home: the main screens stay quiet.
-  const note =
-    targetMin === null ? "focused" : `focused of ${minutes(targetMin)}. ${o.focusMin >= targetMin ? "Target met." : `${minutes(targetMin - o.focusMin)} to go.`}`;
+  const left = targetMin === null ? null : o.focusMin >= targetMin ? "Target met." : `${minutes(targetMin - o.focusMin)} to go.`;
+  const note = targetMin === null ? "focused" : `focused of ${minutes(targetMin)}. ${left}`;
+  // A narrow tile keeps what's left; the ruler under it already marks the target (2026-12-01).
+  const shortNote = left ?? note;
   return (
     <div
       data-testid="stats-summary"
       className="grid shrink-0 overflow-hidden rounded-panel border border-line bg-panel"
       // A tile is never narrower than its figure (2026-11-24: "5 of 30" ran into the next tile).
-      style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(min-content, 1fr)) minmax(240px, 2fr)` }}
+      // The focused tile may narrow to its figure: its note and ruler are size-contained, so they
+      // never widen it, and the summary never clips it (2026-12-03).
+      style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(min-content, 1fr)) minmax(min-content, 2fr)` }}
     >
       {cells.map(([v, k], i) => (
-        <div key={k} data-stat={k} className={`flex min-w-[96px] flex-col justify-center gap-[6px] px-[18px] py-4 ${i ? "border-l border-line" : ""}`}>
+        <div key={k} data-stat={k} // Figures hang from the tile's top edge, so they share one line when a label wraps (2026-12-01).
+          className={`flex min-w-[96px] flex-col justify-start gap-[6px] px-[18px] py-4 ${i ? "border-l border-line" : ""}`}>
           <span data-testid="stat-value" className="flex h-6 items-center whitespace-nowrap font-mono text-[24px] font-medium leading-none tracking-[-0.02em]">
             <Odometer text={v} />
           </span>
           <span className="text-meta text-muted">{k}</span>
         </div>
       ))}
-      <div data-stat="Focused" className="flex flex-col gap-2 border-l border-line px-[18px] py-4">
-        <div className="flex items-center gap-2">
-          <span className="flex h-6 items-center font-mono text-[24px] font-medium leading-none tracking-[-0.02em]">
+      <div data-stat="Focused" className="flex min-w-0 flex-col gap-2 border-l border-line px-[18px] py-4">
+        {/* Narrow, the figure and what's left share one line and the ruler takes its own below (2026-12-03). */}
+        {/* The note sits on the figure's baseline at every width (2026-12-03): the Odometer's
+            baseline is its digits' own. */}
+        <div data-testid="focus-head" className="flex items-baseline gap-2">
+          <span data-testid="focus-value" className="flex h-6 shrink-0 items-center whitespace-nowrap font-mono text-[24px] font-medium leading-none tracking-[-0.02em]">
             <Odometer text={minutes(o.focusMin)} />
           </span>
-          <span className="text-meta text-muted">{note}</span>
+          <div data-testid="focus-note-box" className="@container/note min-w-0 grow">
+            <span data-testid="focus-note" className="sr-only text-meta text-muted @[160px]/note:not-sr-only">
+              {note}
+            </span>
+            <span data-testid="focus-note-short" aria-hidden title={`${minutes(o.focusMin)} ${note}`}
+              className="block truncate text-meta text-muted @[160px]/note:hidden">
+              {shortNote}
+            </span>
+          </div>
         </div>
         <FocusRuler totalMin={o.focusMin} targetMin={targetMin} />
       </div>
@@ -278,7 +294,7 @@ export function StatsPage() {
         <Segmented label="Stats" options={TABS} value={tab} onChange={setTab} panels="stats" />
       </div>
       {/* The tab's panel swaps in place: no fade or rise (motion spec §8). */}
-      <TabPanel key={tab} base="stats" value={tab} className="flex min-h-0 grow flex-col gap-4">
+      <TabPanel key={tab} base="stats" value={tab} className="@container flex min-h-0 grow flex-col gap-4">
         {tab === "overview" ? <Overview onOpenDay={openDay} /> : null}
         {tab === "sessions" ? <SessionsTab onOpenDay={openDay} /> : null}
         {tab === "activity" ? <ActivityTab /> : null}
@@ -370,10 +386,14 @@ function Overview({ onOpenDay }: { onOpenDay: (key: string) => void }) {
       {o ? (
         <>
           <Summary o={o} paused={paused} targetMin={range === "week" && target?.week === from ? target.targetMin : null} />
-          <div className="grid min-h-0 grow grid-cols-[minmax(0,1fr)_280px] gap-4">
+          {/* A narrow page stacks the chart over the panels and scrolls; a wide one sets them side by side (2026-12-01). */}
+          <div
+            data-testid="stats-body"
+            className="flex min-h-0 grow flex-col gap-4 overflow-y-auto @[720px]:grid @[720px]:grid-cols-[minmax(0,1fr)_280px] @[720px]:overflow-visible"
+          >
             <section
               aria-label={range === "week" ? "Focus by day" : "Focus heatmap"}
-              className="flex min-h-0 flex-col gap-[14px] rounded-panel border border-line bg-panel pb-[18px] pl-[14px] pr-[22px] pt-[22px]"
+              className="flex h-[420px] min-h-0 shrink-0 flex-col gap-[14px] rounded-panel border border-line bg-panel pb-[18px] pl-[14px] pr-[22px] pt-[22px] @[720px]:h-auto"
             >
               {range === "week" ? (
                 <DayChart o={o} active={active} onActive={setActive} onOpen={onOpenDay} />
@@ -382,7 +402,7 @@ function Overview({ onOpenDay }: { onOpenDay: (key: string) => void }) {
               )}
               <Legend o={o} active={activeDay} month={range === "month"} />
             </section>
-            <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+            <div data-testid="stats-side" className="grid min-h-0 shrink-0 content-start gap-4 @[520px]:grid-cols-2 @[720px]:shrink @[720px]:grid-cols-1 @[720px]:overflow-y-auto">
               <Suggestions />
               <TemptedPanel o={o} />
               <TimePanel o={o} />

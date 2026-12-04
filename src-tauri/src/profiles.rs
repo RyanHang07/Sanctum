@@ -185,7 +185,7 @@ fn unique_name(conn: &Connection, base: &str) -> Result<String> {
 fn rules_for(conn: &Connection, profile_id: Option<i64>) -> Result<Vec<Rule>> {
     let mut stmt = conn.prepare(
         "SELECT id, profile_id, kind, value, label, path FROM profile_rules
-         WHERE ?1 IS NULL OR profile_id = ?1 ORDER BY sort, id",
+         WHERE ?1 IS NULL OR profile_id = ?1 ORDER BY sort, kind, value, id",
     )?;
     let rows = stmt.query_map([profile_id], |r| {
         Ok(Rule {
@@ -203,7 +203,7 @@ fn rules_for(conn: &Connection, profile_id: Option<i64>) -> Result<Vec<Rule>> {
 fn read_profiles(conn: &Connection, id: Option<i64>) -> Result<Vec<Profile>> {
     let mut stmt = conn.prepare(
         "SELECT id, name, default_minutes, work_types, created_at FROM profiles
-         WHERE ?1 IS NULL OR id = ?1 ORDER BY id",
+         WHERE ?1 IS NULL OR id = ?1 ORDER BY created_at, sync_id, id",
     )?;
     let mut profiles = stmt
         .query_map([id], |r| {

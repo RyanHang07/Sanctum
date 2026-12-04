@@ -1,6 +1,6 @@
 # Journal
 
-The Journal (Ctrl 6) is one page per day. It stays on your PC, is never shared or synced, and you can write in it while sealed.
+The Journal (Ctrl 6) is one page per day. It's never shared, reaches your other devices only with [sync](/docs/sync) on (end-to-end encrypted), and you can write in it while sealed.
 
 ## The first time
 
@@ -30,4 +30,4 @@ The lock keeps out people at this PC. Pages aren't encrypted on disk.
 
 ## Export
 
-**Setup › Your Data › Export the journal** saves every page as **Markdown** or **JSON**. Unlock the journal first.
+**Setup › My Account › Your Data › Export the journal** saves every page as **Markdown** or **JSON**. Unlock the journal first.

@@ -34,8 +34,8 @@ pub const TABLES: &[&str] = &[
     "idle_periods",
 ];
 
-const BACKUP_PREFIX: &str = "Sanctum backup ";
-const BACKUP_EXT: &str = "sanctum";
+pub(crate) const BACKUP_PREFIX: &str = "Sanctum backup ";
+pub(crate) const BACKUP_EXT: &str = "sanctum";
 
 fn present(conn: &Connection, table: &str) -> bool {
     conn.query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1", [table], |_| Ok(())).is_ok()
@@ -118,12 +118,17 @@ pub fn snapshot(conn: &Connection, dest: &Path) -> rusqlite::Result<()> {
 }
 
 /// A restored backup may come from mid-seal. That seal is long over: close it, so neither the
-/// guard nor the next start treats this PC as sealed.
+/// guard nor the next start treats this PC as sealed. Only this PC's own: another PC's open
+/// session is that PC's to finish, and closing it here as broken would break its day on every
+/// PC (review H3). Not recorded, for the same reason.
 pub fn close_open_sessions(conn: &Connection) -> rusqlite::Result<usize> {
-    conn.execute(
-        "UPDATE sessions SET outcome = 'broken', ended_at = COALESCE(last_seen_at, started_at) WHERE ended_at IS NULL",
-        [],
-    )
+    crate::sync::unrecorded(conn, || {
+        conn.execute(
+            "UPDATE sessions SET outcome = 'broken', ended_at = COALESCE(last_seen_at, started_at)
+             WHERE ended_at IS NULL AND (device_id IS NULL OR device_id IS (SELECT value FROM settings WHERE key = 'device_id'))",
+            [],
+        )
+    })
 }
 
 /// A file is restorable when it's a Sanctum database this version can open. Returns its schema.
@@ -297,17 +302,20 @@ fn is_link(m: &std::fs::Metadata) -> bool {
 /// Settings that describe this PC's standing, not its data (2026-11-17): Start over and Restore
 /// keep them, so an older backup can't forget the partner link or give back today's emergency
 /// unlock.
-pub(crate) const CARRIED: &[&str] = &[crate::cloud::K_PARTNER_LINKED, crate::cloud::K_PARTNER_NAME, "emergency_used_at", "emergency_used_uptime"];
+/// This PC's sync device id is one of them (2026-12-01): a backup doesn't make this a new PC.
+pub(crate) const CARRIED: &[&str] = &[crate::cloud::K_PARTNER_LINKED, crate::cloud::K_PARTNER_NAME, "emergency_used_at", "emergency_used_uptime", crate::sync::K_DEVICE];
 
 pub(crate) fn carried_settings(conn: &rusqlite::Connection) -> Vec<(&'static str, String)> {
     CARRIED.iter().filter_map(|k| db::get_setting(conn, k).ok().flatten().map(|v| (*k, v))).collect()
 }
 
 pub(crate) fn restore_carried(conn: &rusqlite::Connection, carried: &[(&'static str, String)]) -> Result<(), String> {
+    // What the restored data called this PC, before it's given this PC's id back.
+    let was = db::get_setting(conn, crate::sync::K_DEVICE).map_err(|e| e.to_string())?;
     for (k, v) in carried {
         db::set_setting(conn, k, v).map_err(|e| e.to_string())?;
     }
-    Ok(())
+    crate::sync::adopt_device(conn, was.as_deref()).map_err(|e| e.to_string())
 }
 
 /// Replaces everything on this PC with a backup. The current data is backed up first, so a
@@ -446,6 +454,20 @@ mod tests {
         assert_eq!((outcome.as_str(), ended), ("broken", 5000));
         drop(restored);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_restore_leaves_another_pcs_open_session_alone_and_records_nothing() {
+        let conn = fresh();
+        crate::sync::set_recording(&conn, true);
+        conn.execute("INSERT INTO profiles (id, name, created_at) VALUES (7, 'Focus', 0)", []).unwrap();
+        conn.execute("INSERT INTO sessions (profile_id, started_at, planned_minutes, last_seen_at, device_id) VALUES (7, 1000, 60, 5000, 'laptop')", []).unwrap();
+        conn.execute("INSERT INTO sessions (profile_id, started_at, planned_minutes, last_seen_at) VALUES (7, 2000, 60, 6000)", []).unwrap();
+        conn.execute("DELETE FROM sync_changes", []).unwrap();
+        assert_eq!(close_open_sessions(&conn).unwrap(), 1, "only this PC's own");
+        let laptop: Option<i64> = conn.query_row("SELECT ended_at FROM sessions WHERE device_id = 'laptop'", [], |r| r.get(0)).unwrap();
+        assert_eq!(laptop, None);
+        assert_eq!(conn.query_row("SELECT COUNT(*) FROM sync_changes", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
     }
 
     #[test]

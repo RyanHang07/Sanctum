@@ -33,7 +33,7 @@ export function PairSwatch({ theme }: { theme: Theme }) {
 
 function Miniature({ small = false }: { small?: boolean }) {
   return (
-    <div aria-hidden="true" className={`flex ${small ? "h-[60px]" : "h-[84px]"} overflow-hidden rounded-[6px] border border-line bg-app`}>
+    <div aria-hidden="true" className={`flex ${small ? "h-[60px]" : "h-[84px]"} overflow-hidden rounded-control border border-line bg-app`}>
       <div className="flex w-[30%] flex-col gap-[5px] bg-sidebar p-[7px]">
         <span className="h-[5px] w-[70%] rounded-full bg-text" />
         <span className="mt-[3px] flex h-[6px] w-[84%] items-center rounded-[3px] bg-raised px-[2px]">
@@ -88,8 +88,8 @@ export function FloatingPreview({ hover }: { hover: Hover | null }) {
           <span className="text-micro text-muted">{theme.scheme === "light" ? "Light" : "Dark"}</span>
         </div>
         <div className="mt-2 grid grid-cols-2 px-[2px]">
-          <span className="h-[22px] rounded-l-[6px] bg-sealed" />
-          <span className="h-[22px] rounded-r-[6px] bg-second" />
+          <span className="h-[22px] rounded-l-control bg-sealed" />
+          <span className="h-[22px] rounded-r-control bg-second" />
           <span className="flex flex-col gap-px pt-[6px]">
             <span className="text-micro text-text">Accent</span>
             <span className="font-mono text-micro text-muted">{theme.palette.sealed}</span>

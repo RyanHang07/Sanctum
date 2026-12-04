@@ -150,7 +150,7 @@ export function StartOverRows({ reload = () => window.location.reload() }: { rel
   };
   return (
     <>
-      <Row label="Erase everything on this PC" hint="Then setup runs again">
+      <Row label="Erase everything on this device" hint="Then setup runs again">
         {asking ? null : (
           <Button variant="danger-quiet" size="sm" disabled={sealed} onClick={() => setAsking(true)}>
             {sealed ? "Waits until the seal ends" : "Start over"}

@@ -28,3 +28,10 @@ design/README.md
 design/_archive/
 design/gate-canvas/
 design/screens/
+
+# Playwright
+test-results/
+playwright-report/
+
+# Sync test builds (scripts/synctest)
+scripts/synctest/out/

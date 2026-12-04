@@ -1,5 +1,6 @@
-//! The journal (v0.2): one page per day, written with the notes editor, kept on this PC only
-//! (never shared, never synced). A page is a block document plus its plain text.
+//! The journal (v0.2): one page per day, written with the notes editor. Never shared; with sync
+//! on and its switch on, it reaches your other devices end-to-end encrypted (SPEC 4.15). A page
+//! is a block document plus its plain text.
 //!
 //! The optional lock (chosen in the journal's own setup): none, Windows Hello (face,
 //! fingerprint, or the Windows PIN, through Windows' own prompt), or a journal PIN (argon2id).
@@ -335,7 +336,7 @@ pub async fn journal_set_lock(app: AppHandle, kind: String, pin: Option<String>)
         let hash = match kind.as_str() {
             "none" => None,
             "hello" if hello_available() => None,
-            "hello" => return Err("Windows Hello isn't set up on this PC.".into()),
+            "hello" => return Err("Windows Hello isn't set up on this device.".into()),
             "pin" => Some(hash_pin(pin.as_deref().unwrap_or(""))?),
             _ => return Err("Pick a lock: none, Windows Hello, or a PIN.".into()),
         };

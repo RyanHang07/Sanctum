@@ -1,6 +1,6 @@
 # Notes and sharing
 
-Notes (Ctrl 5) are for everything that isn't a task. They stay open while you're sealed and live on your PC.
+Notes (Ctrl 5) are for everything that isn't a task. They stay open while you're sealed and live on your devices.
 
 ## Writing
 

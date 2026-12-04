@@ -45,7 +45,7 @@ describe("sharing a note (v0.2)", () => {
   });
 
   it("shares for a day, pushes ciphertext only, follows edits, and stops", async () => {
-    await native.cloudSignInEmail("me@example.com");
+    await native.cloudSignInGoogle();
     await native.saveNote({ title: "Launch plan", body: "- ship it\n[ ] tell the team" });
     render(<NotesPage />);
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Share" })));
@@ -80,7 +80,7 @@ describe("sharing a note (v0.2)", () => {
   });
 
   it("takes the link down when the shared note is deleted", async () => {
-    await native.cloudSignInEmail("me@example.com");
+    await native.cloudSignInGoogle();
     const n = await native.saveNote({ title: "Gone soon", body: "x" });
     await act(() => useNotes.getState().load());
     await act(async () => void (await useNotes.getState().share(n.id, 1)));
