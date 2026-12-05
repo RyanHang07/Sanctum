@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { tabTitle } from "../../partner/src/title";
 
-// The partner page's tab titles and icons (v0.1). Lives here so it runs with the app's tests;
+// The partner page's tab titles and icons. Lives here so it runs with the app's tests;
 // the partner app has no test runner of its own.
 
 describe("partner tab title", () => {

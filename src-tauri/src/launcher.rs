@@ -1,9 +1,11 @@
-//! Opens a profile's launch set (SPEC 4.2). Apps that are already running are focused
+//! Opens a profile's launch set. Apps that are already running are focused
 //! instead of started twice; URLs always open in the default browser.
 
 use crate::profiles::Rule;
 use serde::Serialize;
 use std::collections::HashSet;
+
+pub(crate) mod commands;
 
 #[derive(Debug, PartialEq)]
 pub enum Step {

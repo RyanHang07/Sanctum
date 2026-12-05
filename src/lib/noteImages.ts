@@ -1,7 +1,7 @@
 import { inTauri, native } from "./native";
 import { mockNoteImageUrl } from "./mockBackend";
 
-// Images in notes (v0.2). A document refers to an image as "noteimg:<id>"; the window loads it
+// Images in notes. A document refers to an image as "noteimg:<id>"; the window loads it
 // from Sanctum's private scheme (src-tauri/src/note_images.rs), or, in the browser preview,
 // from the mock's copy.
 
@@ -40,7 +40,7 @@ export async function storeImage(file: Blob): Promise<string> {
 
 /**
  * The picture without its metadata (GPS location, camera, times taken): redrawn on a canvas,
- * which keeps only pixels. Used before an image leaves this PC in a shared note. A GIF comes
+ * which keeps only pixels. Used before an image leaves this device in a shared note. A GIF comes
  * out as its first frame, as a PNG.
  */
 export async function stripMetadata(image: Blob): Promise<Blob> {

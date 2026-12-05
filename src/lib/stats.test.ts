@@ -15,7 +15,7 @@ describe("streak rules", () => {
 
   it("counts kept and rest days; never miss twice; a broken seal resets", () => {
     expect(streaks(["none", "kept", "kept", "rest", "kept", "today"])).toEqual([4, 4]);
-    // One miss holds the run (v0.3.1); two in a row reset it.
+    // One miss holds the run; two in a row reset it.
     expect(streaks(["kept", "kept", "kept", "missed", "kept", "today"])).toEqual([4, 4]);
     expect(streaks(["kept", "kept", "kept", "missed", "missed", "kept", "today"])).toEqual([1, 3]);
     expect(streaks(["kept", "broken", "kept", "kept"])).toEqual([2, 2]);

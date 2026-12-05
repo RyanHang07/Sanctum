@@ -1,4 +1,4 @@
-//! App blocking (SPEC 3, 4.4). `Blocker` keeps OS-specific code behind one trait; the
+//! App blocking. `Blocker` keeps OS-specific code behind one trait; the
 //! decision of what to close is pure and tested, the Windows side just enumerates and kills.
 //! What to seal comes from the one Distractions list (distractions.rs); the profile only adds
 //! what it opens, which is never closed.
@@ -120,7 +120,7 @@ pub trait Blocker: Send {
     fn block_apps(&mut self) -> Vec<Blocked>;
     /// Minimizes the foreground window if its title matches a flagged keyword.
     fn check_title(&mut self) -> Option<TitleHit>;
-    /// Site blocking lives in the extension (4b) and the watchdog service (M8).
+    /// Site blocking lives in the extension and the watchdog service.
     fn block_sites(&mut self) {}
     fn unblock_all(&mut self);
 }
@@ -129,11 +129,19 @@ pub struct SystemBlocker {
     seal: Option<SealSet>,
     sys: sysinfo::System,
     title_cooldown: HashMap<isize, Instant>,
+    /// The watcher's last snapshot held a flagged app, and when `block_apps` last scanned: the
+    /// tick's full scan runs only when the watcher saw one, or every `SCAN_BACKSTOP` (race
+    /// review 2026-12-04: three full scans a second while sealed).
+    watched_running: bool,
+    scanned_at: Option<Instant>,
 }
+
+/// The longest the tick goes without its own full scan while something is sealed.
+const SCAN_BACKSTOP: Duration = Duration::from_secs(5);
 
 impl SystemBlocker {
     pub fn new() -> Self {
-        SystemBlocker { seal: None, sys: sysinfo::System::new(), title_cooldown: HashMap::new() }
+        SystemBlocker { seal: None, sys: sysinfo::System::new(), title_cooldown: HashMap::new(), watched_running: true, scanned_at: None }
     }
 
     fn refresh(&mut self) -> Vec<Proc> {
@@ -153,8 +161,18 @@ impl SystemBlocker {
         ancestors(procs, &parents, std::process::id())
     }
 
-    pub fn exe_of(&self, pid: u32) -> Option<String> {
-        self.sys.process(sysinfo::Pid::from_u32(pid)).map(|p| p.name().to_string_lossy().to_lowercase())
+    /// The exe of a running process, read fresh: outside seals and quiet hours nothing else
+    /// refreshes the process list, so an app started since would have no name.
+    pub fn exe_of(&mut self, pid: u32) -> Option<String> {
+        use sysinfo::{ProcessRefreshKind, ProcessesToUpdate};
+        let pid = sysinfo::Pid::from_u32(pid);
+        self.sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, ProcessRefreshKind::nothing());
+        self.sys.process(pid).map(|p| p.name().to_string_lossy().to_lowercase())
+    }
+
+    /// What the watcher's latest snapshot found: whether a flagged app is running.
+    pub fn saw_watched(&mut self, running: bool) {
+        self.watched_running = running;
     }
 
     /// The exes this seal closes (minus what the profile opens), or None when nothing is sealed.
@@ -198,10 +216,16 @@ impl Blocker for SystemBlocker {
     fn set_rules(&mut self, seal: SealSet) {
         self.seal = Some(seal);
         self.title_cooldown.clear();
+        self.watched_running = true;
+        self.scanned_at = None;
     }
 
     fn block_apps(&mut self) -> Vec<Blocked> {
         let Some(seal) = self.seal.clone() else { return Vec::new() };
+        if !self.watched_running && self.scanned_at.is_some_and(|t| t.elapsed() < SCAN_BACKSTOP) {
+            return Vec::new();
+        }
+        self.scanned_at = Some(Instant::now());
         let procs = self.refresh();
         let keep = self.keep(&procs);
         let mut by_exe: BTreeMap<String, Blocked> = BTreeMap::new();
@@ -255,6 +279,42 @@ mod tests {
 
     fn proc_(pid: u32, exe: &str) -> Proc {
         Proc { pid, exe: exe.into() }
+    }
+
+    #[test]
+    fn the_tick_skips_its_full_scan_until_the_watcher_sees_a_flagged_app() {
+        // Race review 2026-12-04: the tick's full scan every second repeated the watcher's.
+        let mut b = SystemBlocker::new();
+        b.set_rules(SealSet { apps: ["sanctum-test-none.exe".to_string()].into_iter().collect(), ..SealSet::default() });
+        b.block_apps();
+        let first = b.scanned_at.expect("a new seal scans at once");
+        b.saw_watched(false);
+        b.block_apps();
+        assert_eq!(b.scanned_at, Some(first), "nothing flagged running: no scan");
+        b.saw_watched(true);
+        b.block_apps();
+        assert!(b.scanned_at.is_some_and(|t| t > first), "a flagged app running: scanned");
+        // The backstop: a scan at least every SCAN_BACKSTOP whatever the watcher says.
+        b.saw_watched(false);
+        b.scanned_at = Instant::now().checked_sub(SCAN_BACKSTOP);
+        let stale = b.scanned_at;
+        b.block_apps();
+        assert!(b.scanned_at > stale);
+        // New rules scan at once.
+        b.set_rules(SealSet::default());
+        assert!(b.scanned_at.is_none() && b.watched_running);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_app_started_since_the_last_scan_has_a_name() {
+        // Pause mode names the app in front with exe_of; outside seals nothing else refreshes
+        // the list, so a new app had no name and was never paused (race review 2026-12-04).
+        let mut b = SystemBlocker::new();
+        let mut child = std::process::Command::new("cmd").args(["/c", "ping -n 3 127.0.0.1 >nul"]).spawn().unwrap();
+        assert_eq!(b.exe_of(child.id()).as_deref(), Some("cmd.exe"));
+        let _ = child.kill();
+        let _ = child.wait();
     }
 
     fn flag(id: i64, kind: &str, value: &str) -> Distraction {

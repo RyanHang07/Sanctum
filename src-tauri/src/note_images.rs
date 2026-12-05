@@ -1,8 +1,9 @@
-//! Images in notes (v0.2). Kept in the database (so a backup or restore carries them) and
+//! Images in notes. Kept in the database (so a backup or restore carries them) and
 //! served to the window on a private scheme: a note's document says `noteimg:12`, the window
 //! loads `http://noteimg.localhost/12` (`noteimg://localhost/12` off Windows). Same image
 //! pasted twice is stored once. Images no note uses any more are cleared after a day.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::{session::now_ms, Shared};
 use base64::Engine;
@@ -26,11 +27,11 @@ pub fn save(conn: &Connection, mime: &str, bytes: &[u8], now: i64) -> Result<i64
         return Err("Images can be up to 10 MB.".into());
     }
     let sha = format!("{:x}", Sha256::digest(bytes));
-    if let Some(id) = conn.query_row("SELECT id FROM note_images WHERE sha = ?1", [&sha], |r| r.get(0)).optional().map_err(|e| e.to_string())? {
+    if let Some(id) = conn.query_row("SELECT id FROM note_images WHERE sha = ?1", [&sha], |r| r.get(0)).optional().text()? {
         return Ok(id);
     }
     conn.execute("INSERT INTO note_images (sha, mime, bytes, created_at) VALUES (?1, ?2, ?3, ?4)", params![sha, mime, bytes, now])
-        .map_err(|e| e.to_string())?;
+        .text()?;
     Ok(conn.last_insert_rowid())
 }
 
@@ -38,10 +39,10 @@ pub fn get(conn: &Connection, id: i64) -> rusqlite::Result<Option<(String, Vec<u
     conn.query_row("SELECT mime, bytes FROM note_images WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()
 }
 
-/// Clears images older than a day that no note's document mentions. Each PC sweeps its own, so
-/// the sweep isn't a change to sync (2026-12-01). A note from another PC still on its way here
+/// Clears images older than a day that no note's document mentions. Each device sweeps its own, so
+/// the sweep isn't a change to sync (2026-12-01). A note from another device still on its way here
 /// (waiting for a parent, held for a seal, or parked while Notes is off) names its images by
-/// sha, and a change parked on its way out names them by id: those stay too (reviews A5, D3).
+/// sha, and a change parked on its way out names them by id: those stay too.
 pub fn sweep(conn: &Connection, now: i64) -> rusqlite::Result<usize> {
     crate::sync::unrecorded(conn, || {
         conn.execute(
@@ -57,7 +58,7 @@ pub fn sweep(conn: &Connection, now: i64) -> rusqlite::Result<usize> {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_note_image(shared: State<Shared>, data: String, mime: String) -> Result<i64, String> {
     let bytes = base64::engine::general_purpose::STANDARD.decode(data.as_bytes()).map_err(|_| "That image couldn't be read.".to_string())?;
     let conn = shared.db.locked();

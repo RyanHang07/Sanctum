@@ -9,7 +9,7 @@ import type { GuardStatus } from "../../lib/types";
 import { useStore } from "../../state/store";
 import { StatusLine, useCascade, type ConnectionTone } from "./status";
 
-// The guard service (M8, SPEC 4.4 and 6): blocks flagged sites in every browser through the
+// The guard service: blocks flagged sites in every browser through the
 // hosts file, and reopens Sanctum if it's closed mid-seal. One admin prompt to install.
 
 /**
@@ -93,7 +93,7 @@ export function useProtectionStatus(): ConnectionTone {
 }
 
 /**
- * The guard closing apps run as administrator (v0.1). Off by default: those apps end at once,
+ * The guard closing apps run as administrator. Off by default: those apps end at once,
  * without a chance to save, so turning it on asks first.
  */
 function CloseElevated({ installed, sealed }: { installed: boolean; sealed: boolean }) {

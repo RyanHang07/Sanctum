@@ -1,7 +1,7 @@
 import { contrast, mix, onColor, readable, rgb } from "./color";
 import type { Palette, Theme } from "./palette";
 
-// The redesign's theme pass (v0.4, decided 2026-11-15, docs/decisions/2026-11-15-theme-pairs.md).
+// The redesign's theme pass (decided 2026-11-15, docs/decisions/2026-11-15-theme-pairs.md).
 // Every theme, Sanctum's and OpenCode's alike, goes through finishTheme() once, so the same
 // rules hold everywhere:
 // - a `second` color (decoration only: kept marks, the goal tick, the active sidebar icon) with its
@@ -15,7 +15,6 @@ const BLACK = "#000000";
 
 /** Second colors picked by hand, where the event color fails as a pair with the accent. */
 export const SECOND: Readonly<Record<string, string>> = {
-  // Flagged in the review.
   "sanctum-light": "#C2822E",
   "oc-2-light": "#A753AE",
   amoled: "#448AFF",
@@ -185,8 +184,8 @@ export function dangerRoles(p: Palette, dark: boolean): Palette {
 
 /**
  * The month heatmap's steps. heat-1, the lightest, sits straight on the panel, so it reaches 2:1
- * there (UI audit, 2026-11-18; it was about 1.3:1 and needed an edge). heat-2 then sits halfway
- * to heat-3 when the raised heat-1 would crowd it, so the three steps still climb.
+ * there without an edge. heat-2 then sits halfway to heat-3 when the raised heat-1 would crowd
+ * it, so the three steps still climb.
  */
 export function heatSteps(p: Palette, panel: string): Palette {
   const one = readable(p["heat-1"]!, [panel], 2, p.sealed!);
@@ -199,8 +198,8 @@ export function heatSteps(p: Palette, panel: string): Palette {
 /**
  * The text on each heatmap step (2026-11-24): the day's number and its focused time. It stays the
  * theme's own text where that reads (4.5:1), and otherwise turns to the theme's ink for the other
- * side, dark on a light fill and light on a dark one. The fills themselves never change. Before,
- * the text was always `text`, so light fills under light text (Aura's kept days at 1.08:1) lost it.
+ * side, dark on a light fill and light on a dark one (Aura's kept days were 1.08:1 under plain
+ * `text`). The fills themselves never change.
  */
 export function heatInk(p: Palette, dark: boolean): Palette {
   const other = dark ? p.app! : p.panel!;

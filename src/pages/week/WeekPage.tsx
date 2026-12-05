@@ -6,7 +6,7 @@ import { Check, SEGMENT_TEXT, SEGMENTED_HEIGHT, Segmented, Switch, type SegmentO
 import { ChevronRightIcon, PlusIcon, WeekIcon } from "../../components/icons";
 import { DUR, EASE, gsap } from "../../lib/gsap";
 import { useMotion } from "../../lib/useMotion";
-import { DayDot, DayMark, EventMark, Fold, whenOf, type When } from "./marks";
+import { CARD_META, CARD_TITLE, cardBox, DayDot, DayMark, EventMark, Fold, whenOf, type When } from "./marks";
 import { EventDialog, OneTimeDialog, RepeatGlyph, RoutineDialog } from "./editors";
 import { canMove, drag, dragProps, moveTo } from "./drag";
 import { PendingBox, PendingSection, PendingStrip } from "./Pending";
@@ -19,7 +19,7 @@ import { addDays, addMonths, daysLabel, fromKey, monthGrid, moveId, shortTime, t
 import type { CalEvent, Routine, Todo } from "../../lib/types";
 
 // Week tab (design/screens/Week.dc.html): 7 day columns of one-time items plus routine cards,
-// and a separate Routines view for everything that repeats (SPEC 4.12).
+// and a separate Routines view for everything that repeats.
 
 type View = WeekView;
 
@@ -86,9 +86,7 @@ function ItemCard({ item, when, onOpen }: { item: AgendaItem; when: When; onOpen
       data-state={event ? undefined : item.done ? "done" : slipped ? "slipped" : "open"}
       data-focus={item.profileId !== null || undefined}
       {...dragProps(item)}
-      className={`group flex shrink-0 items-start gap-2 rounded-control border px-[10px] py-[9px] transition-colors duration-ui ease-ui hover:border-line-input ${
-        when === "future" ? "border-line bg-transparent" : "border-transparent bg-raised"
-      }`}
+      className={cardBox(when)}
     >
       {event ? <EventMark size={16} /> : (
         <Check
@@ -100,8 +98,8 @@ function ItemCard({ item, when, onOpen }: { item: AgendaItem; when: When; onOpen
         />
       )}
       <button type="button" onClick={onOpen} title={item.event?.calendarName} className="flex min-w-0 grow flex-col gap-[3px] whitespace-normal text-left">
-        <span className={`line-clamp-3 hyphens-auto break-words text-meta leading-snug transition-colors duration-ui ease-ui ${title}`}>{item.title}</span>
-        <span className="flex min-w-0 items-center gap-1 font-mono text-micro text-muted">
+        <span className={`${CARD_TITLE} ${title}`}>{item.title}</span>
+        <span className={CARD_META}>
           {routine ? <RepeatGlyph className="h-[10px] w-[10px] shrink-0" /> : null}
           <span title={cardMeta(item, when, tag)} className="truncate">{cardMeta(item, when, tag)}</span>
         </span>
@@ -547,7 +545,7 @@ function ListView({ start, onOpen }: { start: string; onOpen: (i: AgendaItem) =>
   );
 }
 
-// --- Month view: a grid of the month (SPEC 4.12). Clicking a day opens its week. ---
+// --- Month view: a grid of the month. Clicking a day opens its week. ---
 
 const WEEKDAY_HEADS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTH_ITEMS = 3;
@@ -564,8 +562,8 @@ function MonthCell({ date, items, inMonth, today, stat, onPick }: { date: string
       onClick={onPick}
       aria-label={d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
       className={`flex min-h-0 min-w-0 flex-col gap-[3px] overflow-hidden rounded-control border p-[6px] text-left whitespace-normal transition-colors duration-ui ease-ui hover:border-line-input hover:bg-panel ${
-        // Today is a full cobalt edge (H4); days outside the month recede with a soft edge and
-        // muted text, not opacity (H5).
+        // Today is a full cobalt edge; days outside the month recede with a soft edge and
+        // muted text, not opacity.
         isToday ? "border-sealed bg-sealed-tint" : inMonth ? "border-line bg-panel" : "border-line-soft bg-panel"
       }`}
       data-outside={inMonth ? undefined : ""}

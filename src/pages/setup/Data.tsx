@@ -7,12 +7,12 @@ import type { CloudStatus, FileInfo } from "../../lib/types";
 import { DeleteAccount } from "./Account";
 import { StartOverRows } from "./About";
 
-// Setup › Your Data (v0.1): export what you've logged to read elsewhere, back up the whole
+// Setup › Your Data: export what you've logged to read elsewhere, back up the whole
 // database, and restore a backup. Everything lands in Documents\Sanctum. The danger zone
 // (start over, delete the account) closes the section, together and last.
 
 /**
- * What Sanctum's server learns from sync besides ciphertext (plan 3.1, 3.5f): each device's live
+ * What Sanctum's server learns from sync besides ciphertext: each device's live
  * seal note tells it when seals start and end, much as it sees when changes are sent.
  */
 export const SERVER_LINE =
@@ -167,7 +167,7 @@ export function DataSection({ reload = () => window.location.reload(), titled = 
 
 /**
  * The danger zone: Start over and Delete account, side by side at the very end of Your Data.
- * Delete account shows only while this PC is signed in.
+ * Delete account shows only while this device is signed in.
  */
 export function DangerZone({ reload = () => window.location.reload(), withAccount = true }: { reload?: () => void; withAccount?: boolean }) {
   const [cloud, setCloud] = useState<CloudStatus | null>(null);
@@ -177,7 +177,7 @@ export function DangerZone({ reload = () => window.location.reload(), withAccoun
   return (
     <Section title="Danger Zone" className="border-danger-line">
       <StartOverRows reload={reload} />
-      {/* Regrouped, Delete account ends My Account instead (phase 2.5). */}
+      {/* Regrouped, Delete account ends My Account instead. */}
       {withAccount && signedIn ? <DeleteAccount onDone={load} /> : null}
     </Section>
   );

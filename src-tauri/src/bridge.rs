@@ -1,4 +1,4 @@
-//! Bridge mode (4b). A browser starts its native messaging host with the extension's origin as
+//! Bridge mode. A browser starts its native messaging host with the extension's origin as
 //! an argument; Sanctum registers a copy of its own exe as that host, so when launched that way
 //! it skips the app entirely and relays: native messages on stdin/stdout (4-byte little-endian
 //! length, then JSON) to and from the running Sanctum's localhost socket (lines of JSON).

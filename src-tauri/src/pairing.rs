@@ -1,12 +1,13 @@
-//! Pairing a PC and handing it the first copy (docs/decisions/2026-12-01-cross-device-sync.md,
-//! 2.3). Both PCs are signed in to the same account. The PC that syncs shows a 6-digit code;
-//! the joining PC types it. The two run SPAKE2 through a `pairings` row, so the code itself is
+//! Pairing a device and handing it the first copy (docs/decisions/2026-12-01-cross-device-sync.md,
+//! 2.3). Both devices are signed in to the same account. The device that syncs shows a 6-digit code;
+//! the joining device types it. The two run SPAKE2 through a `pairings` row, so the code itself is
 //! never sent, and one wrong code burns the pairing. No approval step (decided 2026-12-01): the
 //! code works once and lasts 5 minutes.
 //!
 //! Everything here talks to the server through [`Server`], so the whole flow runs in tests
 //! against an in-memory one; `sync_server.rs` is the Supabase side.
 
+use crate::cmd::Text;
 use crate::snapshot;
 use crate::vault::{self, Key, Stored};
 use rand::Rng;
@@ -16,19 +17,19 @@ use spake2::{Ed25519Group, Identity, Password, Spake2};
 pub const PAIRING_MS: i64 = 5 * 60_000;
 /// A join snapshot nobody collected is deleted after this (decided 2026-12-01).
 pub const JOIN_SNAPSHOT_MS: i64 = 24 * 3_600_000;
-/// How often a PC that syncs refreshes the recovery snapshot.
+/// How often a device that syncs refreshes the recovery snapshot.
 pub const RECOVERY_EVERY_MS: i64 = 20 * 3_600_000;
 
 pub const NO_PAIRING: &str = "That code didn't work. Make a new one on the device that syncs.";
-/// The syncing PC's side of a wrong code: the proof from the joining PC didn't match, so
+/// The syncing device's side of a wrong code: the proof from the joining device didn't match, so
 /// nothing was sent and the pairing is burned.
 pub const WRONG_CODE: &str = "The code was typed wrong on the other device. Nothing was sent.";
 
-/// Length of a SPAKE2 Ed25519 message; anything after it in `spake_b` is the joining PC's proof.
+/// Length of a SPAKE2 Ed25519 message; anything after it in `spake_b` is the joining device's proof.
 const SPAKE_MSG: usize = 33;
 
-/// Key confirmation: the joining PC proves it holds the same handshake key, so the syncing PC
-/// can tell a wrong code before it uploads anything (sandbox test 2.4, 2026-12-03).
+/// Key confirmation: the joining device proves it holds the same handshake key, so the syncing device
+/// can tell a wrong code before it uploads anything.
 fn proof(shared: &[u8]) -> Key {
     vault::derive(shared, "sanctum pairing confirm v1")
 }
@@ -50,7 +51,7 @@ pub struct VaultRow {
     pub recovery_wrapped: Vec<u8>,
     pub recovery_snapshot: Option<SnapshotRef>,
     pub recovery_at: Option<i64>,
-    /// The recovery key's public key, sealed under the vault key (phase 3, keys.rs). None on a
+    /// The recovery key's public key, sealed under the vault key (keys.rs). None on a
     /// vault made before key pairs.
     pub recovery_public: Option<Vec<u8>>,
 }
@@ -59,15 +60,15 @@ pub struct VaultRow {
 pub struct SnapshotRef {
     pub id: String,
     pub chunks: usize,
-    /// When the copy was made, by the clock of the PC that made it. Bound into the copy's
+    /// When the copy was made, by the clock of the device that made it. Bound into the copy's
     /// encryption, so it can't be changed without the vault key.
     #[serde(default)]
     pub made_at: i64,
-    /// The recovery copy covers every change up to this op id (phase 3): the server may delete
-    /// those once every active PC has read them. Inside the copy, the same cursor is its own.
+    /// The recovery copy covers every change up to this op id: the server may delete
+    /// those once every active device has read them. Inside the copy, the same cursor is its own.
     #[serde(default)]
     pub cursor: i64,
-    /// The PC that made the copy, and its last batch then: its own batches up to there are in
+    /// The device that made the copy, and its last batch then: its own batches up to there are in
     /// the copy too.
     #[serde(default)]
     pub device: String,
@@ -79,7 +80,7 @@ pub struct SnapshotRef {
     pub epoch: i64,
 }
 
-/// The server refused a copy sealed under a key older than the account's (review C3). The same
+/// The server refused a copy sealed under a key older than the account's. The same
 /// words as `sync_vaults_lock` raises.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const STALE_KEY: &str = "The sync key changed since this device last checked. It tries again with the new one.";
@@ -107,11 +108,11 @@ pub trait Server {
     /// Fails if the account already has one.
     fn create_vault(&self, row: &VaultRow) -> Result<(), String>;
     /// Points the vault at a new recovery snapshot, but only while `expected` is still the
-    /// current one. False when another PC refreshed it first.
+    /// current one. False when another device refreshed it first.
     fn set_recovery_snapshot(&self, snap: &SnapshotRef, expected: Option<&str>, at: i64) -> Result<bool, String>;
     fn create_pairing(&self, id: &str, spake_a: &[u8], expires_at: i64) -> Result<(), String>;
     /// The newest pairing nobody answered or used. Whether it expired is the server's call
-    /// (`answer_pairing` fails), so a PC whose clock is off still finds it.
+    /// (`answer_pairing` fails), so a device whose clock is off still finds it.
     fn waiting_pairing(&self) -> Result<Option<PairingRow>, String>;
     /// Uses up every pairing still waiting for its code.
     fn burn_waiting(&self, now: i64) -> Result<(), String>;
@@ -181,10 +182,10 @@ fn download(server: &dyn Server, stored: &Stored, snap: &SnapshotRef, kind: Kind
     snapshot::decrypt(key, &label(server, kind, &snap.id, snap.made_at), &chunks).map_err(|_| DOWNLOAD_FAILED.to_string())
 }
 
-// --- The first PC ---
+// --- The first device ---
 
 /// Turns sync on for an account that has never synced: a new vault key, wrapped by a new
-/// recovery key on the server. Returns this PC's copy and the recovery key to show once.
+/// recovery key on the server. Returns this device's copy and the recovery key to show once.
 #[cfg(test)]
 pub fn create_vault(server: &dyn Server) -> Result<(Stored, String), String> {
     if server.vault()?.is_some() {
@@ -201,7 +202,7 @@ pub fn new_vault(user_id: &str) -> vault::Pending {
     vault::Pending { stored: Stored { user_id: user_id.to_string(), epoch: 1, key }, recovery_key: vault::recovery_text(&recovery) }
 }
 
-/// The account's vault is the one `fresh` made: a retry after a lost reply, not another PC's.
+/// The account's vault is the one `fresh` made: a retry after a lost reply, not another device's.
 fn is_ours(row: &VaultRow, fresh: &vault::Pending) -> bool {
     row.epoch == 1
         && vault::parse_recovery(&fresh.recovery_key)
@@ -245,9 +246,9 @@ pub fn recovery_due(server: &dyn Server, now: i64) -> Result<bool, String> {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Covers {
     pub device: String,
-    /// Read through, from the other PCs.
+    /// Read through, from the other devices.
     pub cursor: i64,
-    /// Sent through, from this PC.
+    /// Sent through, from this device.
     pub sent: i64,
 }
 
@@ -263,7 +264,7 @@ pub fn refresh_recovery(server: &dyn Server, stored: &Stored, plain: &[u8], cove
         let _ = server.delete(&Kind::Recovery.paths(&snap));
     }
     if !set? {
-        // Another PC refreshed it meanwhile. Its copy stands, and this one would be left behind
+        // Another device refreshed it meanwhile. Its copy stands, and this one would be left behind
         // with nothing pointing at it.
         let _ = server.delete(&Kind::Recovery.paths(&snap));
         return Ok(false);
@@ -275,16 +276,16 @@ pub fn refresh_recovery(server: &dyn Server, stored: &Stored, plain: &[u8], cove
     Ok(true)
 }
 
-/// A PC away past compaction catches up from the recovery copy, which it opens with its own key.
+/// A device away past compaction catches up from the recovery copy, which it opens with its own key.
 pub fn own_copy(server: &dyn Server, stored: &Stored) -> Result<Arrived, String> {
     let row = server.vault()?.ok_or(NO_VAULT)?;
     let snapshot = row.recovery_snapshot.ok_or(NO_RECOVERY_COPY)?;
     Ok(Arrived { stored: stored.clone(), snapshot, from: "your other devices".into(), recovery: true })
 }
 
-// --- The PC that syncs: Add a PC ---
+// --- The device that syncs: Add a device ---
 
-/// The code on screen and the handshake waiting for the joining PC.
+/// The code on screen and the handshake waiting for the joining device.
 pub struct Offer {
     pub id: String,
     pub code: String,
@@ -296,18 +297,18 @@ fn ids(user_id: &str) -> (Identity, Identity) {
     (Identity::new(format!("sanctum syncing pc|{user_id}").as_bytes()), Identity::new(format!("sanctum joining pc|{user_id}").as_bytes()))
 }
 
-/// `expires_at` is by this PC's clock, for the countdown; the server keeps its own.
+/// `expires_at` is by this device's clock, for the countdown; the server keeps its own.
 pub fn offer(server: &dyn Server, now: i64) -> Result<Offer, String> {
     let code = format!("{:06}", rand::rng().random_range(0..1_000_000));
     let (a, b) = ids(server.user_id());
     let (state, msg) = Spake2::<Ed25519Group>::start_a(&Password::new(code.as_bytes()), &a, &b);
     let id = new_id();
-    // One code per account at a time. An older one still on another PC's screen would take the
-    // joining PC's answer instead, and fail as a wrong code.
+    // One code per account at a time. An older one still on another device's screen would take the
+    // joining device's answer instead, and fail as a wrong code.
     server.burn_waiting(now)?;
     server.create_pairing(&id, &msg, now + PAIRING_MS)?;
-    // Old pairings go by the server's clock (the new row's), so a PC whose clock runs a day
-    // ahead can't sweep away a copy another PC is about to collect.
+    // Old pairings go by the server's clock (the new row's), so a device whose clock runs a day
+    // ahead can't sweep away a copy another device is about to collect.
     if let Ok(Some(row)) = server.pairing(&id) {
         sweep(server, row.expires_at - PAIRING_MS);
     }
@@ -317,9 +318,9 @@ pub fn offer(server: &dyn Server, now: i64) -> Result<Offer, String> {
 #[derive(Debug, PartialEq)]
 pub enum Answered {
     Waiting,
-    /// The joining PC's name.
+    /// The joining device's name.
     By(String),
-    /// Cancelled on the joining PC, replaced by a newer code, or swept.
+    /// Cancelled on the joining device, replaced by a newer code, or swept.
     Gone,
 }
 
@@ -332,13 +333,13 @@ pub fn answered(server: &dyn Server, offer: &Offer) -> Result<Answered, String> 
     })
 }
 
-/// Cancel on either PC, or a delivery that failed: the other side finds out on its next check
+/// Cancel on either device, or a delivery that failed: the other side finds out on its next check
 /// instead of waiting out the clock.
 pub fn withdraw(server: &dyn Server, id: &str, now: i64) {
     let _ = server.burn(id, now);
 }
 
-/// What the joining PC gets, encrypted under the handshake key.
+/// What the joining device gets, encrypted under the handshake key.
 #[derive(Serialize, Deserialize)]
 struct Delivery {
     vault: String,
@@ -351,8 +352,8 @@ fn delivery_context(user_id: &str, pairing_id: &str) -> Vec<u8> {
     format!("sanctum pairing v1|{user_id}|{pairing_id}").into_bytes()
 }
 
-/// Finishes the handshake and hands over the vault key and the first copy. `plain` is this PC's
-/// stripped snapshot. A wrong code fails the joining PC's proof: nothing is uploaded and the
+/// Finishes the handshake and hands over the vault key and the first copy. `plain` is this device's
+/// stripped snapshot. A wrong code fails the joining device's proof: nothing is uploaded and the
 /// error is `WRONG_CODE`. If the delivery fails, the pairing is withdrawn and the uploaded copy
 /// deleted, so neither waits on the other.
 pub fn deliver(server: &dyn Server, offer: Offer, stored: &Stored, this_pc: &str, plain: &[u8], now: i64) -> Result<(), String> {
@@ -382,7 +383,7 @@ fn deliver_once(server: &dyn Server, offer: Offer, stored: &Stored, this_pc: &st
     let key = vault::derive(&shared, "sanctum pairing delivery v1");
     let snap = upload(server, stored, offer.id.clone(), Kind::Join, plain, now)?;
     let delivery = Delivery { vault: vault::hex(stored.key.as_ref()), epoch: stored.epoch, snapshot: snap, from: this_pc.to_string() };
-    let body = zeroize::Zeroizing::new(serde_json::to_vec(&delivery).map_err(|e| e.to_string())?);
+    let body = zeroize::Zeroizing::new(serde_json::to_vec(&delivery).text()?);
     server.deliver(&offer.id, &vault::seal(&key, &delivery_context(server.user_id(), &offer.id), &body))
 }
 
@@ -396,12 +397,12 @@ pub fn sweep(server: &dyn Server, now: i64) {
     }
 }
 
-// --- The joining PC ---
+// --- The joining device ---
 
 pub struct Answer {
     pub id: String,
     key: Key,
-    /// By this PC's clock: when to stop waiting for a delivery.
+    /// By this device's clock: when to stop waiting for a delivery.
     deadline: i64,
 }
 
@@ -419,7 +420,7 @@ pub fn answer(server: &dyn Server, code: &str, this_pc: &str, now: i64) -> Resul
     let mut reply = msg;
     reply.extend_from_slice(proof(&shared).as_ref());
     server.answer_pairing(&row.id, &reply, this_pc, now).map_err(|_| NO_PAIRING.to_string())?;
-    // The other PC has at most the pairing's 5 minutes to notice, plus as long again to upload.
+    // The other device has at most the pairing's 5 minutes to notice, plus as long again to upload.
     Ok(Answer { id: row.id, key: vault::derive(&shared, "sanctum pairing delivery v1"), deadline: now + 2 * PAIRING_MS })
 }
 
@@ -432,12 +433,12 @@ pub struct Arrived {
     recovery: bool,
 }
 
-/// Checks whether the other PC delivered. A delivery this PC can't open means the code was
-/// wrong: the pairing is burned and the error names the other PC.
+/// Checks whether the other device delivered. A delivery this device can't open means the code was
+/// wrong: the pairing is burned and the error names the other device.
 pub fn arrived(server: &dyn Server, answer: &Answer, now: i64) -> Result<Option<Arrived>, String> {
     let row = server.pairing(&answer.id)?.ok_or(NO_PAIRING)?;
     let Some(wrapped) = row.wrapped else {
-        // Withdrawn on the other PC, or it never came. `deadline` is this PC's own clock, so a
+        // Withdrawn on the other device, or it never came. `deadline` is this device's own clock, so a
         // clock that's off doesn't end the wait early.
         if row.used_at.is_some() || now > answer.deadline {
             return Err(NO_PAIRING.into());
@@ -453,7 +454,7 @@ pub fn arrived(server: &dyn Server, answer: &Answer, now: i64) -> Result<Option<
     Ok(Some(Arrived { stored: Stored { user_id: server.user_id().to_string(), epoch: d.epoch, key }, snapshot: d.snapshot, from: d.from, recovery: false }))
 }
 
-/// With no PC left: the recovery key opens the vault, and the recovery snapshot is the copy.
+/// With no device left: the recovery key opens the vault, and the recovery snapshot is the copy.
 pub fn recover(server: &dyn Server, recovery_text: &str) -> Result<Arrived, String> {
     let recovery = vault::parse_recovery(recovery_text)?;
     let row = server.vault()?.ok_or(NO_VAULT)?;
@@ -462,7 +463,7 @@ pub fn recover(server: &dyn Server, recovery_text: &str) -> Result<Arrived, Stri
     Ok(Arrived { stored: Stored { user_id: server.user_id().to_string(), epoch: row.epoch, key }, snapshot, from: "your recovery copy".into(), recovery: true })
 }
 
-/// Downloads and decrypts the first copy. Nothing on this PC changes here.
+/// Downloads and decrypts the first copy. Nothing on this device changes here.
 pub fn fetch(server: &dyn Server, arrived: &Arrived) -> Result<Vec<u8>, String> {
     if !arrived.recovery {
         return download(server, &arrived.stored, &arrived.snapshot, Kind::Join);
@@ -471,7 +472,7 @@ pub fn fetch(server: &dyn Server, arrived: &Arrived) -> Result<Vec<u8>, String> 
     if first.is_ok() {
         return first;
     }
-    // A PC that still syncs may have replaced the recovery copy since the key was entered.
+    // A device that still syncs may have replaced the recovery copy since the key was entered.
     match server.vault().ok().flatten().and_then(|r| r.recovery_snapshot) {
         Some(newer) if newer != arrived.snapshot => download(server, &arrived.stored, &newer, Kind::Recovery),
         _ => first,
@@ -505,9 +506,9 @@ pub mod fake {
         pub vault: Mutex<Option<VaultRow>>,
         pub pairings: Mutex<Vec<PairingRow>>,
         pub files: Mutex<HashMap<String, Vec<u8>>>,
-        /// The server's own clock, when a test sets one apart from the PCs'.
+        /// The server's own clock, when a test sets one apart from the devices'.
         pub clock: Mutex<Option<i64>>,
-        /// Runs once, just before the next recovery pointer moves: another PC getting in between.
+        /// Runs once, just before the next recovery pointer moves: another device getting in between.
         pub before_recovery_set: Mutex<Option<Hook>>,
         /// Runs once, just before the next delivery is written (after its upload).
         pub before_deliver: Mutex<Option<Hook>>,
@@ -551,7 +552,7 @@ pub mod fake {
             }
             let mut v = self.vault.lock().unwrap();
             let row = v.as_mut().ok_or("no vault")?;
-            // As sync_vaults_lock: a copy sealed under an older key (a removed PC holds it) is refused.
+            // As sync_vaults_lock: a copy sealed under an older key (a removed device holds it) is refused.
             if snap.epoch != row.epoch {
                 return Err(STALE_KEY.into());
             }
@@ -694,7 +695,7 @@ mod tests {
         let offer = offer(&server, 0).unwrap();
         let wrong = if offer.code == "000000" { "111111" } else { "000000" };
         let ans = answer(&server, wrong, "THIEF", 1_000).unwrap();
-        // The proof doesn't match: the syncing PC says so and sends nothing.
+        // The proof doesn't match: the syncing device says so and sends nothing.
         assert_eq!(deliver(&server, offer, &desk, "DESK", DATA, 1_500).err().unwrap(), WRONG_CODE);
         assert!(server.files.lock().unwrap().keys().all(|k| !k.starts_with("join/")), "nothing uploaded");
         assert!(server.pairing(&ans.id).unwrap().unwrap().wrapped.is_none(), "nothing delivered");
@@ -720,11 +721,11 @@ mod tests {
 
     #[test]
     fn turning_sync_on_survives_a_lost_reply_and_keeps_its_recovery_key() {
-        // Review C2: the vault was made, the reply was lost, and the recovery key with it.
+        // The vault was made, the reply was lost, and the recovery key with it.
         let server = Fake::new("u1");
         let fresh = new_vault("u1");
         *server.lose_create_reply.lock().unwrap() = true;
-        // The vault landed but the reply didn't: still done, with this PC's own key.
+        // The vault landed but the reply didn't: still done, with this device's own key.
         create_vault_from(&server, &fresh).unwrap();
         // A retry with the kept keys goes on; the recovery key still opens the vault.
         create_vault_from(&server, &fresh).unwrap();
@@ -735,7 +736,7 @@ mod tests {
 
     #[test]
     fn a_recovery_copy_under_an_old_key_is_refused() {
-        // Review C3: a PC that hadn't picked up the new key would upload a copy a removed PC can read.
+        // A device that hadn't picked up the new key would upload a copy a removed device can read.
         let server = Fake::new("u1");
         let old = create_vault(&server).unwrap().0;
         server.vault.lock().unwrap().as_mut().unwrap().epoch = 2;
@@ -787,7 +788,7 @@ mod tests {
         let server = Fake::new("u1");
         let (desk, recovery) = create_vault(&server).unwrap();
         assert_eq!(create_vault(&server).err().unwrap(), ALREADY_SYNCS);
-        // Another PC's new key never claims this account's vault.
+        // Another device's new key never claims this account's vault.
         assert_eq!(create_vault_from(&server, &new_vault("u1")).err().unwrap(), ALREADY_SYNCS);
         assert!(recovery_due(&server, 0).unwrap());
         assert_eq!(recover(&server, &recovery).err().unwrap(), NO_RECOVERY_COPY);
@@ -809,7 +810,7 @@ mod tests {
 
 #[cfg(test)]
 mod two_pcs {
-    //! Two (or three) PCs on one account, each with its own database, sharing one server: the
+    //! Two (or three) devices on one account, each with its own database, sharing one server: the
     //! edge cases and races the flow above invites, played out end to end.
     use super::fake::Fake;
     use super::*;
@@ -850,7 +851,7 @@ mod two_pcs {
         snapshot::make(&p.conn, &scratch(p.name), None).unwrap()
     }
 
-    /// What "Replace this PC's data" does to the joining PC's database.
+    /// What "Replace this device's data" does to the joining device's database.
     fn join(p: &mut Pc, plain: &[u8]) {
         let kept = snapshot::kept_settings(&p.conn).unwrap();
         let path = scratch(p.name);
@@ -924,7 +925,7 @@ mod two_pcs {
         assert_ne!(setting(&laptop, crate::sync::K_DEVICE), setting(&desk, crate::sync::K_DEVICE));
         assert!(server.files.lock().unwrap().is_empty());
 
-        // The laptop now holds the same key and can add a third PC.
+        // The laptop now holds the same key and can add a third device.
         let mut tablet = pc("TABLET", "");
         let next = pair(&server, &laptop, &got.stored, &tablet, 10 * MIN);
         assert_eq!((next.from.as_str(), *next.stored.key), ("LAPTOP", *key.key));
@@ -935,7 +936,7 @@ mod two_pcs {
 
     #[test]
     fn a_newer_code_on_another_pc_retires_the_older_one() {
-        // Both PCs sync and both press Add a PC. Two live codes would let the joining PC's
+        // Both devices sync and both press Add a device. Two live codes would let the joining device's
         // answer land on the wrong pairing and fail as a wrong code.
         let server = Fake::new("u1");
         let (office, laptop) = (pc("OFFICE", ""), laptop());
@@ -958,13 +959,13 @@ mod two_pcs {
         let laptop = laptop();
         create_vault(&server).unwrap();
 
-        // The PC that syncs closes the dialog after the code was typed.
+        // The device that syncs closes the dialog after the code was typed.
         let o = offer(&server, 0).unwrap();
         let a = answer(&server, &o.code, laptop.name, 1_000).unwrap();
         withdraw(&server, &o.id, 1_500);
         assert_eq!(arrived(&server, &a, 2_000).err().unwrap(), NO_PAIRING, "not after 10 minutes");
 
-        // The joining PC cancels while waiting: the PC that syncs has nothing to deliver to.
+        // The joining device cancels while waiting: the device that syncs has nothing to deliver to.
         let o = offer(&server, 10 * MIN).unwrap();
         let a = answer(&server, &o.code, laptop.name, 10 * MIN + 1_000).unwrap();
         withdraw(&server, &a.id, 10 * MIN + 1_500);
@@ -973,7 +974,7 @@ mod two_pcs {
 
     #[test]
     fn a_delivery_refused_after_its_upload_leaves_nothing_behind() {
-        // The joining PC cancels while the copy is uploading.
+        // The joining device cancels while the copy is uploading.
         let server = Fake::new("u1");
         let (desk, laptop) = (desk(), laptop());
         let key = create_vault(&server).unwrap().0;
@@ -1001,13 +1002,13 @@ mod two_pcs {
         deliver(&server, o, &key, desk.name, &stripped(&desk), slow + 20_000).unwrap();
         let got = arrived(&server, &a, fast + 30_000).unwrap().unwrap();
 
-        // A third PC with its clock two days ahead makes a code while the laptop sits on the
+        // A third device with its clock two days ahead makes a code while the laptop sits on the
         // replace screen. The sweep goes by the server's clock, so the copy stays.
         offer(&server, t + 2 * DAY).unwrap();
         assert!(fetch(&server, &got).is_ok());
 
         // A day later by the server, an uncollected copy is swept, and joining says so without
-        // touching this PC.
+        // touching this device.
         *server.clock.lock().unwrap() = Some(t + DAY + 10 * MIN);
         offer(&server, t).unwrap();
         assert_eq!(fetch(&server, &got).err().unwrap(), DOWNLOAD_FAILED);
@@ -1038,7 +1039,7 @@ mod two_pcs {
         let (key, recovery) = create_vault(&server).unwrap();
         refresh_recovery(&server, &key, b"monday", &Covers::default(), 0).unwrap();
         let got = recover(&server, &recovery).unwrap();
-        // The last PC left refreshes before this one downloads; monday's copy is gone.
+        // The last device left refreshes before this one downloads; monday's copy is gone.
         refresh_recovery(&server, &key, b"tuesday", &Covers::default(), DAY).unwrap();
         assert_eq!(fetch(&server, &got).unwrap(), b"tuesday");
     }

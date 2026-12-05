@@ -1,8 +1,9 @@
-//! The first copy (docs/decisions/2026-12-01-cross-device-sync.md, 2.4): the database a joining PC
-//! starts from. The sending PC strips a copy of its own down to what syncs, encrypts it in
-//! chunks under the vault key, and the joining PC replaces everything it had with it. No merge:
+//! The first copy (docs/decisions/2026-12-01-cross-device-sync.md, 2.4): the database a joining device
+//! starts from. The sending device strips a copy of its own down to what syncs, encrypts it in
+//! chunks under the vault key, and the joining device replaces everything it had with it. No merge:
 //! the joiner's own data is saved to Backups first and is otherwise gone.
 
+use crate::cmd::Text;
 use crate::sync::{Class, SYNCED_SETTINGS, TABLES};
 use crate::vault;
 use rusqlite::Connection;
@@ -11,8 +12,8 @@ use std::path::Path;
 
 /// Each encrypted piece stays well under Supabase Storage's per-file limit.
 pub const CHUNK: usize = 8 * 1024 * 1024;
-/// The joining PC's own uptime stamp for an emergency unlock. The join takes the sending PC's
-/// unlock time (the user's call, 2026-12-01), so this PC's stamp no longer describes it.
+/// The joining device's own uptime stamp for an emergency unlock. The join takes the sending device's
+/// unlock time (the user's call, 2026-12-01), so this device's stamp no longer describes it.
 const EMERGENCY_UPTIME: &str = "emergency_used_uptime";
 
 /// Cuts a copy of the database down to what syncs. Runs on a copy only (made by `VACUUM INTO`),
@@ -32,7 +33,7 @@ pub fn strip(copy: &Connection, open_activity: Option<i64>) -> rusqlite::Result<
             Class::Internal if *table == "sync_changes" => {
                 copy.execute(&format!("DELETE FROM {table}"), [])?;
             }
-            // Likewise its changes waiting for a category to come back on; other PCs' go along.
+            // Likewise its changes waiting for a category to come back on; other devices' go along.
             Class::Internal if *table == "sync_paused" => {
                 copy.execute("DELETE FROM sync_paused WHERE dir = 'out'", [])?;
             }
@@ -75,16 +76,32 @@ fn has_column(conn: &Connection, table: &str, col: &str) -> rusqlite::Result<boo
     conn.query_row(&format!("SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = ?1"), [col], |r| r.get::<_, i64>(0)).map(|n| n > 0)
 }
 
-/// The stripped copy as bytes, made beside `scratch` and removed after.
+/// The stripped copy as bytes, made beside `scratch` and removed after (tests; the app copies
+/// under the lock and finishes without it, `devices::stripped_at`).
+#[cfg(test)]
 pub fn make(conn: &Connection, scratch: &Path, open_activity: Option<i64>) -> Result<Vec<u8>, String> {
+    copy(conn, scratch)?;
+    finish(scratch, open_activity)
+}
+
+/// The first half of `make`, the only part that needs the live database: the raw copy at
+/// `scratch`. A caller holding the shared connection lets go of it before `finish`.
+pub fn copy(conn: &Connection, scratch: &Path) -> Result<(), String> {
     let _ = std::fs::remove_file(scratch);
+    crate::backup::snapshot(conn, scratch).map_err(|e| {
+        let _ = std::fs::remove_file(scratch);
+        e.to_string()
+    })
+}
+
+/// The second half of `make`: strips the copy at `scratch`, reads it and removes it.
+pub fn finish(scratch: &Path, open_activity: Option<i64>) -> Result<Vec<u8>, String> {
     let result = (|| {
-        crate::backup::snapshot(conn, scratch).map_err(|e| e.to_string())?;
         {
-            let copy = Connection::open(scratch).map_err(|e| e.to_string())?;
-            strip(&copy, open_activity).map_err(|e| e.to_string())?;
+            let copy = Connection::open(scratch).text()?;
+            strip(&copy, open_activity).text()?;
         }
-        std::fs::read(scratch).map_err(|e| e.to_string())
+        std::fs::read(scratch).text()
     })();
     let _ = std::fs::remove_file(scratch);
     result
@@ -122,9 +139,9 @@ pub fn decrypt(key: &[u8; 32], label: &Label, chunks: &[Vec<u8>]) -> Result<Vec<
     Ok(out)
 }
 
-// --- The joining PC ---
+// --- The joining device ---
 
-/// What the join screen says this PC holds now ("On this PC now: …").
+/// What the join screen says this device holds now ("On this device now: …").
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Counts {
@@ -137,7 +154,7 @@ pub struct Counts {
 }
 
 impl Counts {
-    /// A fresh install, or nothing past onboarding: "This PC has no data of its own yet."
+    /// A fresh install, or nothing past onboarding: "This device has no data of its own yet."
     pub fn is_empty(&self) -> bool {
         *self == Counts::default()
     }
@@ -155,7 +172,7 @@ pub fn counts(conn: &Connection) -> rusqlite::Result<Counts> {
     })
 }
 
-/// The joining PC's settings that stay: everything that doesn't sync (this PC's window, startup,
+/// The joining device's settings that stay: everything that doesn't sync (this device's window, startup,
 /// guard, partner link, sync id), except its Google Calendar link, which starts over
 /// disconnected until phase 3, and its emergency uptime stamp.
 pub fn kept_settings(conn: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
@@ -172,7 +189,7 @@ pub fn kept_settings(conn: &Connection) -> rusqlite::Result<Vec<(String, String)
     Ok(out)
 }
 
-/// Runs on the joined database before it goes live: this PC's own settings back, the built-in
+/// Runs on the joined database before it goes live: this device's own settings back, the built-in
 /// classification catalog back, and no seal left open.
 pub fn finish_join(conn: &Connection, kept: &[(String, String)]) -> Result<(), String> {
     crate::sync::unrecorded(conn, || {
@@ -182,9 +199,9 @@ pub fn finish_join(conn: &Connection, kept: &[(String, String)]) -> Result<(), S
         conn.execute("DELETE FROM settings WHERE key = ?1", [EMERGENCY_UPTIME])?;
         Ok(())
     })
-    .map_err(|e| e.to_string())?;
-    crate::classify::seed_from_catalog(conn).map_err(|e| e.to_string())?;
-    crate::backup::close_open_sessions(conn).map(|_| ()).map_err(|e| e.to_string())
+    .text()?;
+    crate::classify::seed_from_catalog(conn).text()?;
+    crate::backup::close_open_sessions(conn).map(|_| ()).text()
 }
 
 #[cfg(test)]
@@ -202,7 +219,7 @@ mod tests {
         std::env::temp_dir().join(format!("sanctum-snap-{}-{name}.db", std::process::id()))
     }
 
-    /// A sending PC with a bit of everything, including what must not leave it.
+    /// A sending device with a bit of everything, including what must not leave it.
     fn sender() -> (Connection, i64) {
         let c = live();
         c.execute_batch(
@@ -250,12 +267,12 @@ mod tests {
         // Local columns are reset.
         assert_eq!(one::<i64>(&s, "SELECT allowlist_mode FROM profiles"), 0);
         assert_eq!(one::<Option<String>>(&s, "SELECT path FROM profile_rules"), None);
-        // Google links travel since the calendar lease (3.5d).
+        // Google links travel since the calendar lease.
         assert_eq!(one::<Option<String>>(&s, "SELECT gcal_event_id FROM todos").as_deref(), Some("g1"));
         assert_eq!(one::<Option<String>>(&s, "SELECT share_token FROM notes"), None);
         assert_eq!(one::<Option<i64>>(&s, "SELECT last_seen_at FROM sessions"), None);
         assert_eq!(one::<String>(&s, "SELECT title FROM todos"), "Write more");
-        // Settings: only the synced ones, including the unlock time; never this PC's id.
+        // Settings: only the synced ones, including the unlock time; never this device's id.
         let keys: String = one(&s, "SELECT group_concat(key) FROM (SELECT key FROM settings ORDER BY key)");
         assert!(keys.contains("theme") && keys.contains("emergency_used_at") && keys.contains("quiet_hours"), "{keys}");
         for k in ["emergency_used_uptime", "partner_name", "gcal_sanctum_id", "device_id"] {
@@ -320,7 +337,7 @@ mod tests {
         let kept = kept_settings(&joiner).unwrap();
         let device: String = one(&joiner, "SELECT value FROM settings WHERE key = 'device_id'");
 
-        // The sender's stripped copy becomes this PC's database.
+        // The sender's stripped copy becomes this device's database.
         let (c, open) = sender();
         let bytes = make(&c, &scratch("join-src"), Some(open)).unwrap();
         let path = scratch("join");

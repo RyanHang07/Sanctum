@@ -1,4 +1,4 @@
-//! The browser extension's side of Sanctum (SPEC 4.4, BACKLOG 4b). Each browser starts
+//! The browser extension's side of Sanctum. Each browser starts
 //! `sanctum-bridge.exe` (a copy of this exe, see bridge.rs) for its extension; the bridge
 //! relays newline-delimited JSON to a localhost socket here, guarded by a token file.
 //!
@@ -6,6 +6,7 @@
 //! as attempts) and the active tab's domain (never the full URL) for Activity. A browser whose
 //! extension drops out mid-seal gets its windows minimized until it's back.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::distractions::{self, Distraction};
 use crate::{db, engine, session, winutil, Shared};
@@ -73,7 +74,7 @@ struct Inner {
     logged: Vec<String>,
     /// Browsers whose extension was connected when the seal started (tamper if it goes quiet).
     at_seal: Vec<String>,
-    /// The app's theme (v0.3), for the sealed page and popup; Null until the window sends one.
+    /// The app's theme, for the sealed page and popup; Null until the window sends one.
     theme: Value,
     /// "chrome.exe@0.2.2": asked to reload once already this run. An extension loaded from some
     /// other folder comes back the same version, and asking again would reload it forever.
@@ -119,7 +120,7 @@ pub fn is_older(running: &str, bundled: &str) -> bool {
     parts(running) < parts(bundled)
 }
 
-/// Asks extensions older than this Sanctum's to reload from disk (v0.3): it's loaded unpacked
+/// Asks extensions older than this Sanctum's to reload from disk: it's loaded unpacked
 /// from Sanctum's folder, so an update has already put the new files there. Never mid-seal;
 /// the seal's end tries again.
 fn reload_stale(inner: &mut Inner, sealed: bool) {
@@ -158,7 +159,7 @@ pub fn rules_message(active: Option<&session::SessionView>, flags: &[Distraction
             let mut msg = sealed_message(&a.profile_name, a.ends_at, flags);
             // A seal, not quiet hours: the sealed page can park a thought.
             msg["session"] = json!(true);
-            // The if-then plan (v0.3.1), shown on the sealed page.
+            // The if-then plan, shown on the sealed page.
             if let Some(p) = &a.plan {
                 msg["plan"] = json!(p);
             }
@@ -208,7 +209,7 @@ pub fn push_rules(app: &AppHandle) {
     let msg = match (quiet_until, break_until) {
         (Some(end), _) => sealed_message("Quiet hours", end, &flags),
         (None, Some(end)) => sealed_message("Break", end, &flags),
-        // Pause mode (v0.3.1): flagged sites ask "Still want it?" before they open.
+        // Pause mode: flagged sites ask "Still want it?" before they open.
         _ if view.is_none() && shared.engine.pausing() => pause_message(&flags),
         _ => rules_message(view.as_ref(), &flags),
     };
@@ -351,14 +352,14 @@ fn handle(app: &AppHandle, shared: &Shared, id: u64, msg: &Value) {
                 engine::record_external_attempt(app, &what, "site");
             }
         }
-        Some("open-sanctum") => crate::show_main_window(app),
-        // Pause mode (v0.3.1): what you chose on a paused site.
+        Some("open-sanctum") => crate::window::show_main_window(app),
+        // Pause mode: what you chose on a paused site.
         Some("paused") => {
             if let Some(site) = msg["site"].as_str() {
                 engine::log_site_pause(app, site, msg["outcome"].as_str() == Some("went_on"));
             }
         }
-        // A thought parked from the sealed page (v0.3.1): a task for today. The page hears back.
+        // A thought parked from the sealed page: a task for today. The page hears back.
         Some("park") => {
             let ok = msg["text"].as_str().is_some_and(|t| crate::focus::park_now(app, t).is_ok());
             let mut inner = shared.browser.inner.locked();
@@ -568,9 +569,9 @@ fn extension_dir(app: &AppHandle) -> PathBuf {
     PathBuf::from(dir.display().to_string().trim_start_matches(r"\\?\"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn browser_status(app: AppHandle, shared: TauriState<Shared>) -> Result<BrowserStatus, String> {
-    let manifest = app.path().app_data_dir().map_err(|e| e.to_string())?.join("bridge").join(format!("{HOST_NAME}.json"));
+    let manifest = app.path().app_data_dir().text()?.join("bridge").join(format!("{HOST_NAME}.json"));
     let inner = shared.browser.inner.locked();
     let browsers = BROWSERS
         .iter()
@@ -591,7 +592,7 @@ pub fn browser_status(app: AppHandle, shared: TauriState<Shared>) -> Result<Brow
     Ok(BrowserStatus { extension_dir: extension_dir(&app).display().to_string(), extension_id: EXTENSION_ID.into(), browsers })
 }
 
-/// The theme message for the extension (v0.3): only plain `#RRGGBB` colours under simple
+/// The theme message for the extension: only plain `#RRGGBB` colours under simple
 /// names reach its pages, whatever the window sends.
 pub fn theme_message(id: &str, scheme: &str, palette: &serde_json::Map<String, Value>) -> Value {
     let name_ok = |k: &str| !k.is_empty() && k.len() <= 32 && k.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
@@ -607,7 +608,7 @@ pub fn theme_message(id: &str, scheme: &str, palette: &serde_json::Map<String, V
 }
 
 /// The window's theme changed: every browser's sealed page and popup follow.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn browser_set_theme(shared: TauriState<Shared>, id: String, scheme: String, palette: serde_json::Map<String, Value>) {
     let msg = theme_message(&id, &scheme, &palette);
     let mut inner = shared.browser.inner.locked();
@@ -621,7 +622,7 @@ pub fn browser_set_theme(shared: TauriState<Shared>, id: String, scheme: String,
 #[tauri::command]
 pub fn browser_open_extension_dir(app: AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    app.opener().open_path(extension_dir(&app).display().to_string(), None::<&str>).map_err(|e| e.to_string())
+    app.opener().open_path(extension_dir(&app).display().to_string(), None::<&str>).text()
 }
 
 #[cfg(test)]

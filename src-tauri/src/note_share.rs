@@ -1,4 +1,4 @@
-//! Sharing a note as a live, read-only link (v0.2; supabase/migrations/*_note_shares.sql).
+//! Sharing a note as a live, read-only link (supabase/migrations/*_note_shares.sql).
 //! END-TO-END ENCRYPTED: the window encrypts the note and its images (src/lib/shareCrypto.ts)
 //! with a key that only ever appears in the link's #fragment; this module just moves the
 //! ciphertext. Sharing picks how long (1 hour, 1 day, 7 days). The account's `note_shares` row
@@ -8,6 +8,7 @@
 //! Locally a note keeps its token, expiry, key (so pushes continue after a restart), and the
 //! signed URL of each image already uploaded.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::{cloud, session::now_ms, Shared};
 use base64::Engine;
@@ -87,7 +88,7 @@ fn rfc3339(ms: i64) -> String {
 fn with_local<T>(app: &AppHandle, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
     let shared = app.state::<Shared>();
     let conn = shared.db.locked();
-    f(&conn).map_err(|e| e.to_string())
+    f(&conn).text()
 }
 
 /// Uploads encrypted images not up yet; each gets a signed URL that lasts as long as the link.
@@ -129,7 +130,7 @@ fn unpublish(app: &AppHandle, note: i64, l: &Local) -> Result<(), String> {
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(f).await.text()?
 }
 
 /// Starts sharing a note for `hours` (1, 24, or 168) with the window's key. Sharing again

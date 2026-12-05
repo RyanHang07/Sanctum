@@ -11,8 +11,8 @@ import type { ActivitySummary } from "../../lib/types";
 
 export { ActivityRulesSection, ruleKindOf } from "./ActivityRules";
 
-// Setup > Activity (SPEC 4.7, 4.8; redesigned 2026-11-16): today's totals, how apps and sites
-// count, and the counting settings in plain words. Everything stays on this PC.
+// Setup > Activity (redesigned 2026-11-16): today's totals, how apps and sites
+// count, and the counting settings in plain words. Everything stays on this device.
 
 const IDLE: { value: number; label: string }[] = AWAY_MINUTES.map((m) => ({ value: m, label: `${m} min` }));
 const RETENTION: { value: number; label: string }[] = [7, 30, 90].map((d) => ({ value: d, label: `${d} days` }));

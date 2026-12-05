@@ -1,4 +1,4 @@
-// Google Calendar events in the planner (SPEC 4.3). An event tagged #focus or
+// Google Calendar events in the planner. An event tagged #focus or
 // #focus:<profile> (or on a calendar named "Focus") is a focus block: Home suggests it and
 // offers the same Enter / Skip prompt as a profile-linked routine.
 

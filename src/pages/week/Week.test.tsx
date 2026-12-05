@@ -112,7 +112,7 @@ describe("Week: one-time items", () => {
     await act(async () => void vi.advanceTimersByTime(5000));
     expect((await native.listTodos("2026-09-30", "2026-09-30")).map((t) => t.title)).not.toContain("Call mom");
 
-    // Quitting inside the undo window deletes for real (v0.2).
+    // Quitting inside the undo window deletes for real.
     await remove("Pay rent");
     await act(() => saveEverything());
     expect((await native.listTodos("2026-09-30", "2026-09-30")).map((t) => t.title)).not.toContain("Pay rent");
@@ -278,7 +278,7 @@ describe("Week: list view and header", () => {
     fireEvent.click(view("List"));
     const pending = await screen.findByRole("region", { name: "Pending" });
     expect(within(pending).getByRole("checkbox", { name: "Old errand" })).toBeInTheDocument();
-    // A 14px box with a 24px hit area (M13).
+    // A 14px box with a 24px hit area.
     expect(within(pending).getByRole("checkbox", { name: "Old errand" })).toHaveClass("h-4", "before:h-[max(100%,24px)]");
     expect(within(pending).queryByRole("checkbox", { name: "Finished" })).toBeNull();
     expect(pending).toHaveTextContent("Sep 20");
@@ -445,12 +445,12 @@ describe("Home follows the schedule", () => {
     const card = screen.getByTestId("suggestion");
     expect(card).toHaveTextContent("Next");
     expect(card).toHaveTextContent("Work session: SQL + DSA");
-    // The list's time format, in the slot too (M5).
+    // The list's time format, in the slot too.
     expect(card).toHaveTextContent("at 10:00a");
     expect(card).toHaveTextContent("Deep Work · 60 min");
     // Nothing is pre-filled yet; Use applies it.
     expect(useStore.getState().selectedProfileId).toBe(profileId("Interview Prep"));
-    // A short word, a full name (M5).
+    // A short word, a full name.
     const use = within(card).getByRole("button", { name: "Use Deep Work, 60 min" });
     expect(use).toHaveTextContent(/^Use$/);
     fireEvent.click(use);
@@ -470,7 +470,7 @@ describe("Home follows the schedule", () => {
     const s = useStore.getState();
     expect([s.selectedProfileId, s.durationMin]).toEqual([profileId("Deep Work"), 60]);
     expect(screen.getByTestId("suggestion")).toHaveTextContent("Now");
-    // The current block's slot has a full cobalt edge, not the faint line (H4).
+    // The current block's slot has a full cobalt edge, not the faint line.
     expect(screen.getByTestId("suggestion")).toHaveClass("border-sealed");
     expect(screen.getByTestId("suggestion")).not.toHaveClass("border-sealed-line");
     const prompt = screen.getByRole("alertdialog", { name: "Deep Work starts now" });
@@ -584,9 +584,9 @@ describe("Month view", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("September 2026");
     const today = screen.getByRole("button", { name: "Tuesday, September 29" });
     expect(within(today).getByTestId("month-routines")).toHaveTextContent("0/1");
-    // Today has a full cobalt edge (H4).
+    // Today has a full cobalt edge.
     expect(today).toHaveClass("border-sealed");
-    // A day outside the month recedes by color, not opacity, and shows no counts (H5).
+    // A day outside the month recedes by color, not opacity, and shows no counts.
     const outside = screen.getByRole("button", { name: "Thursday, October 1" });
     expect(outside).toHaveAttribute("data-outside");
     expect(outside).toHaveClass("border-line-soft");

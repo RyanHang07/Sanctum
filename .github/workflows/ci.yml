@@ -28,6 +28,8 @@ jobs:
       - run: npm ci --prefix partner
       - run: npm run typecheck
       - run: npm test
+      # The window bundle: what loads before the first paint stays in budget, and the mock backend never ships.
+      - run: node scripts/bundle-check.mjs
       # End-to-end: the window on the mock backend, in the runner's own Edge (no browser download).
       - run: npx playwright test
       # No keys in CI: Calendar and accounts build as "not set up", which is a supported mode.

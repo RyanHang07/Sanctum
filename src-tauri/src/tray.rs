@@ -1,4 +1,4 @@
-//! System tray (SPEC 4.0.1). Left click toggles the tray panel window, right click opens the
+//! System tray. Left click toggles the tray panel window, right click opens the
 //! native menu. Quit is disabled while sealed. While sealed, the keyhole breathes
 //! (LogoMotion.dc.html, "Sealed idle pulse", 3.2 s loop).
 //! v0.3: on a light taskbar the mark is drawn in the dark ink of design/logo's light-background
@@ -32,7 +32,7 @@ fn build_menu(app: &AppHandle, sealed: bool) -> tauri::Result<Menu<tauri::Wry>> 
     };
     let sep = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", !sealed, None::<&str>)?;
-    // Quiet hours (v0.1): pause for 15 minutes with a reason, or end the pause.
+    // Quiet hours: pause for 15 minutes with a reason, or end the pause.
     let (quiet_on, quiet_paused) = app.state::<Shared>().engine.quiet_menu();
     if !sealed && (quiet_on || quiet_paused) {
         let quiet = if quiet_on {
@@ -187,7 +187,7 @@ pub fn breath(frame: usize, frames: usize) -> f32 {
 const TASKBAR_EVERY: usize = 25;
 
 /// Animates the tray icon while sealed and restores it when the seal ends; follows the
-/// taskbar's light or dark (v0.3) and the selected theme accent.
+/// taskbar's light or dark and the selected theme accent.
 pub fn spawn_pulse(app: AppHandle) {
     std::thread::Builder::new()
         .name("sanctum-tray-pulse".into())
@@ -246,20 +246,20 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .menu(&build_menu(app, false)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
-            "open" => crate::show_main_window(app),
+            "open" => crate::window::show_main_window(app),
             "enter-focus" => {
-                crate::show_main_window(app);
+                crate::window::show_main_window(app);
                 let _ = app.emit("sanctum://enter-focus", ());
             }
-            "compact" => crate::show_compact_window(app),
+            "compact" => crate::window::show_compact_window(app),
             "quiet-pause" => {
-                crate::show_main_window(app);
+                crate::window::show_main_window(app);
                 let _ = app.emit(crate::engine::EV_QUIET_PAUSE, ());
             }
             "quiet-resume" => {
                 let _ = crate::engine::quiet_resume(app.state::<Shared>());
             }
-            "quit" => crate::quit_via_window(app),
+            "quit" => crate::window::quit_via_window(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

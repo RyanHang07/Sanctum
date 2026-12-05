@@ -1,4 +1,4 @@
-// Pending (v0.1): things for this week or next with no day yet, plus anything still open from
+// Pending: things for this week or next with no day yet, plus anything still open from
 // before. Shown on Home (a tab under Today), in Week (a strip, or the eighth box in two rows), and
 // in List. Not in Month or Routines. Drag an item onto a day to give it one; drop one here to park it.
 

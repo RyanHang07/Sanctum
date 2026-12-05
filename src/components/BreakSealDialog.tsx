@@ -8,7 +8,7 @@ import type { LadderView } from "../lib/types";
 import { HEADLINE } from "../pages/headlines";
 import { useStore } from "../state/store";
 
-// Break the seal (SPEC 4.5, design/screens/Unlock.dc.html): the ladder, one level at a time.
+// Break the seal (design/screens/Unlock.dc.html): the ladder, one level at a time.
 // Rust holds the state; this dialog shows it and polls while something is running.
 
 export const MIN_REASON = 50;
@@ -105,24 +105,25 @@ function Result() {
   );
 }
 
-function Emergency({ v, onError }: { v: LadderView; onError: (e: string) => void }) {
-  const [open, setOpen] = useState(false);
+/** The footer's quiet way out: the link that opens the emergency form, or when it's back. */
+function EmergencyLink({ v, onOpen }: { v: LadderView; onOpen: () => void }) {
+  if (v.emergencyNextAt) {
+    // Once a day: it comes back at midnight. It may wrap inside its own box; the buttons never do.
+    return <span className="min-w-0 text-meta leading-snug text-muted">Emergency unlock back at midnight</span>;
+  }
+  return (
+    <Button variant="quiet" size="sm" className="whitespace-nowrap" onClick={onOpen}>
+      Emergency unlock
+    </Button>
+  );
+}
+
+function EmergencyForm({ v, onError }: { v: LadderView; onError: (e: string) => void }) {
   const [why, setWhy] = useState("");
   const setResult = useStore((s) => s.setUnlockResult);
   const close = useStore((s) => s.closeEndEarly);
   // Enter and the button can both fire: one unlock at a time.
   const busy = useRef(false);
-  if (v.emergencyNextAt) {
-    // Once a day: it comes back at midnight.
-    return <span className="text-meta text-muted">Emergency unlock back at midnight</span>;
-  }
-  if (!open) {
-    return (
-      <Button variant="quiet" size="sm" onClick={() => setOpen(true)}>
-        Emergency unlock
-      </Button>
-    );
-  }
   const go = async () => {
     if (busy.current || !why.trim()) return;
     busy.current = true;
@@ -136,10 +137,10 @@ function Emergency({ v, onError }: { v: LadderView; onError: (e: string) => void
       busy.current = false;
     }
   };
-  // Its own line in the footer (basis-full), so the reason box keeps a usable width beside
-  // "Use it" instead of being crushed by the ladder's buttons in a narrow window.
+  // Its own line above the footer's buttons, so the reason box keeps a usable width beside
+  // "Use it" instead of being crushed by the ladder's buttons.
   return (
-    <span className="flex min-w-0 basis-full items-center gap-2">
+    <span className="flex min-w-0 items-center gap-2">
       <input
         autoFocus
         aria-label="What's the emergency"
@@ -149,7 +150,7 @@ function Emergency({ v, onError }: { v: LadderView; onError: (e: string) => void
         onKeyDown={(e) => e.key === "Enter" && void go()}
         className="h-control-sm min-w-0 grow rounded-control border border-line-input bg-raised px-2 text-meta text-text placeholder:text-muted focus:border-broken"
       />
-      <Button variant="ghost" size="sm" disabled={!why.trim()} onClick={() => void go()}>
+      <Button variant="ghost" size="sm" className="whitespace-nowrap" disabled={!why.trim()} onClick={() => void go()}>
         Use it
       </Button>
     </span>
@@ -168,6 +169,8 @@ export function BreakSealDialog() {
   const [pollError, setPollError] = useState<string | null>(null);
   /** Bumped by "Try again" after the ladder failed to open. */
   const [attempt, setAttempt] = useState(0);
+  /** The emergency reason box is open (its own row above the footer's buttons). */
+  const [sos, setSos] = useState(false);
   const [, tick] = useState(0);
 
   const apply = useCallback(
@@ -217,6 +220,7 @@ export function BreakSealDialog() {
     setPollError(null);
     setError(null);
     setDraft("");
+    setSos(false);
     openFailed.current = false;
     void native.ladderOpen().then(
       (x) => {
@@ -268,6 +272,7 @@ export function BreakSealDialog() {
     setDraft("");
     setError(null);
     setPollError(null);
+    setSos(false);
     close();
   };
 
@@ -326,7 +331,7 @@ export function BreakSealDialog() {
       </>
     );
     action = (
-      <Button variant="ghost" disabled={n < MIN_REASON} onClick={() => run(() => native.ladderReason(draft))}>
+      <Button variant="ghost" size="sm" className="whitespace-nowrap" disabled={n < MIN_REASON} onClick={() => run(() => native.ladderReason(draft))}>
         Start the wait
       </Button>
     );
@@ -344,7 +349,7 @@ export function BreakSealDialog() {
       </>
     );
     action = (
-      <Button variant="ghost" disabled={left > 0} onClick={() => run(native.ladderContinue)}>
+      <Button variant="ghost" size="sm" className="whitespace-nowrap" disabled={left > 0} onClick={() => run(native.ladderContinue)}>
         Continue
       </Button>
     );
@@ -379,7 +384,7 @@ export function BreakSealDialog() {
       </>
     );
     action = (
-      <Button variant="ghost" disabled={!exact} onClick={() => run(() => native.ladderRetype(draft))}>
+      <Button variant="ghost" size="sm" className="whitespace-nowrap" disabled={!exact} onClick={() => run(() => native.ladderRetype(draft))}>
         Done
       </Button>
     );
@@ -413,7 +418,7 @@ export function BreakSealDialog() {
       </>
     );
     action = (
-      <Button variant="ghost" disabled={left > 0} onClick={() => run(native.ladderFinishSolo)}>
+      <Button variant="ghost" size="sm" className="whitespace-nowrap" disabled={left > 0} onClick={() => run(native.ladderFinishSolo)}>
         End the session
       </Button>
     );
@@ -437,8 +442,9 @@ export function BreakSealDialog() {
       </>
     );
     action = (
-      <Button variant="ghost" disabled={!!v.retryAt} onClick={() => run(native.ladderRequest)}>
-        {v.partner ? `Ask ${v.partner}` : "End the session"}
+      // A long partner name truncates (the full name is in the step above) so the row holds.
+      <Button variant="ghost" size="sm" className="max-w-[150px] whitespace-nowrap" disabled={!!v.retryAt} onClick={() => run(native.ladderRequest)}>
+        <span className="min-w-0 truncate">{v.partner ? `Ask ${v.partner}` : "End the session"}</span>
       </Button>
     );
   }
@@ -456,12 +462,16 @@ export function BreakSealDialog() {
         {body}
         {error || pollError ? <p className="m-0 text-meta text-broken-text">{error ?? pollError}</p> : null}
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-t border-line bg-panel-footer px-[18px] py-3">
-        <Emergency v={v} onError={say} />
-        {action}
-        <Button variant="primary" className="ml-auto shrink-0" onClick={stay}>
-          Never mind, stay sealed
-        </Button>
+      <div className="flex flex-col gap-2 border-t border-line bg-panel-footer px-[18px] py-3">
+        {sos && !v.emergencyNextAt ? <EmergencyForm v={v} onError={say} /> : null}
+        {/* One row in every step: Emergency unlock left, the step's action, the primary right. Never wraps. */}
+        <div data-testid="break-seal-actions" className="flex flex-nowrap items-center gap-2">
+          {sos && !v.emergencyNextAt ? null : <EmergencyLink v={v} onOpen={() => setSos(true)} />}
+          {action}
+          <Button variant="primary" className="ml-auto shrink-0 whitespace-nowrap" onClick={stay}>
+            Never mind, stay sealed
+          </Button>
+        </div>
       </div>
     </Dialog>
   );

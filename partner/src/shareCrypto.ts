@@ -1,4 +1,4 @@
-// COPY of src/lib/shareCrypto.ts (keep them the same). End-to-end encryption for shared notes (v0.2). The app encrypts; the partner site's
+// COPY of src/lib/shareCrypto.ts (keep them the same). End-to-end encryption for shared notes. The app encrypts; the partner site's
 // /n/<token>#<key> page decrypts (partner/src/shareCrypto.ts is a copy of this file: keep them
 // the same). The key is 32 random bytes, written base64url into the link's #fragment, which a
 // browser never sends to any server. AES-256-GCM with a fresh 12-byte IV per message:

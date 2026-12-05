@@ -1,7 +1,7 @@
-//! The sync vault (docs/decisions/2026-12-01-cross-device-sync.md, phase 2): one random key per
+//! The sync vault (docs/decisions/2026-12-01-cross-device-sync.md): one random key per
 //! account that encrypts everything sync puts on the server, so Supabase only ever holds
-//! ciphertext. The key lives in Windows Credential Manager on each PC that syncs, and a copy
-//! wrapped by the recovery key sits on the server for the day no PC is left.
+//! ciphertext. The key lives in Windows Credential Manager on each device that syncs, and a copy
+//! wrapped by the recovery key sits on the server for the day no device is left.
 
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
@@ -138,9 +138,9 @@ pub fn to_key(bytes: &[u8]) -> Option<Key> {
     Some(Zeroizing::new(arr))
 }
 
-// --- This PC's copy ---
+// --- This device's copy ---
 
-/// What Credential Manager holds: the account it belongs to, the key's epoch (raised when a PC
+/// What Credential Manager holds: the account it belongs to, the key's epoch (raised when a device
 /// is removed, phase 3), and the key.
 #[derive(Clone)]
 pub struct Stored {
@@ -165,13 +165,13 @@ pub fn save(s: &Stored) -> Result<(), String> {
     crate::gcal::secret::save_to(TARGET, &encode(s))
 }
 
-/// This PC's vault key, if it syncs for `user_id`. A key left from another account is ignored.
+/// This device's vault key, if it syncs for `user_id`. A key left from another account is ignored.
 pub fn load(user_id: &str) -> Option<Stored> {
     let raw = Zeroizing::new(crate::gcal::secret::load_from(TARGET)?);
     decode(&raw).filter(|s| s.user_id == user_id)
 }
 
-/// The account this PC's vault key belongs to, whichever is signed in now.
+/// The account this device's vault key belongs to, whichever is signed in now.
 pub fn owner() -> Option<String> {
     let raw = Zeroizing::new(crate::gcal::secret::load_from(TARGET)?);
     decode(&raw).map(|s| s.user_id)
@@ -182,7 +182,7 @@ pub fn forget() {
 }
 
 /// A new vault key and its recovery key, kept here from before the account's vault is created
-/// until turning sync on finishes, so a failure partway never loses either (review C2).
+/// until turning sync on finishes, so a failure partway never loses either.
 pub struct Pending {
     pub stored: Stored,
     pub recovery_key: String,
@@ -205,11 +205,11 @@ pub fn forget_pending() {
     crate::gcal::secret::clear_at(PENDING_TARGET);
 }
 
-// --- Key pairs (phase 3, Slice D) ---
+// --- Key pairs ---
 //
-// Removing a PC moves the account to a new vault key. Each PC that stays gets the new key wrapped
+// Removing a device moves the account to a new vault key. Each device that stays gets the new key wrapped
 // to its own X25519 public key; the recovery key has a public key too (derived from it), so any
-// PC can wrap to it without knowing it.
+// device can wrap to it without knowing it.
 
 const DEVICE_TARGET: &str = if cfg!(debug_assertions) { "Sanctum/device-key-dev" } else { "Sanctum/device-key" };
 const RECOVERY_X: &str = "sanctum recovery x25519 v1";
@@ -240,7 +240,7 @@ fn wrap_key(shared: &[u8; 32], eph: &[u8; 32], to: &[u8; 32], bind: Option<&[u8;
 
 /// Seals `plain` so only the holder of `to`'s secret can open it. With `bind`, the opener must
 /// also hold that key (the vault key being replaced): the server, which holds neither, can't make
-/// a wrap a PC would accept.
+/// a wrap a device would accept.
 pub fn wrap_to(to: &[u8; 32], bind: Option<&[u8; 32]>, context: &[u8], plain: &[u8]) -> Result<Vec<u8>, String> {
     let eph = random_key();
     let eph_pub = public_of(&eph);
@@ -284,11 +284,11 @@ pub fn unwrap_recovery_any(wrapped: &[u8], recovery: &[u8; 32], user_id: &str, e
     to_key(&plain).ok_or_else(|| BROKEN.to_string())
 }
 
-/// This PC's X25519 secret, made the first time it's needed. Kept in Credential Manager beside
-/// the vault key, and kept when the vault key is forgotten (a removed PC that joins again).
+/// This device's X25519 secret, made the first time it's needed. Kept in Credential Manager beside
+/// the vault key, and kept when the vault key is forgotten (a removed device that joins again).
 pub fn device_secret() -> Result<Key, String> {
     // Only "there is none" makes a new one. A read that failed, or a damaged entry, is an error:
-    // a new key pair here would leave this PC out of the next removal (review 2026-12-02).
+    // a new key pair here would leave this device out of the next removal (review 2026-12-02).
     if let Some(raw) = crate::gcal::secret::read(DEVICE_TARGET)? {
         let raw = Zeroizing::new(raw);
         return unhex(&raw).and_then(|b| to_key(&b)).ok_or_else(|| "This device's key is damaged.".to_string());

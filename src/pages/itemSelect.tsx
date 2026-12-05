@@ -50,7 +50,6 @@ export function selectProps(item: AgendaItem, selected: boolean): SelectProps {
   };
 }
 
-/** The selected item, as a key. */
 export const useSelectedKey = () => useItemSelect((s) => s.key);
 
 /** Clears the selection on a click anywhere else, or Escape. */

@@ -54,6 +54,26 @@ describe("session lifecycle", () => {
     expect(useStore.getState().appState).toBe("sealed");
   });
 
+  it("break-seal footer: every button sits on one row that never wraps", async () => {
+    await sealed();
+    act(() => useStore.getState().openEndEarly());
+    render(<BreakSealDialog />);
+    await screen.findByRole("dialog", { name: "Break the seal" });
+    const row = screen.getByTestId("break-seal-actions");
+    expect(row).toHaveClass("flex-nowrap");
+    expect(row).not.toHaveClass("flex-wrap");
+    const names = within(row)
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    expect(names).toEqual(["Emergency unlock", "Start the wait", "Never mind, stay sealed"]);
+    for (const b of within(row).getAllByRole("button")) expect(b).toHaveClass("whitespace-nowrap");
+    // The emergency reason box gets its own line above, never squeezed into the row.
+    fireEvent.click(within(row).getByRole("button", { name: "Emergency unlock" }));
+    const box = screen.getByLabelText("What's the emergency");
+    expect(row).not.toContainElement(box);
+    expect(within(row).getAllByRole("button").map((b) => b.textContent)).toEqual(["Start the wait", "Never mind, stay sealed"]);
+  });
+
   it("break-seal ladder: reason and wait, retype, then solo it ends the session (no cooldown, v0.1.3)", async () => {
     await sealed();
     const t0 = Date.now();

@@ -76,7 +76,7 @@ describe("Onboarding", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sun" }));
     await next();
 
-    // Look (v0.3): following Windows, pick the theme for the mode it's in.
+    // Look: following Windows, pick the theme for the mode it's in.
     const look = screen.getByRole("radiogroup", { name: /^Theme in (dark|light) mode$/ });
     const first = within(look).getAllByRole("radio")[1]!;
     await act(async () => fireEvent.click(first));
@@ -84,6 +84,18 @@ describe("Onboarding", () => {
     expect(document.documentElement.dataset.theme).toBe(useTheme.getState().theme.id);
     await next();
 
+    // Calendar: the sub line names the focus design, not the stored tag, and a sample Week card
+    // shows a focus event sealing the first profile picked (Interview Prep, kept above).
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(ONBOARDING.calendar);
+    expect(screen.getByText(/focus profile in Week/)).not.toHaveTextContent("#focus");
+    expect(screen.queryByText(/#focus/)).toBeNull();
+    const sample = screen.getByTestId("sample-focus-event");
+    expect(sample).toHaveAttribute("aria-hidden", "true");
+    expect(sample.querySelector("[data-event-mark]")).not.toBeNull();
+    expect(sample).toHaveTextContent("Deep work");
+    expect(sample).toHaveTextContent("2:00p · Interview Prep");
+    expect(sample.className).not.toMatch(/border-l-|hover:/);
+    expect(within(sample).queryByRole("button")).toBeNull();
     // Calendar and Browser can be skipped.
     expect(screen.getByRole("button", { name: "Connect Google Calendar" })).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Skip" })));
@@ -128,6 +140,16 @@ describe("Onboarding", () => {
       expect(h.querySelector("em")).toBeNull();
       if (i < want.length - 1) await next();
     }
+  });
+
+  it("shows the sample focus event with the first profile that has work picked", async () => {
+    render(<Onboarding />);
+    await next();
+    // Clear Interview Prep, so Deep Work is the first profile Sanctum will make.
+    for (const box of screen.getAllByRole("checkbox")) if (box.getAttribute("aria-checked") === "true") fireEvent.click(box);
+    for (let i = 0; i < 4; i++) await next();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(ONBOARDING.calendar);
+    expect(screen.getByTestId("sample-focus-event")).toHaveTextContent("2:00p · Deep Work");
   });
 
   it("switches profiles with the shared segmented tabs, each tied to the work panel", async () => {

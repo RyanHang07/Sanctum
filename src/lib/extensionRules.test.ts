@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { allowedPage, bare, blockedSite, countdown, hostOf, keywordHit, netRules, sealedSummary, siteLabel } from "../../extension/rules.js";
 
-// The browser extension's matching (extension/rules.js, 4b).
+// The browser extension's matching (extension/rules.js).
 
 const rules = {
   sealed: true,

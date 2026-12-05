@@ -41,7 +41,7 @@ describe("the fold button when the sidebar can't open", () => {
     expect(button).toHaveAttribute("data-unavailable", "true");
     expect(button).toHaveAttribute("aria-hidden", "true");
     expect(button).toHaveClass("opacity-0");
-    // It fades without shrinking: a 28x28 target at every width (M12).
+    // It fades without shrinking: a 28x28 target at every width.
     expect(button).toHaveClass("h-7", "w-7");
     expect(button.className).not.toMatch(/scale-75/);
     act(() => resize(false));

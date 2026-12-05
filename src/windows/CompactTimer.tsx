@@ -4,10 +4,10 @@ import { clock, countdown } from "../lib/time";
 import { HEADLINE } from "../pages/headlines";
 import type { HeldStats, SessionView } from "../lib/types";
 
-// Compact focus timer (SPEC 4.0.1, design/screens/MiniTimer.dc.html): 300x58, always on top,
+// Compact focus timer (design/screens/MiniTimer.dc.html): 300x58, always on top,
 // draggable. Sealed color fills left to right with progress. Text/ring must stay readable
 // over both the sealed fill and the unfilled panel background across all themes.
-// Redesign (v0.4, S8): two layers of the same content, clipped at the fill's edge: `text` and
+// Two layers of the same content, clipped at the fill's edge: `text` and
 // `text-2` over the panel, `sealed-on` over the fill (no faded sub-line). Held is a crisp mark,
 // no glow (decided 2026-11-16): the ring closes in the on-accent color and the frame's edge
 // turns the second color. Motion is CSS only (motion spec 12); reduced motion drops the glide.

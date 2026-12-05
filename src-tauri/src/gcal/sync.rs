@@ -1,4 +1,4 @@
-//! The database side of Google Calendar sync (SPEC 4.3, 4.12): the outbox of local edits,
+//! The database side of Google Calendar sync: the outbox of local edits,
 //! the event bodies Sanctum writes, applying edits made in Google, and the event cache.
 //! Network calls live in mod.rs; everything here is testable offline.
 
@@ -16,9 +16,9 @@ pub const K_TZ: &str = "gcal_tz";
 pub const K_SYNC_TOKEN: &str = "gcal_sync_token";
 pub const K_RECONNECT: &str = "gcal_needs_reconnect";
 pub const K_LAST_SYNC: &str = "gcal_last_sync";
-/// Which Google account the links belong to. Synced under no switch, so every PC knows (3.5d).
+/// Which Google account the links belong to. Synced under no switch, so every device knows.
 pub const K_LINKS_ACCOUNT: &str = "gcal_links_account";
-/// When this PC last took the calendar lease, as the server stamped it (lease.rs). This PC's own.
+/// When this device last took the calendar lease, as the server stamped it (lease.rs). This device's own.
 pub const K_LEASE_TAKEN: &str = "gcal_lease_taken";
 
 pub const SANCTUM_SUMMARY: &str = "Sanctum";
@@ -211,7 +211,7 @@ pub fn backfill(conn: &Connection) -> rusqlite::Result<()> {
     queue_all(conn, &today, false)
 }
 
-/// Taking the calendar lease (lease.rs, 3.5d): everything the calendar should show from a week
+/// Taking the calendar lease (lease.rs): everything the calendar should show from a week
 /// back is pushed again, linked items without a time too (their events come down), since the
 /// last holder may have stopped with changes it hadn't sent. An item already right in Google
 /// is a patch that changes nothing.
@@ -323,8 +323,8 @@ fn span(d: &str, t: &str, minutes: Option<i64>, tz: &str) -> Option<(Value, Valu
     Some((json!({ "dateTime": wall(start), "timeZone": tz }), json!({ "dateTime": wall(end), "timeZone": tz })))
 }
 
-/// The private tag on an event Sanctum made: the item's sync id, the same on every PC, so a new
-/// lease holder can find an event whose link hasn't reached it yet (3.5d). A row from before
+/// The private tag on an event Sanctum made: the item's sync id, the same on every device, so a new
+/// lease holder can find an event whose link hasn't reached it yet. A row from before
 /// sync ids falls back to its local id. Older events keep the tag they were made with.
 fn tag(kind: &str, sync_id: Option<&str>, id: i64) -> String {
     match sync_id.filter(|s| !s.is_empty()) {
@@ -358,7 +358,7 @@ pub fn todo_body(t: &PushTodo, tz: &str) -> Option<Value> {
 }
 
 /// Links (or unlinks) a routine's event. False when the routine is gone: deleted while its
-/// event was being made, so nothing will ever delete that event but the caller (review F6).
+/// event was being made, so nothing will ever delete that event but the caller.
 pub fn set_routine_link(conn: &Connection, id: i64, event: Option<(&str, &str)>, start_date: Option<&str>) -> rusqlite::Result<bool> {
     let n = conn.execute(
         "UPDATE daily_goals SET gcal_event_id = ?1, gcal_etag = ?2, gcal_start_date = ?3 WHERE id = ?4",
@@ -374,7 +374,7 @@ pub fn set_todo_link(conn: &Connection, id: i64, event: Option<(&str, &str)>) ->
 }
 
 pub fn routine_done(conn: &Connection, id: i64, d: &str) -> rusqlite::Result<bool> {
-    // Done only at the day's full count: 1 of 2 sessions isn't a ✓ in Google (v0.3.3).
+    // Done only at the day's full count: 1 of 2 sessions isn't a ✓ in Google.
     conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM daily_goal_checks c JOIN daily_goals g ON g.id = c.goal_id
          WHERE c.goal_id = ?1 AND c.date = ?2 AND c.completed >= g.sessions_per_day)",
@@ -394,7 +394,7 @@ pub fn unlink_all(conn: &Connection) -> rusqlite::Result<()> {
     )
 }
 
-/// A PC that writes to Google records the account the links are for, if none is yet (3.5d).
+/// A device that writes to Google records the account the links are for, if none is yet.
 pub fn claim_links(conn: &Connection) -> rusqlite::Result<()> {
     let Some(mine) = db::get_setting(conn, K_ACCOUNT)? else { return Ok(()) };
     let links = db::get_setting(conn, K_LINKS_ACCOUNT)?.filter(|a| !a.trim().is_empty());
@@ -404,8 +404,8 @@ pub fn claim_links(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// A PC without the lease doesn't push: the holder hears of each change through sync and queues
-/// its own. Deletes stay a month, so an event still goes if this PC takes the lease before the
+/// A device without the lease doesn't push: the holder hears of each change through sync and queues
+/// its own. Deletes stay a month, so an event still goes if this device takes the lease before the
 /// holder pushed its delete.
 pub fn prune_reader(conn: &Connection, now: i64) -> rusqlite::Result<()> {
     conn.execute("DELETE FROM gcal_outbox WHERE kind <> 'delete' OR created_at < ?1", [now - 30 * 86_400_000])?;
@@ -916,7 +916,7 @@ mod tests {
 
     #[test]
     fn linking_an_item_deleted_meanwhile_says_so() {
-        // Review F6: the push then deletes the event it just made.
+        // The push then deletes the event it just made.
         let conn = fresh();
         let rent = todo(&conn, "Pay rent", "2026-11-30", Some("09:00"));
         let gym = routine(&conn, "Gym", 127, Some("07:00"));
@@ -1185,7 +1185,7 @@ mod tests {
         assert!(!apply_remote(&conn, &json!({ "id": "someone-elses", "summary": "x" })).unwrap());
     }
 
-    // --- The calendar lease (3.5d) ---
+    // --- The calendar lease ---
 
     fn sid(conn: &Connection, tbl: &str, id: i64) -> String {
         conn.query_row(&format!("SELECT sync_id FROM {tbl} WHERE id = ?1"), [id], |r| r.get(0)).unwrap()
@@ -1220,7 +1220,7 @@ mod tests {
         assert!(adopt(&conn, &series).unwrap());
         let pr = push_routine(&conn, r).unwrap().unwrap();
         assert_eq!((pr.event_id.as_deref(), pr.start_date.as_deref()), (Some("ev-gym"), Some("2026-10-05")));
-        // An old local-id tag means nothing on another PC; a day of a series, or a cancelled event, isn't adopted.
+        // An old local-id tag means nothing on another device; a day of a series, or a cancelled event, isn't adopted.
         let t2 = todo(&conn, "Old", "2026-10-02", Some("09:00"));
         assert!(!adopt(&conn, &json!({ "id": "ev-old", "etag": "x", "extendedProperties": tag("todo", &t2.to_string()) })).unwrap());
         assert!(!adopt(&conn, &json!({ "id": "ev-day", "etag": "x", "recurringEventId": "ev-gym", "extendedProperties": tag("todo", &sid(&conn, "todos", t2)) })).unwrap());

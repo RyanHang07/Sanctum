@@ -1,7 +1,8 @@
-//! The Break the seal dialog's commands (SPEC 4.5): drives `ladder::Ladder` for the running
+//! The Break the seal dialog's commands: drives `ladder::Ladder` for the running
 //! session, asks the partner through `cloud`, and ends the session when a level-3 path
 //! finishes. Rust holds the state, so closing the dialog or reloading the UI changes nothing.
 
+use crate::cmd::Text;
 use crate::ladder::{self, Ladder, Outcome, Third};
 use crate::engine::Locked;
 use crate::{cloud, db, engine, Shared};
@@ -14,13 +15,13 @@ use tauri::{AppHandle, Manager};
 const POLL_EVERY: Duration = Duration::from_secs(4);
 const EMERGENCY_KEY: &str = "emergency_used_at";
 /// Uptime when the emergency unlock was last used here (2026-11-17), so a clock set forward can't
-/// bring it back before midnight. Stays on this PC; `emergency_used_at` syncs, so one unlock a
-/// day counts across all your PCs (2026-12-01). Stored as `<used at>:<uptime>`, so a use on
-/// another PC never borrows this PC's uptime.
+/// bring it back before midnight. Stays on this device; `emergency_used_at` syncs, so one unlock a
+/// day counts across all your devices (2026-12-01). Stored as `<used at>:<uptime>`, so a use on
+/// another device never borrows this device's uptime.
 const EMERGENCY_UPTIME_KEY: &str = "emergency_used_uptime";
 
-/// This PC's uptime at `last_used`, if this PC recorded that use. A bare number (before
-/// 2026-12-01) belongs to the last use, since only this PC could have made it.
+/// This device's uptime at `last_used`, if this device recorded that use. A bare number (before
+/// 2026-12-01) belongs to the last use, since only this device could have made it.
 fn uptime_at(last_used: Option<i64>, stored: Option<&str>) -> Option<u64> {
     let last = last_used?;
     match stored?.split_once(':') {
@@ -202,7 +203,7 @@ pub async fn ladder_open(app: AppHandle) -> Result<LadderView, String> {
         poll(&app)
     })
     .await
-    .map_err(|e| e.to_string())?
+    .text()?
 }
 
 /// The current view, checking the partner's answer every few seconds while waiting.
@@ -248,20 +249,20 @@ fn poll(app: &AppHandle) -> Result<LadderView, String> {
 
 #[tauri::command]
 pub async fn ladder_view(app: AppHandle) -> Result<LadderView, String> {
-    tauri::async_runtime::spawn_blocking(move || poll(&app)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || poll(&app)).await.text()?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ladder_reason(app: AppHandle, reason: String) -> Result<LadderView, String> {
     Ok(with_ladder(&app, |u, now| u.ladder.give_reason(&reason, now))?.1)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ladder_continue(app: AppHandle) -> Result<LadderView, String> {
     Ok(with_ladder(&app, |u, now| u.ladder.finish_wait(now, seed()))?.1)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ladder_retype(app: AppHandle, text: String) -> Result<LadderView, String> {
     Ok(with_ladder(&app, |u, _| u.ladder.retype(&text))?.1)
 }
@@ -301,11 +302,11 @@ pub async fn ladder_request(app: AppHandle) -> Result<LadderView, String> {
         }
     })
     .await
-    .map_err(|e| e.to_string())?
+    .text()?
 }
 
 /// The solo cooldown ran out: the session ends.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ladder_finish_solo(app: AppHandle) -> Result<LadderView, String> {
     let ((session_id, reason), view) = with_ladder(&app, |u, now| {
         if u.ladder.solo_left(now) != Some(0) {
@@ -335,7 +336,7 @@ pub async fn ladder_cancel(app: AppHandle) -> Result<(), String> {
         Ok(())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .text()?
 }
 
 /// Leaving the window pauses the running wait; coming back resumes it.
@@ -358,7 +359,7 @@ pub fn returned_to_window(app: &AppHandle) {
 }
 
 /// Once a day: ends the session without the ladder. Not a broken seal; the partner hears.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn emergency_unlock(app: AppHandle, reason: String) -> Result<(), String> {
     let shared = app.state::<Shared>();
     let Some((session_id, now)) = shared.engine.session_clock() else { return Err("No session is running.".into()) };
@@ -389,9 +390,9 @@ mod tests {
     fn the_uptime_check_only_uses_this_pcs_own_record_of_the_use() {
         // Recorded here with the use it belongs to.
         assert_eq!(uptime_at(Some(500), Some("500:42")), Some(42));
-        // A newer use synced from another PC: this PC's uptime says nothing about it.
+        // A newer use synced from another device: this device's uptime says nothing about it.
         assert_eq!(uptime_at(Some(900), Some("500:42")), None);
-        // From before 2026-12-01: a bare number, always this PC's last use.
+        // From before 2026-12-01: a bare number, always this device's last use.
         assert_eq!(uptime_at(Some(500), Some("42")), Some(42));
         assert_eq!(uptime_at(None, Some("500:42")), None);
         assert_eq!(uptime_at(Some(500), None), None);

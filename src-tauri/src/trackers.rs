@@ -1,8 +1,9 @@
-//! Trackers and scheduled check-ins (SPEC 4.13). Trackers are fully custom: a number with a
+//! Trackers and scheduled check-ins. Trackers are fully custom: a number with a
 //! unit, a yes/no, a 1 to 10 scale, or a short text note. Check-ins ask for some of them at set
 //! times on set days; they queue while sealed and can pop up at startup if one was missed.
 //! Everything stays local.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use chrono::{DateTime, Datelike, Local, NaiveDate, NaiveTime};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -78,7 +79,7 @@ pub struct Checkin {
 
 type Result<T> = std::result::Result<T, String>;
 fn db<T>(r: rusqlite::Result<T>) -> Result<T> {
-    r.map_err(|e| e.to_string())
+    r.text()
 }
 
 pub fn list(conn: &Connection) -> rusqlite::Result<Vec<Tracker>> {
@@ -90,7 +91,7 @@ pub fn list(conn: &Connection) -> rusqlite::Result<Vec<Tracker>> {
 }
 
 fn get(conn: &Connection, id: i64) -> Result<Tracker> {
-    list(conn).map_err(|e| e.to_string())?.into_iter().find(|t| t.id == id).ok_or_else(|| "That tracker no longer exists.".into())
+    list(conn).text()?.into_iter().find(|t| t.id == id).ok_or_else(|| "That tracker no longer exists.".into())
 }
 
 /// Creates or updates a tracker. The kind is fixed once it has entries.
@@ -152,7 +153,7 @@ pub fn save(conn: &Connection, d: TrackerDraft, now: i64) -> Result<Tracker> {
 pub fn delete(conn: &Connection, id: i64) -> Result<()> {
     db(conn.execute("UPDATE daily_goals SET tracker_id = NULL, goal_amount = NULL WHERE tracker_id = ?1", [id]))?;
     db(conn.execute("DELETE FROM trackers WHERE id = ?1", [id]))?;
-    for mut c in list_checkins(conn).map_err(|e| e.to_string())? {
+    for mut c in list_checkins(conn).text()? {
         if c.tracker_ids.contains(&id) {
             c.tracker_ids.retain(|t| *t != id);
             db(conn.execute("UPDATE checkins SET tracker_ids = ?1 WHERE id = ?2", params![ids_json(&c.tracker_ids), c.id]))?;
@@ -214,7 +215,7 @@ pub fn log(conn: &mut Connection, items: &[NewEntry], source: &str, checkin: Opt
     if items.is_empty() {
         return Err("Nothing to log.".into());
     }
-    let trackers = list(conn).map_err(|e| e.to_string())?;
+    let trackers = list(conn).text()?;
     let tx = db(conn.transaction())?;
     let mut ids = Vec::new();
     for e in items {
@@ -227,7 +228,7 @@ pub fn log(conn: &mut Connection, items: &[NewEntry], source: &str, checkin: Opt
         ids.push(tx.last_insert_rowid());
     }
     db(tx.commit())?;
-    Ok(entries(conn, at, at + 1).map_err(|e| e.to_string())?.into_iter().filter(|e| ids.contains(&e.id)).collect())
+    Ok(entries(conn, at, at + 1).text()?.into_iter().filter(|e| ids.contains(&e.id)).collect())
 }
 
 pub fn delete_entry(conn: &Connection, id: i64) -> Result<()> {
@@ -267,7 +268,7 @@ pub fn save_checkin(conn: &Connection, c: Checkin) -> Result<Checkin> {
     if !(1..=127).contains(&c.days_mask) {
         return Err("Pick at least one day.".into());
     }
-    let known: Vec<i64> = list(conn).map_err(|e| e.to_string())?.iter().map(|t| t.id).collect();
+    let known: Vec<i64> = list(conn).text()?.iter().map(|t| t.id).collect();
     let mut ids: Vec<i64> = Vec::new();
     for id in c.tracker_ids {
         if known.contains(&id) && !ids.contains(&id) {
@@ -293,7 +294,7 @@ pub fn save_checkin(conn: &Connection, c: Checkin) -> Result<Checkin> {
         ))?;
         conn.last_insert_rowid()
     };
-    list_checkins(conn).map_err(|e| e.to_string())?.into_iter().find(|x| x.id == id).ok_or_else(|| "That check-in no longer exists.".into())
+    list_checkins(conn).text()?.into_iter().find(|x| x.id == id).ok_or_else(|| "That check-in no longer exists.".into())
 }
 
 pub fn delete_checkin(conn: &Connection, id: i64) -> Result<()> {
@@ -407,9 +408,9 @@ fn first_due(shared: &Shared) -> Option<Due> {
     due(&list, &handled, &snoozed, now, shared.checkins.booted_at, on_startup).into_iter().next()
 }
 
-/// Brings the window forward, always on top, for a check-in (SPEC 4.13).
+/// Brings the window forward, always on top, for a check-in.
 fn present(app: &AppHandle, due: &Due) {
-    crate::show_main_window(app);
+    crate::window::show_main_window(app);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.set_always_on_top(true);
     }
@@ -441,54 +442,54 @@ fn with<T>(shared: &Shared, f: impl FnOnce(&mut Connection) -> Result<T>) -> Res
     f(&mut conn)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_trackers(shared: TauriState<Shared>) -> Result<Vec<Tracker>> {
     with(&shared, |c| db(list(c)))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_tracker(shared: TauriState<Shared>, draft: TrackerDraft) -> Result<Tracker> {
     with(&shared, |c| save(c, draft, now_ms()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_tracker(shared: TauriState<Shared>, id: i64) -> Result<()> {
     with(&shared, |c| delete(c, id))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn tracker_entries(shared: TauriState<Shared>, from: i64, to: i64) -> Result<Vec<Entry>> {
     with(&shared, |c| db(entries(c, from, to)))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn log_entries(shared: TauriState<Shared>, items: Vec<NewEntry>, checkin_id: Option<i64>) -> Result<Vec<Entry>> {
     let source = if checkin_id.is_some() { "checkin" } else { "manual" };
     with(&shared, |c| log(c, &items, source, checkin_id, now_ms()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_tracker_entry(shared: TauriState<Shared>, id: i64) -> Result<()> {
     with(&shared, |c| delete_entry(c, id))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_checkins_cmd(shared: TauriState<Shared>) -> Result<Vec<Checkin>> {
     with(&shared, |c| db(list_checkins(c)))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_checkin_cmd(shared: TauriState<Shared>, checkin: Checkin) -> Result<Checkin> {
     with(&shared, |c| save_checkin(c, checkin))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_checkin_cmd(shared: TauriState<Shared>, id: i64) -> Result<()> {
     with(&shared, |c| delete_checkin(c, id))
 }
 
 /// The check-in to show now, if any. The window asks on startup and after a seal ends.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn checkin_pending(app: AppHandle, shared: TauriState<Shared>) -> Option<Due> {
     let d = first_due(&shared)?;
     *shared.checkins.showing.locked() = Some(d.checkin_id);
@@ -499,7 +500,7 @@ pub fn checkin_pending(app: AppHandle, shared: TauriState<Shared>) -> Option<Due
 }
 
 /// Closes a check-in: "logged" or "skipped" (done for today) or "snoozed" (back in 15 min).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn checkin_answer(app: AppHandle, shared: TauriState<Shared>, id: i64, date: String, outcome: String) -> Result<()> {
     match outcome.as_str() {
         "logged" | "skipped" => with(&shared, |c| mark(c, id, &date, &outcome, now_ms()))?,
@@ -523,7 +524,7 @@ pub struct NextCheckin {
     pub time: String,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn next_checkin(shared: TauriState<Shared>) -> Result<Option<NextCheckin>> {
     with(&shared, |c| {
         let now = Local::now();

@@ -9,11 +9,11 @@ import { TABS } from "../state/appState";
 import { errorText, native } from "../lib/native";
 import { guessDistraction } from "../lib/rules";
 import { todayKey } from "../lib/planner";
-import { useTheme } from "../state/theme";
-import { THEMES } from "../theme/themes";
+import { useTheme, useThemes } from "../state/theme";
+import { currentThemes } from "../theme/core";
 import { ExitFade } from "../lib/exitFade";
 
-// Command bar (SPEC 4.0, Ctrl K): jump anywhere, enter focus with any profile, and act on what
+// Command bar (Ctrl K): jump anywhere, enter focus with any profile, and act on what
 // you typed (add it as a task for today, or flag it as a distraction). Arrow keys and Enter.
 
 export interface Command {
@@ -67,14 +67,14 @@ export function commandsFor(query: string): Command[] {
   });
   out.push({ id: "sidebar", group: "App", label: s.settings.sidebarCollapsed ? "Expand the sidebar" : "Collapse the sidebar", hint: "Ctrl B", run: () => s.toggleSidebar() });
   if (!sealed) out.push({ id: "onboarding", group: "App", label: "Run setup again", run: () => s.openOnboarding() });
-  // Your Data (v0.1): the same as Setup › Your Data, one keystroke away.
+  // Your Data: the same as Setup › Your Data, one keystroke away.
   const saved = (lead: string) => (f: { name: string }) => s.showNotice({ lead, rest: f.name });
   const failed = (e: unknown) => s.showNotice({ lead: errorText(e) });
   out.push({ id: "backup", group: "App", label: "Back up now", run: () => native.backupCreate().then(saved("Backed up."), failed) });
   out.push({ id: "export-json", group: "App", label: "Export data as JSON", run: () => native.exportData("json").then(saved("Exported."), failed) });
   out.push({ id: "export-csv", group: "App", label: "Export data as CSV", run: () => native.exportData("csv").then(saved("Exported."), failed) });
 
-  // Themes (v0.3): light or dark in one keystroke; each theme by name once you type.
+  // Themes: light or dark in one keystroke; each theme by name once you type.
   const th = useTheme.getState();
   const other = th.theme.scheme === "dark" ? "light" : "dark";
   out.push({
@@ -90,7 +90,7 @@ export function commandsFor(query: string): Command[] {
   if (q)
     // Following Windows, only themes for the mode it's in now, as Setup › Appearance lists them
     // (2026-11-17): a theme for the other mode would change nothing you could see.
-    for (const t of THEMES.filter((t) => !th.prefs.follow || t.scheme === th.theme.scheme))
+    for (const t of currentThemes().filter((t) => !th.prefs.follow || t.scheme === th.theme.scheme))
       out.push({ id: `theme:${t.id}`, group: "Appearance", label: `Theme: ${t.name}`, hint: t.id === th.theme.id ? "Now" : undefined, run: () => th.pick(t.id) });
   const matched = q ? out.filter((c) => c.label.toLowerCase().includes(q) || c.group.toLowerCase().includes(q)) : out;
   // Notes whose title or text match, when you've typed something.
@@ -144,9 +144,11 @@ export function CommandBar() {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  // The theme catalog loads when the bar first opens; its themes list once you type.
+  const themes = useThemes(open);
   // Recomputed per keystroke; reads the stores directly.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const commands = useMemo(() => (open ? commandsFor(query) : []), [open, query]);
+  const commands = useMemo(() => (open ? commandsFor(query) : []), [open, query, themes]);
 
   useEffect(() => {
     if (open) {

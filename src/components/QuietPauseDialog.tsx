@@ -8,7 +8,7 @@ import { useStore } from "../state/store";
 import { HEADLINE } from "../pages/headlines";
 
 /**
- * Pausing quiet hours (v0.1): fifteen minutes, with a reason. No ladder and no partner; the
+ * Pausing quiet hours: fifteen minutes, with a reason. No ladder and no partner; the
  * reason is kept for your own review. Opened from the tray or the quiet overlay.
  */
 export function QuietPauseDialog() {

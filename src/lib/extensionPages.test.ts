@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-// The extension's popup and sealed-site page in the redesign's roles (v0.4, S8): each page is
+// The extension's popup and sealed-site page in the redesign's roles: each page is
 // loaded from its real HTML, its script run against a stand-in chrome, and its CSS read for the
 // roles it uses.
 

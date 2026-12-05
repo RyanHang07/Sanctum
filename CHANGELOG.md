@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.5.1 (2026-12-05)
+
+- **The window no longer freezes.** Sanctum could stop responding for seconds while sync or a watcher held its data, and in a rare case for good. Everything the window asks for now runs off the window's own thread, and sync and the blockers hold your data only briefly.
+- **Lighter in the background.** While a seal or quiet hours run, Sanctum scans running apps far less often. Pause mode stops reading its list every second. Sync waits instead of retrying every 5 seconds when it needs you, and syncs at most every 30 seconds when you switch back to the window.
+- **Faster to open.** Each window loads less than half the code it did; pages and the theme list load when you open them.
+- **Two blocking gaps closed.** A seal starting the same moment quiet hours begin or end keeps its blocking, and Pause mode catches apps opened since its last check.
+- **Setup shows a focus event as Week does.** The calendar step shows an event with its focus profile instead of naming a tag.
+- **Break the seal fits on one line.** Its buttons no longer wrap onto a second row.
+- Behind the scenes: the code is split into smaller parts with tests that keep files from growing past 800 lines and keep every command off the window's thread.
+
 ## v0.5.0 (2026-12-03)
 
 - **Sync between your devices.** Sanctum can keep your profiles, distractions, tasks, routines, trackers, notes, journal, history, stats and settings the same on every device you use. It's optional and needs a Sanctum account. Turn it on in Setup › My Account, save the recovery key it shows once, and join from another device with a 6-digit code. Joining backs up that device's data first, then replaces it with your synced data.

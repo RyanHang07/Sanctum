@@ -2,9 +2,9 @@
 //!
 //! One description of what syncs ([`TABLES`], [`SYNCED_SETTINGS`]), and the triggers built from it
 //! that record each change to a synced row in `sync_changes`. The triggers record only while
-//! `sync_control.enabled` is on (sync turned on in My Account); `live.rs` sends what they record.
+//! `sync_control.enabled` is on (sync turned on in My Account); `live` sends what they record.
 //!
-//! Local INTEGER ids never leave this PC. A row is known everywhere by its `sync_id` (rows that
+//! Local INTEGER ids never leave this device. A row is known everywhere by its `sync_id` (rows that
 //! could be created twice with nothing to tell them apart) or by its natural key (rows that are
 //! the same thing wherever they're made: a routine's check for a day, a distraction, a setting).
 //! References to other rows are written into the log as those keys, at the moment of the change.
@@ -32,7 +32,7 @@ pub enum Category {
     /// How Sanctum closes, shrinks while focusing, and Do not disturb.
     Behavior,
     /// Safeguards and who you are, under no switch: the emergency unlock (one a day across your
-    /// PCs), the partner's weekly email, your name, onboarding, and the switches themselves.
+    /// devices), the partner's weekly email, your name, onboarding, and the switches themselves.
     Always,
 }
 
@@ -61,8 +61,8 @@ impl Category {
 }
 
 /// Each switch is its own setting, "sync_off_<id>", '1' while that category is off for the whole
-/// account. Synced, under no switch; one per category, so two PCs flipping different switches
-/// at once both count (review G1).
+/// account. Synced, under no switch; one per category, so two devices flipping different switches
+/// at once both count.
 pub const K_OFF_PREFIX: &str = "sync_off_";
 
 pub fn off_key(c: Category) -> String {
@@ -104,7 +104,7 @@ pub fn category_of(tbl: &str, row_key: &str) -> Option<Category> {
     synced_table(tbl).map(|s| s.category)
 }
 
-/// How a synced row is known on every PC.
+/// How a synced row is known on every device.
 #[derive(Clone, Copy, Debug)]
 pub enum Key {
     /// A random `sync_id` column, filled on insert.
@@ -128,22 +128,22 @@ pub enum Ref {
 pub struct Synced {
     pub category: Category,
     pub key: Key,
-    /// Columns that never sync (this PC's state), besides `id`, `sync_id` and `device_id`.
+    /// Columns that never sync (this device's state), besides `id`, `sync_id` and `device_id`.
     pub skip: &'static [&'static str],
     pub refs: &'static [(&'static str, Ref)],
     /// Only rows matching this (over `{r}`, the row) sync. A row that comes to match is sent whole.
     pub only: Option<&'static str>,
     /// Recorded by triggers. Off for activity: its open row changes every 2 s, so closed rows are
-    /// sent in batches instead (phase 1.5).
+    /// sent in batches instead.
     pub triggers: bool,
-    /// The row records which PC it happened on (`device_id`, filled on insert).
+    /// The row records which device it happened on (`device_id`, filled on insert).
     pub device: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub enum Class {
     Sync(Synced),
-    /// This PC only.
+    /// This device only.
     Local,
     /// Rebuilt here from elsewhere (the Google Calendar cache).
     Derived,
@@ -190,7 +190,7 @@ pub const TABLES: &[(&str, Class)] = &[
     (
         "daily_goals",
         Class::Sync(Synced {
-            // Google links sync (3.5d): whichever PC holds the calendar lease carries on from them.
+            // Google links sync: whichever device holds the calendar lease carries on from them.
             refs: &[("profile_id", Ref::Row("profiles")), ("tracker_id", Ref::Row("trackers"))],
             ..synced(Category::Focus, Key::SyncId)
         }),
@@ -203,7 +203,7 @@ pub const TABLES: &[(&str, Class)] = &[
         "todos",
         Class::Sync(Synced {
             // `parked_session` tags a thought with the seal it was parked from, for that seal's
-            // own screen on the PC running it; that seal doesn't sync until it ends, and History
+            // own screen on the device running it; that seal doesn't sync until it ends, and History
             // can be off while tasks sync (2026-12-02), so the tag stays here.
             skip: &["parked_session"],
             refs: &[("profile_id", Ref::Row("profiles"))],
@@ -223,7 +223,7 @@ pub const TABLES: &[(&str, Class)] = &[
         "checkin_log",
         Class::Sync(Synced { refs: &[("checkin_id", Ref::Row("checkins"))], ..synced(Category::Focus, Key::Natural(&["checkin_id", "date"])) }),
     ),
-    // `noteimg:<id>` inside `doc` is rewritten to the image's sha when changes are sent (phase 3).
+    // `noteimg:<id>` inside `doc` is rewritten to the image's sha when changes are sent.
     ("notes", Class::Sync(Synced { skip: &["share_token", "share_expires_at", "share_key", "share_images"], ..synced(Category::Notes, Key::SyncId) })),
     ("note_images", Class::Sync(synced(Category::Notes, Key::Natural(&["sha"])))),
     ("journal_days", Class::Sync(synced(Category::Journal, Key::Natural(&["date"])))),
@@ -231,7 +231,7 @@ pub const TABLES: &[(&str, Class)] = &[
     (
         "sessions",
         Class::Sync(Synced {
-            // Only ended sessions sync: an unfinished one is this PC's seal, and another PC must
+            // Only ended sessions sync: an unfinished one is this device's seal, and another device must
             // never resume it (session.rs unended_row, guard.rs open_session).
             skip: &["last_seen_at", "last_seen_uptime"],
             refs: &[("profile_id", Ref::Row("profiles")), ("task_id", Ref::Task)],
@@ -253,7 +253,7 @@ pub const TABLES: &[(&str, Class)] = &[
         "idle_periods",
         Class::Sync(Synced {
             refs: &[("session_id", Ref::Row("sessions"))],
-            // An idle stretch still going is this PC's own; it goes once it ends.
+            // An idle stretch still going is this device's own; it goes once it ends.
             only: Some("{r}.ended_at IS NOT NULL"),
             triggers: false,
             device: true,
@@ -281,7 +281,7 @@ pub const TABLES: &[(&str, Class)] = &[
     ("sync_paused", Class::Internal),
 ];
 
-/// Settings that sync, each with its category. Any other key stays on this PC: window and
+/// Settings that sync, each with its category. Any other key stays on this device: window and
 /// startup state, the guard, Google and partner state, `device_id`, and internal flags.
 pub const SYNCED_SETTINGS: &[(&str, Category)] = &[
     ("daily_goal_min", Category::Goals),
@@ -315,7 +315,7 @@ pub const SYNCED_SETTINGS: &[(&str, Category)] = &[
     ("dnd_on_quiet", Category::Behavior),
     ("close_action", Category::Behavior),
     ("compact_on_focus", Category::Behavior),
-    // Under no switch: one emergency unlock a day across all your PCs (2026-12-01; its uptime
+    // Under no switch: one emergency unlock a day across all your devices (2026-12-01; its uptime
     // stays local), one weekly email to the partner, and the switches themselves.
     ("emergency_used_at", Category::Always),
     ("partner_weekly_summary", Category::Always),
@@ -329,7 +329,7 @@ pub const SYNCED_SETTINGS: &[(&str, Category)] = &[
     ("sync_off_goals", Category::Always),
     ("sync_off_appearance", Category::Always),
     ("sync_off_behavior", Category::Always),
-    // Which Google account the links belong to (3.5d): a PC on another account never writes.
+    // Which Google account the links belong to: a device on another account never writes.
     ("gcal_links_account", Category::Always),
 ];
 
@@ -352,13 +352,13 @@ pub(crate) fn synced_table(table: &str) -> Option<Synced> {
     }
 }
 
-/// This PC's id (the migration makes it; Start over and Restore carry it).
+/// This device's id (the migration makes it; Start over and Restore carry it).
 pub const K_DEVICE: &str = "device_id";
 
-/// SQL for this PC's id, usable from any connection (the guard's too).
+/// SQL for this device's id, usable from any connection (the guard's too).
 pub const THIS_DEVICE: &str = "(SELECT value FROM settings WHERE key = 'device_id')";
 
-/// Moves this PC's clock on for a write made now, in SQL, as `live::tick` does (review A2): the
+/// Moves this device's clock on for a write made now, in SQL, as `live::tick` does: the
 /// wall time, or the last clock's plus one on its counter when that is ahead.
 fn tick_sql(cond: &str) -> String {
     format!(
@@ -375,8 +375,8 @@ INSERT INTO sync_changes (tbl, row_key, op, fields, at, hlc) SELECT '{table}', {
     )
 }
 
-/// Logs a row whole, as an insert made here now, even while applying another PC's changes:
-/// a row this PC keeps against an older delete from another PC goes back to it (review A1).
+/// Logs a row whole, as an insert made here now, even while applying another device's changes:
+/// a row this device keeps against an older delete from another device goes back to it.
 pub(crate) fn relog_whole(conn: &Connection, table: &str, rowid: i64) -> rusqlite::Result<()> {
     let Some(s) = synced_table(table) else { return Ok(()) };
     if !s.triggers {
@@ -516,7 +516,7 @@ fn triggers_for(conn: &Connection, table: &str, s: &Synced) -> rusqlite::Result<
     }
     if !s.triggers {
         // Sent in batches: any edit here (a reclassify, the open row growing) marks the row to
-        // go again. Rows written while applying another PC's changes stay as they arrive.
+        // go again. Rows written while applying another device's changes stay as they arrive.
         let watched: Vec<&str> = cols.iter().map(|(c, _)| c.as_str()).filter(|c| *c != "device_id").collect();
         out.push(format!(
             "CREATE TRIGGER {} AFTER UPDATE OF {} ON {table} WHEN (SELECT applying = 0 FROM sync_control WHERE id = 1) BEGIN\n\
@@ -562,7 +562,7 @@ pub fn install(conn: &Connection) -> rusqlite::Result<()> {
         tx.execute_batch(&format!("DROP TRIGGER IF EXISTS \"{name}\""))?;
     }
     // Nothing is applying while the database opens: a crash inside `unrecorded` mustn't leave
-    // recording off for good (review A4).
+    // recording off for good.
     tx.execute("UPDATE sync_control SET applying = 0 WHERE id = 1", [])?;
     for (table, class) in TABLES {
         if let Class::Sync(s) = class {
@@ -584,7 +584,7 @@ pub struct Unsent {
 }
 
 /// Up to `limit` rows of `table` waiting to go, oldest first. `open` is the tracker's open activity
-/// row, which grows every reading and goes once it closes. Rows from another PC go too, but only
+/// row, which grows every reading and goes once it closes. Rows from another device go too, but only
 /// after an edit here (a reclassify).
 pub fn unsent(conn: &Connection, table: &str, open: Option<i64>, limit: usize) -> rusqlite::Result<Vec<Unsent>> {
     let Some(s) = synced_table(table).filter(|s| !s.triggers) else {
@@ -624,7 +624,7 @@ pub fn mark_sent(conn: &Connection, table: &str, sent: &[Unsent]) -> rusqlite::R
     tx.commit()
 }
 
-/// One change to a synced row, as recorded here or arriving from another PC.
+/// One change to a synced row, as recorded here or arriving from another device.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Change {
     pub tbl: String,
@@ -633,11 +633,11 @@ pub struct Change {
     pub fields: Option<String>,
 }
 
-/// What a change from another PC would loosen here, so it waits (SPEC 6: settings that loosen
+/// What a change from another device would loosen here, so it waits (settings that loosen
 /// blocking are locked during sessions).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hold {
-    /// Loosens a seal: waits while this PC is sealed.
+    /// Loosens a seal: waits while this device is sealed.
     Seal,
     /// Loosens the Distractions list, which seals and quiet windows both block: waits while
     /// either is on.
@@ -663,7 +663,7 @@ impl Hold {
     }
 }
 
-/// Whether a change from another PC would loosen blocking here. Tightening (a new distraction,
+/// Whether a change from another device would loosen blocking here. Tightening (a new distraction,
 /// a new rule, an emergency unlock used elsewhere) never waits.
 pub fn loosens(c: &Change) -> Option<Hold> {
     let setting = || {
@@ -680,11 +680,11 @@ pub fn loosens(c: &Change) -> Option<Hold> {
     }
 }
 
-/// Lets a change from another PC through now, or holds it. Anything after a held change to the
+/// Lets a change from another device through now, or holds it. Anything after a held change to the
 /// same row waits behind it, so the row's changes still land in order.
 pub fn gate(conn: &Connection, c: &Change, hlc: &str, sealed: bool, quiet_on: bool, now: i64) -> rusqlite::Result<bool> {
-    // A batch is read again until it settles (live.rs). A change already waiting here stays
-    // one entry, not one per read (sandbox test 3.8, 2026-12-03).
+    // A batch is read again until it settles (live/). A change already waiting here stays
+    // one entry, not one per read.
     let waiting: bool = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM sync_held WHERE tbl = ?1 AND row_key IS ?2 AND op = ?3 AND hlc IS ?4 AND fields IS ?5)",
         rusqlite::params![c.tbl, c.row_key, c.op, hlc, c.fields],
@@ -715,7 +715,7 @@ pub fn gate(conn: &Connection, c: &Change, hlc: &str, sealed: bool, quiet_on: bo
 }
 
 /// The held changes that can land now, in the order they arrived, taken off the queue. Called
-/// when a seal ends and when a quiet window ends (wired up with live sync, phase 3).
+/// when a seal ends and when a quiet window ends (wired up with live sync).
 /// Each with the clock it arrived with.
 pub fn release(conn: &Connection, sealed: bool, quiet_on: bool) -> rusqlite::Result<Vec<(Change, String)>> {
     let free: Vec<String> = [Hold::Seal, Hold::Blocking, Hold::Quiet]
@@ -726,7 +726,7 @@ pub fn release(conn: &Connection, sealed: bool, quiet_on: bool) -> rusqlite::Res
     if free.is_empty() {
         return Ok(Vec::new());
     }
-    // A savepoint, so this also works inside a caller's transaction (live.rs release_held).
+    // A savepoint, so this also works inside a caller's transaction (live::release_held).
     conn.execute_batch("SAVEPOINT sync_release")?;
     let taken = (|| -> rusqlite::Result<Vec<(i64, (Change, String))>> {
         let sql = format!("SELECT seq, tbl, row_key, op, fields, hlc FROM sync_held WHERE until IN ({}) ORDER BY seq", free.join(", "));
@@ -755,8 +755,8 @@ pub fn release(conn: &Connection, sealed: bool, quiet_on: bool) -> rusqlite::Res
     Ok(out.into_iter().map(|(_, c)| c).collect())
 }
 
-/// After Start over or Restore: rows the restored data marked as its own PC (`was`) are this
-/// PC's now. Not a change to sync: they're this PC's history either way.
+/// After Start over or Restore: rows the restored data marked as its own device (`was`) are this
+/// device's now. Not a change to sync: they're this device's history either way.
 pub fn adopt_device(conn: &Connection, was: Option<&str>) -> rusqlite::Result<()> {
     let Some(was) = was else { return Ok(()) };
     unrecorded(conn, || {
@@ -767,8 +767,8 @@ pub fn adopt_device(conn: &Connection, was: Option<&str>) -> rusqlite::Result<()
     })
 }
 
-/// Runs `f` with recording paused: this PC's own retention pruning, and (phase 3) changes
-/// arriving from another PC. Recording resumes even if `f` fails.
+/// Runs `f` with recording paused: this device's own retention pruning, and changes
+/// arriving from another device. Recording resumes even if `f` fails.
 pub fn unrecorded<T>(conn: &Connection, f: impl FnOnce() -> rusqlite::Result<T>) -> rusqlite::Result<T> {
     conn.execute("UPDATE sync_control SET applying = 1 WHERE id = 1", [])?;
     let out = f();
@@ -949,7 +949,7 @@ mod tests {
         conn.execute("INSERT INTO todos (title, due_date, duration_min, updated_at, created_at) VALUES ('Essay', '2026-12-01', 30, 1, 1)", []).unwrap();
         conn.execute("INSERT INTO notes (title, body, pinned, created_at, updated_at) VALUES ('N', '', 0, 1, 1)", []).unwrap();
         set_recording(&conn, true);
-        // Google links sync since the calendar lease (3.5d); the seal a thought was parked from doesn't.
+        // Google links sync since the calendar lease; the seal a thought was parked from doesn't.
         conn.execute("UPDATE todos SET parked_session = NULL", []).unwrap();
         conn.execute("UPDATE notes SET share_token = 't', share_key = 'k'", []).unwrap();
         conn.execute("INSERT INTO settings (key, value) VALUES ('compact_offset', '1,2'), ('gcal_sync_token', 'x')", []).unwrap();
@@ -1052,7 +1052,7 @@ mod tests {
         mark_sent(&conn, "activity", &next).unwrap();
         // The open row closes (the tracker opens another): it goes in the next batch.
         assert_eq!(unsent(&conn, "activity", Some(add(4)), 100).unwrap().iter().map(|u| u.id).collect::<Vec<_>>(), vec![open]);
-        // Rows from another PC arrive as sent, and pruning them isn't an edit.
+        // Rows from another device arrive as sent, and pruning them isn't an edit.
         unrecorded(&conn, || conn.execute("INSERT INTO activity (ts, exe, title, duration_s, category, sync_id, device_id, sync_rev) VALUES (7, 'a.exe', 't', 2, 'neutral', 'x', 'laptop', 0)", [])).unwrap();
         unrecorded(&conn, || conn.execute("UPDATE activity SET duration_s = 4 WHERE sync_id = 'x'", [])).unwrap();
         assert!(unsent(&conn, "activity", None, 100).unwrap().iter().all(|u| u.change.row_key.as_deref() != Some("x")));
@@ -1101,14 +1101,14 @@ mod tests {
     fn another_pcs_unfinished_session_is_never_resumed_or_held() {
         let conn = db();
         let now = 1_000_000_000;
-        // Another PC's open session, newer than nothing here: never this PC's seal.
+        // Another device's open session, newer than nothing here: never this device's seal.
         open_session(&conn, Some("laptop"), now - 60_000);
         assert!(crate::guard::open_session(&conn).unwrap().is_none());
         let (active, _) = crate::session::resume_at(&conn, now, None).unwrap();
         assert!(active.is_none());
         let laptop: Option<i64> = conn.query_row("SELECT ended_at FROM sessions WHERE device_id = 'laptop'", [], |r| r.get(0)).unwrap();
         assert!(laptop.is_none(), "resuming here must not close the other PC's session");
-        // This PC's own open session, even older, is the one resumed and held.
+        // This device's own open session, even older, is the one resumed and held.
         open_session(&conn, None, now - 120_000);
         assert_eq!(crate::guard::open_session(&conn).unwrap().map(|s| s.started_at), Some(now - 120_000));
         let (active, _) = crate::session::resume_at(&conn, now, None).unwrap();

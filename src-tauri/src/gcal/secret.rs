@@ -1,5 +1,5 @@
-//! Refresh tokens live in Windows Credential Manager (SPEC 4.3), never in SQLite: Google's
-//! here, and the Sanctum account's (cloud.rs) under its own target.
+//! Refresh tokens live in Windows Credential Manager, never in SQLite: Google's
+//! here, and the Sanctum account's (cloud/) under its own target.
 
 /// Dev builds keep their own entry, like their own database.
 const TARGET: &str = if cfg!(debug_assertions) { "Sanctum/google-dev" } else { "Sanctum/google" };

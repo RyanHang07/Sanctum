@@ -1,4 +1,4 @@
-//! Stats in depth (v0.3, decided 2026-10-29): the Sessions, Activity, and Day tabs, and the
+//! Stats in depth (decided 2026-10-29): the Sessions, Activity, and Day tabs, and the
 //! weekly recap. Sessions are kept for good; raw activity only for its retention window (30
 //! days by default), so Activity and Day reach back that far.
 //!
@@ -6,6 +6,7 @@
 //! ("Shorts - YouTube — youtube.com", added in activity.rs from the extension), or the title
 //! names the site; either way it's grouped by domain here.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::classify::{self, is_browser, title_matches_domain, CATEGORIES};
 use crate::stats::{self, Days};
@@ -36,7 +37,7 @@ pub struct SessionRow {
     pub outcome: String,
     pub attempts: i64,
     pub task: Option<String>,
-    /// The seal's intent and how it went (v0.3.1, focus.rs).
+    /// The seal's intent and how it went (focus.rs).
     pub goal: Option<String>,
     pub plan: Option<String>,
     /// "done", "partly", or "no", from the held page.
@@ -109,7 +110,7 @@ pub struct SessionDetail {
     pub blocked: Vec<Count>,
     /// Asking to leave early: each step reached, and the answer.
     pub unlocks: Vec<Moment>,
-    /// Tamper during the seal (clock, guard, extension, closed, PC off).
+    /// Tamper during the seal (clock, guard, extension, closed, device off).
     pub tamper: Vec<Moment>,
 }
 
@@ -278,7 +279,7 @@ pub fn reclassify(conn: &mut Connection, kind: &str, pattern: &str, category: &s
         "domain" => crate::profiles::normalize_domain(pattern).ok_or_else(|| format!("{} is not a site.", pattern.trim()))?,
         _ => return Err(format!("Unknown kind: {kind}.")),
     };
-    let tx = conn.transaction().map_err(|e| e.to_string())?;
+    let tx = conn.transaction().text()?;
     match profile {
         None => {
             classify::add(&tx, classify::ClassRule { id: 0, match_kind: kind.into(), pattern: pattern.clone(), category: category.into(), source: "user".into() })?;
@@ -289,25 +290,25 @@ pub fn reclassify(conn: &mut Connection, kind: &str, pattern: &str, category: &s
                  ON CONFLICT(profile_id, match_kind, pattern) DO UPDATE SET category = excluded.category",
                 params![p, kind, pattern, category],
             )
-            .map_err(|e| e.to_string())?;
+            .text()?;
         }
     }
     // Recount: everywhere, except sessions of profiles with their own exception; or only that profile's sessions.
     let excepted: Vec<i64> = {
-        let mut stmt = tx.prepare("SELECT profile_id FROM classification_exceptions WHERE match_kind = ?1 AND pattern = ?2").map_err(|e| e.to_string())?;
-        let ids = stmt.query_map(params![kind, pattern], |r| r.get(0)).map_err(|e| e.to_string())?;
-        ids.collect::<rusqlite::Result<_>>().map_err(|e| e.to_string())?
+        let mut stmt = tx.prepare("SELECT profile_id FROM classification_exceptions WHERE match_kind = ?1 AND pattern = ?2").text()?;
+        let ids = stmt.query_map(params![kind, pattern], |r| r.get(0)).text()?;
+        ids.collect::<rusqlite::Result<_>>().text()?
     };
     let targets: Vec<i64> = {
         let mut stmt = tx
             .prepare("SELECT a.id, a.exe, a.title, s.profile_id FROM activity a LEFT JOIN sessions s ON s.id = a.session_id WHERE a.category != ?1")
-            .map_err(|e| e.to_string())?;
+            .text()?;
         let rows = stmt
             .query_map([category], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, Option<i64>>(3)?)))
-            .map_err(|e| e.to_string())?;
+            .text()?;
         let mut out = Vec::new();
         for row in rows {
-            let (id, exe, title, prof) = row.map_err(|e| e.to_string())?;
+            let (id, exe, title, prof) = row.text()?;
             let hit = match kind {
                 "exe" => exe.eq_ignore_ascii_case(&pattern),
                 _ => is_browser(&exe) && (domain_of(&exe, &title).as_deref() == Some(pattern.as_str()) || title_matches_domain(&title, &pattern)),
@@ -323,9 +324,9 @@ pub fn reclassify(conn: &mut Connection, kind: &str, pattern: &str, category: &s
         out
     };
     for id in &targets {
-        tx.execute("UPDATE activity SET category = ?1 WHERE id = ?2", params![category, id]).map_err(|e| e.to_string())?;
+        tx.execute("UPDATE activity SET category = ?1 WHERE id = ?2", params![category, id]).text()?;
     }
-    tx.commit().map_err(|e| e.to_string())?;
+    tx.commit().text()?;
     Ok(targets.len())
 }
 
@@ -483,24 +484,24 @@ fn outcome_filter(o: Option<String>) -> Result<Option<String>, String> {
 }
 
 /// `from`/`to` are planner dates; omit both for all time.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stats_sessions(shared: State<Shared>, from: Option<String>, to: Option<String>, outcome: Option<String>, profile: Option<i64>) -> Result<Vec<SessionRow>, String> {
     let conn = shared.db.locked();
     let (f, t) = match (from, to) {
         (Some(f), Some(t)) => range_ms(&conn, &f, &t)?,
         _ => (0, i64::MAX),
     };
-    sessions(&conn, f, t, outcome_filter(outcome)?.as_deref(), profile).map_err(|e| e.to_string())
+    sessions(&conn, f, t, outcome_filter(outcome)?.as_deref(), profile).text()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stats_session(shared: State<Shared>, id: i64) -> Result<Option<SessionDetail>, String> {
     let conn = shared.db.locked();
-    session_detail(&conn, id).map_err(|e| e.to_string())
+    session_detail(&conn, id).text()
 }
 
 /// Saves the filtered session list as CSV in Documents\Sanctum\Exports.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stats_sessions_csv(app: AppHandle, shared: State<Shared>, from: Option<String>, to: Option<String>, outcome: Option<String>, profile: Option<i64>) -> Result<crate::backup::FileInfo, String> {
     let rows = stats_sessions(shared, from, to, outcome, profile)?;
     let dir = crate::backup::folder(&app, "Exports")?;
@@ -516,15 +517,15 @@ pub struct ActivityView {
     pub sites: Vec<Usage>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stats_activity(shared: State<Shared>, from: String, to: String) -> Result<ActivityView, String> {
     let conn = shared.db.locked();
     let (f, t) = range_ms(&conn, &from, &to)?;
-    let (apps, sites) = activity(&conn, f, t).map_err(|e| e.to_string())?;
+    let (apps, sites) = activity(&conn, f, t).text()?;
     Ok(ActivityView { apps, sites })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stats_reclassify(shared: State<Shared>, kind: String, pattern: String, category: String, profile: Option<i64>) -> Result<usize, String> {
     let changed = {
         let mut conn = shared.db.locked();
@@ -535,17 +536,17 @@ pub fn stats_reclassify(shared: State<Shared>, kind: String, pattern: String, ca
     Ok(changed)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stats_day(shared: State<Shared>, date: String) -> Result<DayView, String> {
     let conn = shared.db.locked();
-    day(&conn, parse_date(&date)?).map_err(|e| e.to_string())
+    day(&conn, parse_date(&date)?).text()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stats_recap(shared: State<Shared>) -> Result<Option<Recap>, String> {
     let conn = shared.db.locked();
     let today = Days::load(&conn).of(session::now_ms());
-    recap(&conn, today).map_err(|e| e.to_string())
+    recap(&conn, today).text()
 }
 
 #[cfg(test)]

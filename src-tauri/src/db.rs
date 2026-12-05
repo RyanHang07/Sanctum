@@ -1,10 +1,13 @@
-//! Local SQLite (SPEC 5.1). Migrations are embedded SQL files applied in order and tracked
+//! Local SQLite. Migrations are embedded SQL files applied in order and tracked
 //! with `PRAGMA user_version`, so migration N is applied exactly once.
 
+use crate::cmd::Text;
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
+
+pub(crate) mod commands;
 
 /// Startup's refusal for data a newer Sanctum wrote.
 pub const NEWER: &str = "This data is from a newer Sanctum. Update Sanctum to open it.";
@@ -144,7 +147,7 @@ pub fn replace(
     setup: impl FnOnce(&Connection) -> Result<(), String>,
 ) -> Result<(), String> {
     // Close the live connection so its files can move.
-    drop(std::mem::replace(conn, Connection::open_in_memory().map_err(|e| e.to_string())?));
+    drop(std::mem::replace(conn, Connection::open_in_memory().text()?));
     let live = files(path);
     // A name of their own (2026-11-17): a fixed `.old` was deleted by the next replace, even when
     // a failed put-back had left the only copy of the data there.
@@ -152,7 +155,7 @@ pub fn replace(
     let aside = live.clone().map(|p| PathBuf::from(format!("{}.old-{tag}", p.display())));
     let existed = live.clone().map(|p| p.exists());
     // Names the aside files until the swap is done, so a crash in between is undone at the next
-    // launch (review D4): the old data goes back instead of opening a half-made database.
+    // launch: the old data goes back instead of opening a half-made database.
     let marker = replacing(path);
     if let Err(e) = std::fs::write(&marker, &tag) {
         *conn = reopen(path);
@@ -167,7 +170,7 @@ pub fn replace(
             }
         }
         fill(path)?;
-        let fresh = open(path).map_err(|e| e.to_string())?;
+        let fresh = open(path).text()?;
         setup(&fresh)?;
         Ok(fresh)
     })();
@@ -495,10 +498,10 @@ mod tests {
         // Restore: a new file copied in, then set up.
         let other = dir.join("other.db");
         set_setting(&open(&other).unwrap(), "note", "new").unwrap();
-        replace(&mut conn, &path, |p| std::fs::copy(&other, p).map(|_| ()).map_err(|e| e.to_string()), |_| Ok(())).unwrap();
+        replace(&mut conn, &path, |p| std::fs::copy(&other, p).map(|_| ()).text(), |_| Ok(())).unwrap();
         assert_eq!(note(&conn).as_deref(), Some("new"));
         // Start over: nothing copied, a fresh database.
-        replace(&mut conn, &path, |_| Ok(()), |c| set_setting(c, "note", "fresh").map_err(|e| e.to_string())).unwrap();
+        replace(&mut conn, &path, |_| Ok(()), |c| set_setting(c, "note", "fresh").text()).unwrap();
         assert_eq!(note(&conn).as_deref(), Some("fresh"));
         let leftovers = std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().contains(".old-")).count();
         assert_eq!(leftovers, 0, "the old files are cleaned up");
@@ -519,7 +522,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_swap_cut_off_mid_way_is_undone_at_the_next_launch() {
-        // Review D4: the app stops after the old files went aside and a half-made one came in.
+        // The app stops after the old files went aside and a half-made one came in.
         let dir = scratch("cutoff");
         let path = dir.join("s.db");
         let mut conn = open(&path).unwrap();
@@ -544,7 +547,7 @@ mod tests {
         // A finished swap leaves no marker, so a launch after it changes nothing.
         drop(conn);
         let mut conn = open(&path).unwrap();
-        replace(&mut conn, &path, |_| Ok(()), |c| set_setting(c, "note", "fresh").map_err(|e| e.to_string())).unwrap();
+        replace(&mut conn, &path, |_| Ok(()), |c| set_setting(c, "note", "fresh").text()).unwrap();
         assert!(!replacing(&path).exists());
         drop(conn);
         let conn = open_at_launch(&path, &dir.join("backups"), "x").unwrap();

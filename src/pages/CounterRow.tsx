@@ -10,7 +10,7 @@ import { dayBounds, todayKey, type AgendaItem } from "../lib/planner";
 import { clock } from "../lib/time";
 import type { Routine } from "../lib/types";
 
-// A counter routine on Home (v0.1.4): "Protein 75 / 150 g". Amounts add up through the day and
+// A counter routine on Home: "Protein 75 / 150 g". Amounts add up through the day and
 // land in the linked tracker; the routine counts as done once the day's total reaches the goal.
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -112,8 +112,8 @@ export function CounterRow({ item, routine }: { item: AgendaItem; routine: Routi
           title={`+ ${tracker?.unit || "amount"}`}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          // Sized to its text (the unit you set), between 64 and 140px; past that it truncates
-          // with an ellipsis (2026-11-24). It was a fixed 72px, which cut "+ amount" short.
+          // Sized to its text (the unit you set), between 64 and 140px, so "+ amount" isn't cut
+          // short; past that it truncates with an ellipsis.
           className={`${inputClass} field-sizing-content min-w-[64px] max-w-[140px] shrink-0 text-ellipsis font-mono`}
         />
         {routine.noteMode !== "off" ? (

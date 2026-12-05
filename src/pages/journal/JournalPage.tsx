@@ -23,7 +23,7 @@ import { DayDot, dayMarkLabel } from "../week/marks";
 import { JournalSetup, PROTECTION } from "./JournalSetup";
 import { OlderPages, OnThisDay } from "./LookBack";
 
-// The journal (v0.2): one page per day. A strip of days to move between (v0.4: each day's kept or
+// The journal: one page per day. A strip of days to move between (v0.4: each day's kept or
 // missed mark, as in Week, and a neutral dot where you wrote),
 // the day's card (focus, sessions, tasks, counters, mood), then the page: the notes editor.
 // v0.5: a new page opens blank, with one prompt offered above it to use or pass on; a look back a
@@ -393,7 +393,7 @@ function Page({ date, onPrompts }: { date: string; onPrompts: () => void }) {
               Another
             </button>
           ) : null}
-          {/* First run no longer asks for prompts (2026-11-17), so changing them is one click from here. */}
+          {/* First run doesn't ask for prompts, so changing them is one click from here. */}
           <button type="button" onClick={onPrompts} className="ml-auto shrink-0 transition-colors duration-ui ease-ui hover:text-text-2">
             Change prompts
           </button>

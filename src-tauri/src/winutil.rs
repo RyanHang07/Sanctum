@@ -1,5 +1,5 @@
 //! Small Win32 helpers for the launcher and blocker. Window handles cross threads as isize.
-//! Non-Windows builds get inert stubs (SPEC 1: design for macOS, don't build it).
+//! Non-Windows builds get inert stubs (design for macOS, don't build it).
 
 use std::collections::HashSet;
 
@@ -16,7 +16,7 @@ mod imp {
     use windows::core::BOOL;
     use windows::Win32::Foundation::{HWND, LPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetForegroundWindow, GetWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
+        EnumWindows, GetForegroundWindow, GetWindow, GetWindowThreadProcessId, InternalGetWindowText,
         IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, GW_OWNER, SW_MINIMIZE, SW_RESTORE,
     };
 
@@ -31,7 +31,7 @@ mod imp {
         unsafe {
             IsWindowVisible(hwnd).as_bool()
                 && !GetWindow(hwnd, GW_OWNER).is_ok_and(|h| !h.is_invalid())
-                && GetWindowTextLengthW(hwnd) > 0
+                && InternalGetWindowText(hwnd, &mut [0u16; 2]) > 0
         }
     }
 
@@ -60,9 +60,12 @@ mod imp {
             if hwnd.is_invalid() {
                 return None;
             }
-            let len = GetWindowTextLengthW(hwnd);
-            let mut buf = vec![0u16; len as usize + 1];
-            let n = GetWindowTextW(hwnd, &mut buf);
+            // InternalGetWindowText reads the title without sending the window a message. The
+            // message GetWindowText sends goes to the owning thread and waits on it: for
+            // Sanctum's own window that's the main thread, which a watcher holding a lock must
+            // never wait on (race review 2026-12-04).
+            let mut buf = vec![0u16; 1024];
+            let n = InternalGetWindowText(hwnd, &mut buf).max(0);
             Some(Foreground { hwnd: hwnd.0 as isize, pid: pid_of(hwnd), title: String::from_utf16_lossy(&buf[..n as usize]) })
         }
     }

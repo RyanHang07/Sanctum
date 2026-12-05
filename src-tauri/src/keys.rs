@@ -1,13 +1,13 @@
-//! Removing a PC and moving the account to a new vault key (docs/decisions/2026-12-01-cross-device-sync.md
-//! 3.3 and 3.5b). Each PC publishes an X25519 public key, sealed under the vault key so the server
-//! can't swap in its own. Removing a PC makes the next epoch's key and wraps it:
-//! - to each PC that stays, bound to the old key, so only a PC that held the old key and holds
+//! Removing a device and moving the account to a new vault key (docs/decisions/2026-12-01-cross-device-sync.md
+//! 3.3 and 3.5b). Each device publishes an X25519 public key, sealed under the vault key so the server
+//! can't swap in its own. Removing a device makes the next epoch's key and wraps it:
+//! - to each device that stays, bound to the old key, so only a device that held the old key and holds
 //!   its own secret can open it, and the server can forge neither;
 //! - to the recovery key's public key;
 //! - and the old key under the new one ("back"), so the newest key reads anything older.
 //!
-//! The removed PC holds only the old key, and the server ends its sign-in in the same call
-//! (`sync_remove`). A PC that hadn't published a key under the current epoch gets no wrap: it
+//! The removed device holds only the old key, and the server ends its sign-in in the same call
+//! (`sync_remove`). A device that hadn't published a key under the current epoch gets no wrap: it
 //! joins again with a code (decided 2026-12-02).
 
 use crate::vault::{self, Key, Stored};
@@ -52,7 +52,7 @@ pub trait Keys {
     fn device_rows(&self) -> Result<Vec<DeviceKeyRow>, String>;
     fn publish_key(&self, device: &str, sealed: &[u8], epoch: i64) -> Result<(), String>;
     /// Marks `target` removed, ends its sign-in, stores the wraps and moves the vault to
-    /// `new_epoch`, all at once. Fails if another PC moved the epoch first.
+    /// `new_epoch`, all at once. Fails if another device moved the epoch first.
     fn remove(&self, target: &str, new_epoch: i64, recovery_wrapped: &[u8], recovery_public: &[u8], wraps: &[(String, Vec<u8>)]) -> Result<(), String>;
 }
 
@@ -76,7 +76,7 @@ fn as_public(bytes: &[u8]) -> Option<[u8; 32]> {
     bytes.try_into().ok()
 }
 
-/// This PC's public key as it goes on its device row.
+/// This device's public key as it goes on its device row.
 pub fn sealed_public(stored: &Stored, device: &str, secret: &[u8; 32]) -> Vec<u8> {
     vault::seal(&stored.key, &device_public_context(&stored.user_id, device, stored.epoch), &vault::public_of(secret))
 }
@@ -104,7 +104,7 @@ pub fn seal_back(new: &[u8; 32], user_id: &str, epoch: i64, old: &[u8; 32]) -> V
     vault::seal(new, &back_context(user_id, epoch), old)
 }
 
-/// The key of an older `epoch`, walked back from this PC's current one. `back(e)` is the server's
+/// The key of an older `epoch`, walked back from this device's current one. `back(e)` is the server's
 /// "back" row for epoch `e`.
 pub fn key_at(stored: &Stored, epoch: i64, back: &dyn Fn(i64) -> Result<Option<Vec<u8>>, String>) -> Result<Key, String> {
     if epoch == stored.epoch {
@@ -135,7 +135,7 @@ impl<'a> Keyring<'a> {
     }
 
     /// `Ok(None)` when no key for `epoch` exists; `Err` when the server couldn't be asked, so the
-    /// caller retries instead of skipping what that key opens (review B1).
+    /// caller retries instead of skipping what that key opens.
     pub fn at(&mut self, epoch: i64) -> Result<Option<Key>, String> {
         if let Some(k) = self.cache.get(&epoch) {
             return Ok(Some(k.clone()));
@@ -151,23 +151,23 @@ impl<'a> Keyring<'a> {
     }
 }
 
-/// Where this PC stands against the account's key.
+/// Where this device stands against the account's key.
 pub enum Standing {
     /// On the current key.
     Current,
-    /// Another PC removed one; here is the new key.
+    /// Another device removed one; here is the new key.
     Moved(Stored),
-    /// This PC was removed from sync.
+    /// This device was removed from sync.
     Removed,
-    /// A PC was removed before this one had published a key: it joins again with a code.
+    /// A device was removed before this one had published a key: it joins again with a code.
     CutOff,
 }
 
 pub struct Check {
     pub standing: Standing,
-    /// This PC's public key isn't on its row under the current key yet.
+    /// This device's public key isn't on its row under the current key yet.
     pub publish: bool,
-    /// This PC has no device row at all: adding it failed when sync was turned on or joined.
+    /// This device has no device row at all: adding it failed when sync was turned on or joined.
     pub missing: bool,
     /// The device list as read, for the other devices' live seals (live_seal.rs).
     pub rows: Vec<DeviceKeyRow>,
@@ -186,7 +186,7 @@ pub fn check(keys: &dyn Keys, stored: &Stored, device: &str, secret: &[u8; 32]) 
     if v.epoch > stored.epoch {
         for e in stored.epoch + 1..=v.epoch {
             let Some(w) = keys.key_row(e, device)? else { return Ok(Check { standing: Standing::CutOff, publish: false, missing: this.is_none(), rows }) };
-            // A wrap this PC can't open (its secret was lost) is the same as none.
+            // A wrap this device can't open (its secret was lost) is the same as none.
             let Ok(plain) = vault::unwrap_from(secret, Some(&now.key), &epoch_key_context(&stored.user_id, e, device), &w) else {
                 return Ok(Check { standing: Standing::CutOff, publish: false, missing: false, rows });
             };
@@ -199,13 +199,13 @@ pub fn check(keys: &dyn Keys, stored: &Stored, device: &str, secret: &[u8; 32]) 
     Ok(Check { standing, publish, missing, rows })
 }
 
-/// True when removing any other PC now would leave this one without the new key.
+/// True when removing any other device now would leave this one without the new key.
 pub fn lacks_key(stored: &Stored, row: &DeviceKeyRow) -> bool {
     current_public(stored, row).is_none()
 }
 
-/// The PCs a removal of `target` would leave without the new key: they haven't published one
-/// under the current key. This PC and the removed one aren't listed.
+/// The devices a removal of `target` would leave without the new key: they haven't published one
+/// under the current key. This device and the removed one aren't listed.
 pub fn cut_off_by(rows: &[DeviceKeyRow], stored: &Stored, this: &str, target: &str) -> Vec<String> {
     rows.iter().filter(|r| !r.revoked && r.id != this && r.id != target && current_public(stored, r).is_none()).map(|r| r.name.clone()).collect()
 }
@@ -367,7 +367,7 @@ mod tests {
         let Standing::Moved(got) = c.standing else { panic!("moved") };
         assert_eq!((got.epoch, *got.key), (2, *r.stored.key));
         assert!(c.publish);
-        // The removed PC is told so, and nothing on the server opens for it.
+        // The removed device is told so, and nothing on the server opens for it.
         assert!(matches!(check(&server, &pcs[2].stored, &pcs[2].id, &pcs[2].secret).unwrap().standing, Standing::Removed));
         let w = server.key_row(2, &pcs[1].id).unwrap().unwrap();
         assert!(vault::unwrap_from(&pcs[2].secret, Some(&pcs[2].stored.key), &epoch_key_context("u1", 2, &pcs[1].id), &w).is_err());
@@ -394,7 +394,7 @@ mod tests {
 
     #[test]
     fn a_device_that_joins_during_a_removal_is_named_as_cut_off() {
-        // Review C5: its row lands after the removal read the list, so the new key skips it.
+        // Its row lands after the removal read the list, so the new key skips it.
         let (server, pcs, _) = account(&["Desk", "Laptop", "Old PC"]);
         for pc in &pcs {
             publish(&server, pc);
@@ -409,7 +409,7 @@ mod tests {
 
     #[test]
     fn a_pc_whose_device_row_never_landed_is_told_to_add_it() {
-        // Review C2: turning sync on could fail after the vault but before the row.
+        // Turning sync on could fail after the vault but before the row.
         let (server, pcs, _) = account(&["Desk"]);
         server.rows.lock().unwrap().clear();
         let c = check(&server, &pcs[0].stored, &pcs[0].id, &pcs[0].secret).unwrap();
@@ -429,7 +429,7 @@ mod tests {
         server.publish_key(&pcs[1].id, &vault::seal(&vault::random_key(), b"x", &vault::public_of(&fake)), 1).unwrap();
         let rows = server.device_rows().unwrap();
         assert_eq!(cut_off_by(&rows, &pcs[0].stored, &pcs[0].id, "none"), vec!["Laptop".to_string()]);
-        // Nor can it hand a PC a key of its own making: the wrap must be bound to the old key.
+        // Nor can it hand a device a key of its own making: the wrap must be bound to the old key.
         let forged = vault::wrap_to(&vault::public_of(&pcs[1].secret), None, &epoch_key_context("u1", 2, &pcs[1].id), vault::random_key().as_ref()).unwrap();
         server.keys.lock().unwrap().insert((2, pcs[1].id.clone()), forged);
         server.vault.lock().unwrap().epoch = 2;
@@ -444,7 +444,7 @@ mod tests {
         }
         assert_eq!(rotate(&server, &pcs[0].stored, &pcs[0].id, &pcs[0].secret, &pcs[0].id).err().unwrap(), SELF);
         assert_eq!(rotate(&server, &pcs[0].stored, &pcs[0].id, &pcs[0].secret, "nobody").err().unwrap(), GONE);
-        // Two PCs removing at once: the second is behind and must pick up the key first.
+        // Two devices removing at once: the second is behind and must pick up the key first.
         rotate(&server, &pcs[0].stored, &pcs[0].id, &pcs[0].secret, &pcs[2].id).unwrap();
         assert_eq!(rotate(&server, &pcs[1].stored, &pcs[1].id, &pcs[1].secret, &pcs[0].id).err().unwrap(), BEHIND);
     }

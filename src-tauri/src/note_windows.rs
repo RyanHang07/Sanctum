@@ -5,6 +5,7 @@
 //! (`sanctum://note-windows`), so the main Notes page never shows a second editor for one note,
 //! and hears when a note changes anywhere (`sanctum://notes`).
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::{db, notes, Shared};
 use serde::Serialize;
@@ -204,7 +205,7 @@ pub async fn note_window_open(app: AppHandle, id: i64, background: Option<String
     if let Some(a) = args {
         b = b.additional_browser_args(&a);
     }
-    let w = b.build().map_err(|e| e.to_string())?;
+    let w = b.build().text()?;
     if let Some(r) = saved.and_then(|s| restore(s, &work_areas(&app))) {
         let _ = w.set_position(PhysicalPosition::new(r.x, r.y));
         let _ = w.set_size(PhysicalSize::new(r.w as u32, r.h as u32));
@@ -224,7 +225,7 @@ pub fn note_window_close(app: AppHandle, id: i64) {
 }
 
 /// The notes open in their own window now.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn note_window_list(open: tauri::State<Open>) -> Vec<i64> {
     open.ids()
 }

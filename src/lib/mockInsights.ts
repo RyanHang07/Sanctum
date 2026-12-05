@@ -1,6 +1,6 @@
 import type { ActivityView, Category, DayView, Recap, SessionDetail, SessionOutcome, SessionRow, Usage } from "./types";
 
-// The browser preview's side of Stats in depth (v0.3; src-tauri/src/insights.rs): a session
+// The browser preview's side of Stats in depth (src-tauri/src/insights.rs): a session
 // log, an activity log, per-profile exceptions, and the weekly recap. Tests and the dev seed
 // fill them through insightControls.
 

@@ -1,12 +1,13 @@
-//! Focus sessions (SPEC 4.0, 6, 4.0.3). The end time is fixed in wall-clock time when the
+//! Focus sessions. The end time is fixed in wall-clock time when the
 //! session starts; while running, time advances on a monotonic clock so changing the system
 //! clock can't shorten a seal. State is persisted every 10s so a restart can resume.
 
+use crate::cmd::Text;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
 
-/// Downtime longer than this (Sanctum killed, crashed, or the PC off) breaks the session.
+/// Downtime longer than this (Sanctum killed, crashed, or the device off) breaks the session.
 pub const GAP_LIMIT_MS: i64 = 60_000;
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -29,7 +30,7 @@ pub struct Active {
     pub attempts: i64,
     /// Enforced app and keyword rules, for "N apps sealed".
     pub sealed_count: i64,
-    /// Finished idle stretches during this seal; the end moves later by this much (SPEC 4.8).
+    /// Finished idle stretches during this seal; the end moves later by this much.
     pub idle_ms: i64,
     /// When the current idle stretch began (last input), if idle now.
     pub idle_since: Option<i64>,
@@ -37,7 +38,7 @@ pub struct Active {
     pub tampered: bool,
     /// The Today task this session is for, if one was picked.
     pub task: Option<TaskLink>,
-    /// What will be done, and the if-then plan for temptation (v0.3.1, focus.rs).
+    /// What will be done, and the if-then plan for temptation (focus.rs).
     pub goal: Option<String>,
     pub plan: Option<String>,
     anchor_wall: i64,
@@ -183,7 +184,7 @@ pub struct HeldStats {
     pub task: Option<TaskLink>,
     /// What it was meant to get done, for "Done / Partly / No".
     pub goal: Option<String>,
-    /// What broke it and when (v0.3.1): the held page says so plainly and offers a fix.
+    /// What broke it and when: the held page says so plainly and offers a fix.
     pub broke: Option<Broke>,
 }
 
@@ -298,7 +299,7 @@ pub fn boot_clock(conn: &Connection, raw_now: i64, uptime: u64) -> (i64, i64) {
 }
 
 /// Startup's resume with the boot clock: a wall clock set forward while Sanctum was down
-/// can't end the seal, and counts as clock tamper (SPEC 4.0.3).
+/// can't end the seal, and counts as clock tamper.
 pub fn resume_after_boot(conn: &Connection, raw_now: i64, uptime: u64) -> (Option<Active>, Option<Downtime>) {
     let (now, jumped) = boot_clock(conn, raw_now, uptime);
     hold(conn, now, Some(now - uptime as i64), jumped)
@@ -354,16 +355,16 @@ pub fn finish(conn: &Connection, id: i64, outcome: &str, ended_at: i64) -> rusql
 }
 
 /// An early exit through the ladder (or the emergency unlock), logged as an approved unlock
-/// attempt at the level reached. Unlocked early is never broken (SPEC 4.5).
+/// attempt at the level reached. Unlocked early is never broken.
 pub fn end_early(conn: &mut Connection, id: i64, reason: &str, level: i64, now: i64) -> Result<(), String> {
-    let tx = conn.transaction().map_err(|e| e.to_string())?;
+    let tx = conn.transaction().text()?;
     tx.execute(
         "INSERT INTO unlock_attempts (session_id, level_reached, reason, approved, created_at) VALUES (?1, ?2, ?3, 1, ?4)",
         params![id, level.clamp(1, 3), reason.trim(), now],
     )
-    .map_err(|e| e.to_string())?;
-    finish(&tx, id, "unlocked_early", now).map_err(|e| e.to_string())?;
-    tx.commit().map_err(|e| e.to_string())
+    .text()?;
+    finish(&tx, id, "unlocked_early", now).text()?;
+    tx.commit().text()
 }
 
 /// Resumes the unfinished session, if any. Sessions that ended while Sanctum was down are
@@ -373,7 +374,7 @@ pub fn end_early(conn: &mut Connection, id: i64, reason: &str, level: i64, now: 
 pub struct Downtime {
     pub session_id: i64,
     pub profile_name: String,
-    /// "shutdown": the PC rebooted since the session was last seen. "killed": Sanctum was
+    /// "shutdown": the device rebooted since the session was last seen. "killed": Sanctum was
     /// closed or crashed without one.
     pub kind: &'static str,
 }
@@ -459,7 +460,7 @@ fn resume_in(conn: &Connection, now: i64, booted_at: Option<i64>, jumped_ms: i64
     let planned_ms = minutes * 60_000;
     let ends_at = started_at + planned_ms;
     // Idle before the restart already pushed the end later. A clock set forward while down is
-    // tamper too (SPEC 4.0.3).
+    // tamper too.
     let clock_jumped = jumped_ms > crate::tamper::JUMP_LIMIT_MS;
     let decision = resume_decision(now, started_at, ends_at + idle_ms, last_seen, broken_at.is_some() || clock_jumped);
     let (newly_broken, gap) = match decision {
@@ -578,7 +579,7 @@ fn hold(conn: &Connection, now: i64, booted_at: Option<i64>, jumped_ms: i64) -> 
 }
 
 /// Minutes focused in finished sessions that started at or after `since` (downtime excluded,
-/// overlap between PCs counted once).
+/// overlap between devices counted once).
 /// The running session is added live by the UI from its ticks.
 pub fn focus_minutes_since(conn: &Connection, since: i64) -> rusqlite::Result<i64> {
     let ms: i64 = crate::stats::focused_sessions(conn)?.iter().filter(|s| s.started_at >= since).map(|s| s.focus_ms).sum();
@@ -667,7 +668,7 @@ mod tests {
             let mut st = conn.prepare("SELECT kind FROM tamper_events ORDER BY id").unwrap();
             st.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
         };
-        // The PC went off 10 minutes into the seal and booted 30 minutes later.
+        // The device went off 10 minutes into the seal and booted 30 minutes later.
         let conn = fresh();
         let s = start(&conn, 1, "Deep Work", 90, 0).unwrap();
         heartbeat(&conn, s.id, 10 * MIN).unwrap();

@@ -4,7 +4,7 @@ import { resetMockBackend } from "../lib/mockBackend";
 import { useNotes } from "./notes";
 import { reloadSynced } from "./synced";
 
-// Review H2: a note change from another device landing within the save debounce threw away the
+// A note change from another device landing within the save debounce threw away the
 // typing here, and the debounced save then wrote the old text back.
 describe("a note change from another device while typing", () => {
   beforeEach(() => {

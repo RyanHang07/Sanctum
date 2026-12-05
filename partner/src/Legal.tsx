@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-// The public pages Google's OAuth consent screen links to (v0.1): the home page (site/Home.tsx;
-// /about still lands there), /privacy, and /terms; and /legal (v0.3, site/LegalPage.tsx).
+// The public pages Google's OAuth consent screen links to: the home page (site/Home.tsx;
+// /about still lands there), /privacy, and /terms; and /legal (site/LegalPage.tsx).
 // Plain, factual, and kept in step with what the code actually does.
 
 export const CONTACT = "ryan.hang3r@gmail.com";

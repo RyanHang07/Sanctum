@@ -3,15 +3,15 @@ import { useEditorState, type Editor } from "@tiptap/react";
 import { insertImages } from "./extensions";
 import { pickImages } from "../../lib/noteImages";
 import { ToolIcon } from "./toolIcons";
+import { DEFAULT_NOTE_SIZE, NOTE_SIZES } from "./sizes";
 
-// The small row of tools above a note (v0.2): text size for every note, then the formats you'd
+// The small row of tools above a note: text size for every note, then the formats you'd
 // otherwise type ("/" and markdown still work). Buttons keep the caret in the note. v0.4: line
 // icons (toolIcons.tsx) instead of text glyphs; B, I, S, H1, H2 and 1. stay letters.
 // 2026-12-03: where the whole row can't fit (a thin pane), it stays one row and scrolls sideways
 // instead of wrapping into a block. 480px leaves a margin over the ~440px the basic tools take.
 
-export const NOTE_SIZES = [12, 13, 14, 15, 16, 18, 20, 22] as const;
-export const DEFAULT_NOTE_SIZE = 14;
+export { NOTE_SIZES, DEFAULT_NOTE_SIZE } from "./sizes";
 
 function Tool({ label, active, onRun, children }: { label: string; active?: boolean; onRun: () => void; children: ReactNode }) {
   return (

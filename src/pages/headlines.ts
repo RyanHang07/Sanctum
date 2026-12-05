@@ -1,7 +1,7 @@
 import type { Broke } from "../lib/types";
 import type { AppState } from "../state/appState";
 
-// The words on the moments (SPEC 4.0, design/README.md headline rule). A headline is one plain
+// The words on the moments (design/README.md headline rule). A headline is one plain
 // sentence in Schibsted Grotesk: one weight, one color, no italic payoff, no question. Every
 // headline in the app comes from here. Each moment has a few lines, so it doesn't read the same
 // every day. Picks are seeded (by the day, the session), never random per render, so a line holds
@@ -81,7 +81,7 @@ export const GOAL_CROSSED: readonly string[] = ["Goal met for today, but the bes
 /** A broken seal, when what broke it isn't known (v0.3.1: plain, never scolding). */
 export const HELD_BROKEN: readonly string[] = ["The seal broke, so today's streak resets. The work still counts.", "The downtime broke the seal. The next one starts fresh."];
 
-/** The if-then plan as it's shown on a catch (v0.3.1): "If you're tempted, you said you'd stand up." */
+/** The if-then plan as it's shown on a catch: "If you're tempted, you said you'd stand up." */
 export function planLine(plan: string): string {
   const action = plan.trim().replace(/^i(?:'|’)ll\s+/i, "").replace(/[.!]+$/, "");
   return `If you're tempted, you said you'd ${action}.`;
@@ -159,12 +159,12 @@ export const ONBOARDING = {
   done: "You’re set.",
 } as const;
 
-/** Setup › Devices (sync phase 2, decided 2026-12-01). */
 /** The sign-in dialog, from My Account (the join dialog keeps its own title). */
 export const ACCOUNT = {
   signIn: "Sign in to your Sanctum account.",
 } as const;
 
+/** Setup › Devices (decided 2026-12-01). */
 export const DEVICES = {
   join: "Joining replaces everything on this device.",
   code: "Enter the code from your other device.",
@@ -272,7 +272,7 @@ export const welcomeLine = (seed: string | number): [string, string] => [welcome
 
 export const pauseHeadline = (site: string, seed: string | number): string => pick(PAUSE, seed).replaceAll("{site}", site);
 
-/** What broke a seal, said plainly, with the fix that would have stopped it (v0.3.1). Self-
+/** What broke a seal, said plainly, with the fix that would have stopped it. Self-
  *  compassion after a lapse raises the will to improve (Breines & Chen 2012): no scolding. */
 /** The fix for each kind of tamper; also offered on the "seal is broken" notice. */
 export function brokeFix(kind: string): { label: string; tab: "protection" | "browser" } | null {

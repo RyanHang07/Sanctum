@@ -20,7 +20,6 @@ import { Row, Section } from "./parts";
 // steps swap with useSwap, like Setup's sections.
 
 /** This device's sync standing, reloaded when the account changes or a synced setting lands. */
-
 function useDevices() {
   const [status, setStatus] = useState<DevicesStatus | null>(null);
   const load = useCallback(() => void native.devicesStatus().then(setStatus, () => setStatus(null)), []);
@@ -139,7 +138,7 @@ function WhatSyncs({ off, onChange }: { off: string[]; onChange: (s: DevicesStat
   // Shown at once; the stored value follows.
   const [shown, setShown] = useState(off);
   useEffect(() => setShown(off), [off]);
-  // One flip per switch at a time; a failed flip puts back only its own switch (G2).
+  // One flip per switch at a time; a failed flip puts back only its own switch.
   const inFlight = useRef(new Set<string>());
   const flip = async (id: string, on: boolean) => {
     if (inFlight.current.has(id)) return;
@@ -188,7 +187,7 @@ export function DevicesSection() {
   const [recoveryKey, setRecoveryKey] = useState<{ key: string; renewed: boolean } | null>(null);
   const [removing, setRemoving] = useState<SyncDevice | null>(null);
   const sync = useSyncStatus((s) => s.status);
-  // Another device sealed right now: its row says so, with its countdown (3.5f).
+  // Another device sealed right now: its row says so, with its countdown.
   const { seals, now } = useLiveRemoteSeals(15_000);
   const sealedHint = (id: string) => {
     const seal = seals.find((x) => x.deviceId === id);
@@ -203,7 +202,7 @@ export function DevicesSection() {
   const showNotice = useStore((s) => s.showNotice);
   // Add a device waits out the 30 seconds after a code, as New code does.
   const codeWait = useCodeWait();
-  // One start at a time: a second click before the first re-render can't start twice (G4).
+  // One start at a time: a second click before the first re-render can't start twice.
   const start = useSingleFlight(async () => {
     setBusy(true);
     try {
@@ -261,7 +260,7 @@ export function DevicesSection() {
             </Button>
           }
         >
-          {/* This device first, then the others with Remove (plan 3.3). */}
+          {/* This device first, then the others with Remove. */}
           {[...status.devices]
             .sort((a, b) => Number(b.id === status.thisId) - Number(a.id === status.thisId))
             .map((d) => (

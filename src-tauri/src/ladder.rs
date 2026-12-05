@@ -1,15 +1,13 @@
-//! Breaking the seal early (SPEC 4.5, M7). Levels in order:
-//! 1. A reason (50+ characters) and a 5-minute wait. Leaving the window pauses it (changed
-//!    v0.1.3: it used to restart from zero).
+//! Breaking the seal early. Levels in order:
+//! 1. A reason (50+ characters) and a 5-minute wait. Leaving the window pauses it.
 //! 2. Retype a paragraph exactly.
 //! 3. With a partner: their approval, from their page with their PIN (30 minutes to answer).
-//!    Solo: that's it, the session ends (v0.1.3: the 30-minute cooldown is gone). When the
-//!    partner can't be reached: one more 5-minute wait, paused the same way, so going offline
-//!    never skips the partner outright.
+//!    Solo: that's it, the session ends. When the partner can't be reached: one more 5-minute
+//!    wait, paused the same way, so going offline never skips the partner outright.
 //!
 //! An approval ends the session as unlocked early, never broken. A denial or expiry means the
 //! seal stands; the next request opens after 15 minutes and starts at level 2.
-//! The emergency unlock skips all of it, once a day (v0.1.3: was once a week).
+//! The emergency unlock skips all of it, once a day.
 //!
 //! `Ladder` is pure (times are passed in) so the rules are tested without clocks or network.
 

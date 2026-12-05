@@ -1,8 +1,9 @@
 //! Pairing's server on Supabase: the `sync_*` tables (supabase/migrations/20261201120000_sync_pairing.sql)
 //! through PostgREST, and the private `sync-snapshots` bucket through Storage, all as the
-//! signed-in user, so row-level security decides what this PC can reach. Binary values travel
+//! signed-in user, so row-level security decides what this device can reach. Binary values travel
 //! as lowercase hex.
 
+use crate::cmd::Text;
 use crate::cloud::{self, URL};
 use crate::live::{OpRow, Ops};
 use crate::pairing::{PairingRow, Server, SnapshotRef, VaultRow};
@@ -30,14 +31,14 @@ pub struct Device {
     pub name: String,
     pub created_at: String,
     pub last_seen_at: String,
-    /// Removing a PC now would leave this one without the new key: it hasn't published its own
+    /// Removing a device now would leave this one without the new key: it hasn't published its own
     /// under the current one (keys.rs). Filled in by devices.rs.
     #[serde(default)]
     pub needs_code: bool,
 }
 
 /// The sign-in session this request runs under, from the access token's `session_id` claim.
-/// Each PC records it on its device row, so removing the PC can end exactly that session.
+/// Each device records it on its device row, so removing the device can end exactly that session.
 fn session_of(access: &str) -> Option<String> {
     use base64::Engine;
     let payload = access.split('.').nth(1)?;
@@ -78,7 +79,7 @@ impl Supabase {
             return Err("Accounts are off in this build.".into());
         }
         let (access, user) = cloud::session(state)?;
-        let files = Client::builder().timeout(Duration::from_secs(300)).build().map_err(|e| e.to_string())?;
+        let files = Client::builder().timeout(Duration::from_secs(300)).build().text()?;
         Ok(Supabase { http: state.http.clone(), files, access, user })
     }
 
@@ -100,7 +101,7 @@ impl Supabase {
         format!("{URL}/storage/v1/object/{BUCKET}/{}/{path}", self.user)
     }
 
-    /// Adds or renames this PC on the account's device list, and marks it seen.
+    /// Adds or renames this device on the account's device list, and marks it seen.
     pub fn register_device(&self, id: &str, name: &str) -> Result<(), String> {
         self.write(
             self.rest(reqwest::Method::POST, "sync_devices?on_conflict=user_id,id")
@@ -122,7 +123,7 @@ impl Supabase {
         Ok((v, now))
     }
 
-    /// Writes this device's live note, or clears it with None (sync_live_set, 3.5f).
+    /// Writes this device's live note, or clears it with None (sync_live_set).
     pub fn live_set(&self, device: &str, sealed: Option<&[u8]>) -> Result<(), String> {
         let device = device_filter(device)?;
         cloud::send(self.rest(reqwest::Method::POST, "rpc/sync_live_set").json(&json!({ "device": device, "live": sealed.map(hex) }))).map(|_| ())
@@ -174,7 +175,7 @@ impl Server for Supabase {
     }
 
     fn set_recovery_snapshot(&self, snap: &SnapshotRef, expected: Option<&str>, _at: i64) -> Result<bool, String> {
-        // Only while the pointer is still the one this PC read; recovery_at is the server's
+        // Only while the pointer is still the one this device read; recovery_at is the server's
         // clock (sync_vaults_lock).
         let current = match expected {
             Some(id) if id.bytes().all(|b| b.is_ascii_hexdigit()) => format!("recovery_snapshot->>id=eq.{id}"),
@@ -305,7 +306,7 @@ impl crate::keys::Keys for Supabase {
     }
 
     fn device_rows(&self) -> Result<Vec<crate::keys::DeviceKeyRow>, String> {
-        // With each device's live note (3.5f): the server needs 20261203140000_sync_live_seals.sql.
+        // With each device's live note: the server needs 20261203140000_sync_live_seals.sql.
         let (v, server_now) = self.dated(self.rest(reqwest::Method::GET, "sync_devices?select=id,name,public_key,key_epoch,revoked_at,live,live_at&order=created_at"))?;
         Ok(v.as_array().map(|rows| rows.iter().filter_map(|r| device_key_row(r, server_now)).collect()).unwrap_or_default())
     }
@@ -374,7 +375,7 @@ fn server_time(res: &reqwest::blocking::Response) -> Option<i64> {
         .map(|t| t.timestamp_millis())
 }
 
-/// Only a device id this PC made (32 hex) goes into a filter.
+/// Only a device id this device made (32 hex) goes into a filter.
 fn device_filter(id: &str) -> Result<&str, String> {
     if id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
         Ok(id)
@@ -401,7 +402,7 @@ impl Ops for Supabase {
 
     fn push(&self, device: &str, epoch: i64, batch: &str, body: &[u8]) -> Result<i64, String> {
         let device = device_filter(device)?;
-        // created_at is the server's (sync_ops_stamp); a removed PC is refused by the policy.
+        // created_at is the server's (sync_ops_stamp); a removed device is refused by the policy.
         let res = self
             .rest(reqwest::Method::POST, "sync_ops?select=id")
             .header("Prefer", "return=representation")

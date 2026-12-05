@@ -4,9 +4,9 @@ import { DOWNLOAD, REPO, starCount, useStars } from "./releases";
 import { useTheme } from "./theme";
 import { useGrow, useSlidingIndicator, useSwap } from "./motion";
 
-// The site's frame (v0.2): a top bar (Docs, Changelog, Partners, Download, light/dark) over
+// The site's frame: a top bar (Docs, Changelog, Partners, Download, light/dark) over
 // every page, and a footer with the legal links. On a phone the links fold into a menu.
-// Redesign (v0.4, S8): when the page follows a Sanctum theme (site/theme.ts), the light/dark
+// When the page follows a Sanctum theme (site/theme.ts), the light/dark
 // switch steps aside. The partner pages (narrow) keep the footer to Privacy and GitHub: one
 // decision per page. The frame stays put while pages swap inside it (site/motion.ts): the old
 // page fades out, a beat, then the new one rises in, as the app's screens do.

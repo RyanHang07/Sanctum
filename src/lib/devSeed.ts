@@ -8,7 +8,7 @@ let running: Promise<void> | null = null;
 
 /**
  * Dev builds only: seed the four sample profiles once, for testing. Release builds start
- * empty and get their profiles from onboarding (M5). Dev builds use their own database
+ * empty and get their profiles from onboarding. Dev builds use their own database
  * (sanctum-dev.db), so this never reaches a real install.
  *
  * Single-flight: StrictMode runs startup effects twice, and two concurrent seeds would
@@ -103,7 +103,7 @@ export function seedDevStats(): void {
     { what: "steam.exe", kind: "allowlist", count: 2 },
   ]);
 
-  // Stats in depth (v0.3): sessions and activity for the last two weeks, and last week's recap.
+  // Stats in depth: sessions and activity for the last two weeks, and last week's recap.
   const at = (key: string, h: number, m = 0) => new Date(`${key}T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`).getTime();
   const PLAN: [string, number, number, "completed" | "unlocked_early" | "broken"][] = [
     ["Deep Work", 9, 90, "completed"],

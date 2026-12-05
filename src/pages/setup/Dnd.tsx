@@ -5,10 +5,10 @@ import { errorText, native } from "../../lib/native";
 import { useStore } from "../../state/store";
 import type { DndStatus } from "../../lib/types";
 
-// Setup › Sound and Alerts (v0.1): Windows Do Not Disturb while sealed. Windows has no public switch,
+// Setup › Sound and Alerts: Windows Do Not Disturb while sealed. Windows has no public switch,
 // so Sanctum uses the internal one; the hint says plainly when this Windows won't allow it.
 
-/** Also during quiet hours (v0.3.1, off to start): batching notifications helped well-being and
+/** Also during quiet hours (off to start): batching notifications helped well-being and
  *  felt more productive (Fitz et al. 2019). */
 export function DndQuietRow() {
   const [s, setS] = useState<DndStatus | null>(null);

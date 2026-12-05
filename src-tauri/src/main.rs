@@ -2,11 +2,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    // Run as the guard service or its elevated installer (M8).
+    // Run as the guard service or its elevated installer.
     if let Some(code) = sanctum_lib::guard::cli() {
         std::process::exit(code as i32);
     }
-    // Started by a browser for the extension: relay, don't open the app (4b).
+    // Started by a browser for the extension: relay, don't open the app.
     if sanctum_lib::bridge::is_launch() {
         return sanctum_lib::bridge::run();
     }

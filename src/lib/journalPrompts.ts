@@ -1,4 +1,4 @@
-// Journal prompts (v0.2): themes to pick from in the journal's setup, and the day's draw. Since
+// Journal prompts: themes to pick from in the journal's setup, and the day's draw. Since
 // v0.5 a new page opens blank: one prompt from the picks is offered above it ("Try: ..."), and
 // using it puts it on the page as a small heading to write under. Pages saved before then keep
 // the prompts they started with.
@@ -92,8 +92,8 @@ export interface JournalSetup {
   perDay: number;
 }
 
-/** A new journal offers one prompt from each theme (2026-11-17): first run no longer asks which,
- *  so the page has a "Try" line from day one; Journal settings changes them. */
+/** A new journal offers one prompt from each theme, so the page has a "Try" line from day one;
+ *  first run doesn't ask, and Journal settings changes them. */
 export const STARTER_PROMPTS = ["prod-one-thing", "refl-well", "emo-feel", "grat-three", "focus-tempted"];
 
 export const DEFAULT_SETUP: JournalSetup = { done: false, prompts: STARTER_PROMPTS, perDay: 3 };

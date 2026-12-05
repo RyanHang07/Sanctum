@@ -1,4 +1,4 @@
-// Stats and streaks (SPEC 4.9, 4.10). The rules mirror src-tauri/src/stats.rs, which is the
+// Stats and streaks. The rules mirror src-tauri/src/stats.rs, which is the
 // source of truth; the mock backend and the tests use these.
 import type { DayStatus, StatsOverview } from "./types";
 import { addDays, addMonths, fromKey, monthGrid, weekStart } from "./planner";
@@ -15,7 +15,7 @@ export function dayStatus(focusMin: number, broken: boolean, rest: boolean, goal
 }
 
 /** [current, longest] from statuses oldest first. Mirrors stats::streaks: never miss twice
- *  (v0.3.1), so one missed day holds the run and a second in a row resets it. */
+ * , so one missed day holds the run and a second in a row resets it. */
 export function streaks(statuses: readonly DayStatus[]): [number, number] {
   let run = 0;
   let longest = 0;

@@ -1,8 +1,9 @@
-//! The sync loop (plan 3.2): a `sanctum-sync` thread that sends this PC's changes and applies
+//! The sync loop: a `sanctum-sync` thread that sends this device's changes and applies
 //! the others'. It checks for local edits every few seconds, and sends and receives every minute,
 //! when the main window gains focus, and when a seal ends. Network calls never hold the database
 //! lock. Hidden in release builds until phase 3 ships, like the rest of sync.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::live::{self, Here, Ops};
 use crate::live_seal::{self, RemoteSeal};
@@ -16,11 +17,14 @@ use tauri::{AppHandle, Emitter, Manager};
 
 /// How often a local edit is looked for: it goes out within this.
 const TICK: Duration = Duration::from_secs(5);
-/// Changes from the other PCs, at least this often (decided 2026-12-01).
+/// Changes from the other devices, at least this often (decided 2026-12-01).
 const POLL: Duration = Duration::from_secs(60);
+const FOCUS_GAP: Duration = Duration::from_secs(30);
 const BATCH: usize = 500;
 /// Batches sent or read in one pass, so one pass can't run forever.
 const PASSES: usize = 20;
+/// Changes landed per database hold when a pull brings many (race review 2026-12-04).
+const APPLY_CHUNK: usize = 500;
 pub const EVENT: &str = "sanctum://synced";
 pub const STATUS_EVENT: &str = "sanctum://sync-status";
 
@@ -32,24 +36,24 @@ pub const CUT_OFF: &str = "Your other devices changed the sync key while this on
 /// Part of the server's refusal to add a device without a code (sync_devices_lock).
 const NEEDS_CODE: &str = "Join with a code from it.";
 
-/// What Setup shows about sync on this PC (decided 2026-12-02).
+/// What Setup shows about sync on this device (decided 2026-12-02).
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     pub last_synced_at: Option<i64>,
-    /// Changes from other PCs waiting for this PC's seal or quiet window.
+    /// Changes from other devices waiting for this device's seal or quiet window.
     pub held: usize,
     /// Sync can't run until you do something (sign in again): the sidebar shows a dot.
     pub needs_you: Option<String>,
     /// A passing problem (offline); the next pass tries again.
     pub error: Option<String>,
-    /// Away past compaction: nothing syncs until this PC takes the recovery copy (sync_catch_up).
+    /// Away past compaction: nothing syncs until this device takes the recovery copy (sync_catch_up).
     pub catch_up: bool,
-    /// Batches from other PCs this one couldn't open and skipped, since the app started.
+    /// Batches from other devices this one couldn't open and skipped, since the app started.
     pub skipped: usize,
 }
 
-/// What this device's live note on the server says, as far as it knows (live_seal.rs, 3.5f).
+/// What this device's live note on the server says, as far as it knows (live_seal.rs).
 #[derive(Clone, Debug, PartialEq)]
 enum Written {
     /// Not known since the app started: a note left by a crash is cleared on the first pass.
@@ -82,11 +86,13 @@ pub struct State {
     wake: Mutex<bool>,
     cv: Condvar,
     status: Mutex<Status>,
-    /// Other devices' seals from the last device list read (3.5f).
+    /// Other devices' seals from the last device list read.
     remote: Mutex<Vec<RemoteSeal>>,
     written: Mutex<Written>,
     /// The seal started, or idle started or ended: the note is written on the next tick.
     seal_dirty: AtomicBool,
+    /// When the last full pass started, for spacing out focus wakes.
+    full_at: Mutex<Option<Instant>>,
 }
 
 impl Default for State {
@@ -98,6 +104,7 @@ impl Default for State {
             remote: Mutex::new(Vec::new()),
             written: Mutex::new(Written::Unknown),
             seal_dirty: AtomicBool::new(false),
+            full_at: Mutex::new(None),
         }
     }
 }
@@ -133,7 +140,29 @@ pub fn seal_changed(app: &AppHandle) {
     }
 }
 
-/// Asks for a pass now: the window gained focus, a seal ended, sync was turned on.
+/// The window gained focus: a full pass, unless one started in the last `FOCUS_GAP`. Switching
+/// in and out of the window started a full pass (6 or more requests) every time (race review
+/// 2026-12-04); the minute's poll still runs.
+pub fn wake_on_focus(app: &AppHandle) {
+    if let Some(s) = app.try_state::<State>() {
+        if focus_wakes(*s.full_at.locked()) {
+            s.wake();
+        }
+    }
+}
+
+/// Whether a focus wake starts a full pass: not within `FOCUS_GAP` of the last one.
+fn focus_wakes(last_full: Option<Instant>) -> bool {
+    last_full.map_or(true, |t| t.elapsed() >= FOCUS_GAP)
+}
+
+/// Whether the loop waits longer before the next pass: after a failure, and while the user's
+/// needed (sign in, join with a code, catch up), which no retry can fix.
+fn backs_off(s: &Status) -> bool {
+    s.error.is_some() || s.needs_you.is_some()
+}
+
+/// Asks for a pass now: a seal ended, sync was turned on, the user signed in or joined.
 pub fn wake(app: &AppHandle) {
     if let Some(s) = app.try_state::<State>() {
         s.wake();
@@ -147,7 +176,7 @@ pub fn spawn(app: AppHandle) {
             let mut last_full: Option<Instant> = None;
             let mut woken = true;
             // After a pass that failed (offline, the server down), the next waits longer each
-            // time, up to 5 minutes; a wake or a pass that works starts over (review B7).
+            // time, up to 5 minutes; a wake or a pass that works starts over.
             let mut fails = 0u32;
             let mut failed_at: Option<Instant> = None;
             loop {
@@ -159,13 +188,19 @@ pub fn spawn(app: AppHandle) {
                 let note_due = app.state::<State>().seal_dirty.load(Ordering::SeqCst);
                 if !waiting && (full || note_due || pending(&app)) {
                     // Only a full pass that got through the catch-up check counts: until one
-                    // does, every pass is full, so a PC away too long never sends first (B4).
+                    // does, every pass is full, so a device away too long never sends first.
                     let mut checked = false;
+                    if full {
+                        *app.state::<State>().full_at.locked() = Some(Instant::now());
+                    }
                     crate::engine::guarded("sanctum-sync", || checked = pass(&app, full));
                     if checked {
                         last_full = Some(Instant::now());
                     }
-                    if app.state::<State>().status().error.is_some() {
+                    // Waiting on the user (sign in, join with a code, catch up) backs off like a
+                    // failure: each 5 s tick was a full pass, ~50k requests a day (race review
+                    // 2026-12-04). Signing in or joining wakes it at once.
+                    if backs_off(&app.state::<State>().status()) {
                         fails = fails.saturating_add(1);
                         failed_at = Some(Instant::now());
                     } else {
@@ -214,7 +249,7 @@ fn signed_out(e: &str) -> bool {
 fn connect(app: &AppHandle) -> Result<Option<(Supabase, vault::Stored)>, String> {
     let shared = app.state::<Shared>();
     let Some(owner) = vault::owner() else { return Ok(None) };
-    // This PC syncs: changes are recorded from here on, signed in or not, so nothing made
+    // This device syncs: changes are recorded from here on, signed in or not, so nothing made
     // offline or while paused is missed.
     {
         let conn = shared.db.locked();
@@ -232,17 +267,17 @@ fn connect(app: &AppHandle) -> Result<Option<(Supabase, vault::Stored)>, String>
     Ok(vault::load(&owner).map(|stored| (server, stored)))
 }
 
-/// The account's server while this PC syncs with others, for the calendar lease (gcal/lease.rs).
+/// The account's server while this device syncs with others, for the calendar lease (gcal/lease.rs).
 /// None when it doesn't sync; an error when it does but can't reach the server as itself.
 pub(crate) fn lease_server(app: &AppHandle) -> Result<Option<Supabase>, String> {
     connect(app).map(|c| c.map(|(server, _)| server))
 }
 
 /// One pass: send what changed here; on a full pass, also read the others' changes and land any
-/// held ones this PC's state now allows.
+/// held ones this device's state now allows.
 /// True when a full pass got through the catch-up check.
 fn pass(app: &AppHandle, full: bool) -> bool {
-    // Edits made while away past compaction never go: this PC takes the recovery copy first.
+    // Edits made while away past compaction never go: this device takes the recovery copy first.
     if app.state::<State>().status().catch_up {
         return false;
     }
@@ -272,8 +307,8 @@ fn pass(app: &AppHandle, full: bool) -> bool {
         let conn = shared.db.locked();
         (db::get_setting(&conn, crate::sync::K_DEVICE).ok().flatten().unwrap_or_default(), shared.db_generation.current())
     };
-    // The key comes first: a PC that was away while another was removed needs the new key to
-    // open the recovery copy, and a removed one is told so instead of to catch up (review D1).
+    // The key comes first: a device that was away while another was removed needs the new key to
+    // open the recovery copy, and a removed one is told so instead of to catch up.
     let stored = if full {
         match keep_key(app, &server, &stored, &device) {
             Ok(s) => s,
@@ -357,8 +392,8 @@ pub(crate) enum Stop {
     Error(String),
 }
 
-/// Picks up a key another PC moved to when it removed one, and notices this PC's own removal
-/// (keys.rs). Publishes this PC's public key under the current key, so the next removal can hand
+/// Picks up a key another device moved to when it removed one, and notices this device's own removal
+/// (keys.rs). Publishes this device's public key under the current key, so the next removal can hand
 /// it the new one.
 /// [`keep_key`] for a command: the current key, or why there isn't one.
 pub(crate) fn current_key(app: &AppHandle, server: &Supabase, stored: &vault::Stored, device: &str) -> Result<vault::Stored, String> {
@@ -381,8 +416,7 @@ fn keep_key(app: &AppHandle, server: &Supabase, stored: &vault::Stored, device: 
         Standing::Removed => {
             left(app);
             // Removal ended this device's sign-in on the server, but the access token still
-            // verifies for up to an hour: ask now, so My Account stops saying "Signed in"
-            // (sandbox test 3.13).
+            // verifies for up to an hour: ask now, so My Account stops saying "Signed in".
             let _ = crate::cloud::recheck_session(&app.state::<Shared>().cloud);
             crate::cloud::emit(app);
             return Err(Stop::NeedsYou(REMOVED.into()));
@@ -412,7 +446,7 @@ fn keep_key(app: &AppHandle, server: &Supabase, stored: &vault::Stored, device: 
     Ok(now)
 }
 
-// --- Live seals on the other devices (3.5f) ---------------------------------------------
+// --- Live seals on the other devices ---------------------------------------------
 
 /// History and stats syncs: live notes are written and read only then.
 fn history_on(conn: &rusqlite::Connection) -> bool {
@@ -483,14 +517,14 @@ fn set_remote(app: &AppHandle, seals: Vec<RemoteSeal>) {
     }
 }
 
-/// This PC no longer syncs: it forgets the vault key and stops recording, and keeps its data. Its
+/// This device no longer syncs: it forgets the vault key and stops recording, and keeps its data. Its
 /// own key pair stays, for joining again with a code. Signing out, deleting the account and
-/// being removed all end here (reviews E1, E2). Google is signed out first, while the account
-/// can still release the calendar lease: a PC that left would otherwise write to the shared
-/// calendar unchecked, and its Clean up would take the other PCs' events as leftovers (F3).
+/// being removed all end here. Google is signed out first, while the account can still release
+/// the calendar lease: a device that left would otherwise write to the shared calendar
+/// unchecked, and its Clean up would take the other devices' events as leftovers.
 pub(crate) fn left(app: &AppHandle) {
     let shared = app.state::<Shared>();
-    // This device's live note goes first, while the sign-in still works (3.5f). A removed
+    // This device's live note goes first, while the sign-in still works. A removed
     // device's was cleared by sync_remove.
     let wrote = matches!(*app.state::<State>().written.locked(), Written::Note(_));
     if wrote && vault::owner().is_some() {
@@ -529,7 +563,7 @@ fn push(app: &AppHandle, server: &Supabase, stored: &vault::Stored, device: &str
             if shared.db_generation.current() != generation {
                 return Err(REPLACED.into());
             }
-            live::prepare_push(&conn, device, crate::session::now_ms(), open, BATCH).map_err(|e| e.to_string())?
+            live::prepare_push(&conn, device, crate::session::now_ms(), open, BATCH).text()?
         };
         let Some(out) = out else { return Ok(()) };
         let id = live::send(server, stored, device, &out)?;
@@ -537,7 +571,7 @@ fn push(app: &AppHandle, server: &Supabase, stored: &vault::Stored, device: &str
         if shared.db_generation.current() != generation {
             return Err(REPLACED.into());
         }
-        live::finish_push(&conn, &out, id).map_err(|e| e.to_string())?;
+        live::finish_push(&conn, &out, id).text()?;
     }
     Ok(())
 }
@@ -553,7 +587,7 @@ fn pull(app: &AppHandle, server: &Supabase, stored: &vault::Stored, device: &str
     let mut landed = std::collections::BTreeSet::new();
     let mut held = 0;
     for _ in 0..PASSES {
-        let cursor = live::cursor(&shared.db.locked()).map_err(|e| e.to_string())?;
+        let cursor = live::cursor(&shared.db.locked()).text()?;
         let back = |e: i64| crate::keys::Keys::key_row(server, e, crate::keys::BACK);
         let p = live::pull_with(server, stored, device, cursor, 200, &back)?;
         if p.damaged > 0 {
@@ -561,24 +595,20 @@ fn pull(app: &AppHandle, server: &Supabase, stored: &vault::Stored, device: &str
             set_status(app, |s| s.skipped += p.damaged);
         }
         let (sealed, quiet_on, now) = here_now(app);
-        {
-            let conn = shared.db.locked();
-            if shared.db_generation.current() != generation {
-                return Err(REPLACED.into());
-            }
-            let here = Here { device, sealed, quiet_on, now };
-            let a = live::apply(&conn, &p.entries, &here).map_err(|e| e.to_string())?;
-            if a.skipped > 0 {
-                eprintln!("sync: {} changes this PC couldn't take were skipped", a.skipped);
-            }
-            landed.extend(a.tables);
-            live::set_cursor(&conn, p.cursor).map_err(|e| e.to_string())?;
+        let here = Here { device, sealed, quiet_on, now };
+        let current = || shared.db_generation.current() == generation;
+        let Some(a) = live::land_page(&shared.db, current, &p.entries, &here, p.cursor, APPLY_CHUNK).text()? else {
+            return Err(REPLACED.into());
+        };
+        if a.skipped > 0 {
+            eprintln!("sync: {} changes this PC couldn't take were skipped", a.skipped);
         }
+        landed.extend(a.tables);
         if !p.more {
             break;
         }
     }
-    // Held changes this PC can take now (a seal or quiet window ended since they arrived).
+    // Held changes this device can take now (a seal or quiet window ended since they arrived).
     {
         let (sealed, quiet_on, now) = here_now(app);
         let conn = shared.db.locked();
@@ -590,11 +620,11 @@ fn pull(app: &AppHandle, server: &Supabase, stored: &vault::Stored, device: &str
             held = conn.query_row("SELECT COUNT(*) FROM sync_held", [], |r| r.get::<_, i64>(0)).unwrap_or(0) as usize;
         }
     }
-    // Every full pass says how far this PC has read, and that it's still here: compaction only
-    // waits for PCs seen in the last 30 days.
-    if let Ok(c) = live::cursor(&shared.db.locked()) {
+    // Every full pass says how far this device has read, and that it's still here: compaction only
+    // waits for devices seen in the last 30 days. Never with the database held (`with_cursor`).
+    live::with_cursor(&shared.db, |c| {
         let _ = server.ack(device, c);
-    }
+    });
     set_status(app, |s| s.held = held);
     if !landed.is_empty() {
         tell_windows(app, landed);
@@ -610,6 +640,7 @@ fn tell_windows(app: &AppHandle, tables: std::collections::BTreeSet<String>) {
         crate::engine::load_pause(app);
     }
     if tables.iter().any(|t| matches!(t.as_str(), "distractions" | "distraction_allows" | "profiles" | "profile_rules")) {
+        app.state::<Shared>().engine.distractions_changed();
         crate::browser::push_rules(app);
     }
     if tables.iter().any(|t| matches!(t.as_str(), "todos" | "daily_goals" | "daily_goal_checks")) {
@@ -634,7 +665,7 @@ pub fn sync_status(app: AppHandle) -> Status {
     app.state::<State>().status()
 }
 
-/// Other devices' seals still running, ending last first (3.5f).
+/// Other devices' seals still running, ending last first.
 #[tauri::command]
 pub fn sync_remote_seals(app: AppHandle) -> Vec<RemoteSeal> {
     live_seal::fresh(&app.state::<State>().remote_seals(), crate::session::now_ms())
@@ -642,19 +673,35 @@ pub fn sync_remote_seals(app: AppHandle) -> Vec<RemoteSeal> {
 
 /// Focused minutes since `since` with every running seal counted live, this device's and the
 /// others', overlap once: Home's ruler and total while another device is sealed.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn focus_minutes_live(app: AppHandle, since: i64) -> Result<i64, String> {
     let shared = app.state::<Shared>();
     let now = crate::session::now_ms();
     let live = shared.engine.view().map(|v| crate::stats::Live { started_at: v.started_at, focus_ms: v.elapsed_ms.max(0), now });
     let remote = live_seal::stats_entries(&app.state::<State>().remote_seals(), now);
     let conn = shared.db.locked();
-    crate::stats::focus_ms_since_live(&conn, since, live, &remote).map(|ms| ms / 60_000).map_err(|e| e.to_string())
+    crate::stats::focus_ms_since_live(&conn, since, live, &remote).map(|ms| ms / 60_000).text()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn waiting_on_the_user_backs_off_like_a_failure() {
+        // Each 5 s tick was a full pass while sync needed a code: ~50k requests a day.
+        assert!(!backs_off(&Status::default()));
+        assert!(backs_off(&Status { needs_you: Some(NEEDS_CODE.into()), ..Status::default() }));
+        assert!(backs_off(&Status { needs_you: Some(PAUSED_SIGN_IN.into()), ..Status::default() }));
+        assert!(backs_off(&Status { error: Some("Can't reach Sanctum's server.".into()), ..Status::default() }));
+    }
+
+    #[test]
+    fn focus_wakes_are_spaced_out() {
+        assert!(focus_wakes(None), "the first focus syncs");
+        assert!(!focus_wakes(Some(Instant::now())), "switching back right after doesn't");
+        assert!(focus_wakes(Instant::now().checked_sub(FOCUS_GAP + Duration::from_secs(1))));
+    }
 
     #[test]
     fn a_wake_is_kept_until_the_thread_sleeps() {

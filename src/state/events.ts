@@ -49,16 +49,16 @@ export function connectNativeEvents(): () => void {
       store().navigate("today");
       void store().loadQuiet().then(() => store().openQuietPause());
     }),
-    // A break after a seal started or ended (v0.3.1); when it runs out, offer the next block.
+    // A break after a seal started or ended; when it runs out, offer the next block.
     onNative<BreakView | null>(EVENTS.brk, (b) => store().applyBreak(b)),
     onNative<BreakView>(EVENTS.breakOver, (b) => {
       play("held");
       store().showNotice({ lead: "Break's over.", rest: "Next block?", action: { label: "Enter focus", run: () => void store().nextBlock(b) }, ms: 15_000 });
     }),
-    // Tampering broke the seal (M12): say why. The seal stays on until its planned end.
+    // Tampering broke the seal: say why. The seal stays on until its planned end.
     onNative<{ kind: string; detail: string }>(EVENTS.tamper, (t) => {
       play("broken");
-      // Plain (v0.3.1). Setup is locked until the seal ends, so the fix waits on the held page.
+      // Plain. Setup is locked until the seal ends, so the fix waits on the held page.
       const fix = brokeFix(t.kind);
       // No detail (or not a string): the plain sentence alone.
       const detail = typeof t?.detail === "string" ? t.detail.trim() : "";

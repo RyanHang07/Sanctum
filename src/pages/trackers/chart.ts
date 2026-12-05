@@ -77,8 +77,10 @@ export function bucketsFor(range: TrackerRange, now = Date.now(), firstAt: numbe
   return { grain, buckets };
 }
 
-/** One value a day: the day's last entry (logging again replaces it). Keyed by the day's start. */
-/** Each day's value: its last entry, or (`sum`, a counter's tracker) its entries added up. */
+/**
+ * Each day's value, keyed by the day's start: its last entry (logging again replaces it), or
+ * (`sum`, a counter's tracker) its entries added up.
+ */
 export function dailyValues(list: TrackerEntry[], sum = false): Map<number, number> {
   const out = new Map<number, number>();
   for (const e of [...list].sort((a, b) => a.loggedAt - b.loggedAt)) {

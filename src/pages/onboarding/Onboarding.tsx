@@ -10,7 +10,7 @@ import { errorText, native } from "../../lib/native";
 import { minutes } from "../../lib/time";
 import { useStore } from "../../state/store";
 import { useCalendar } from "../../state/calendar";
-import { RestDays } from "../Setup";
+import { RestDays } from "../setup/RestDays";
 import { AWAY_MINUTES, GOAL_MINUTES } from "../setup/options";
 import { BrowsersSection } from "../setup/Browsers";
 import { ProtectionSection } from "../setup/Protection";
@@ -22,9 +22,10 @@ import { ONBOARDING } from "../headlines";
 import { JoinDialog } from "../setup/JoinDialog";
 import { DUR, EASE, gsap, useGSAP } from "../../lib/gsap";
 import { useMotion } from "../../lib/useMotion";
+import { CARD_META, CARD_TITLE, cardBox, EventMark } from "../week/marks";
 
-// First run (SPEC 4.11, design/screens/Onboarding.dc.html): welcome, profiles, distractions,
-// goals, calendar, browser, done. The partner (M6) and the watchdog (M8) join later.
+// First run (design/screens/Onboarding.dc.html): welcome, profiles, distractions,
+// goals, calendar, browser, done. The partner and the watchdog join later.
 
 const STEPS = ["Welcome", "Profiles", "Distractions", "Goals", "Look", "Calendar", "Browser", "Ready"] as const;
 /** Picked by default: the catalog's always-sealed four. */
@@ -188,7 +189,7 @@ function DistractionsStep({ flags, setFlags }: { flags: Flags; setFlags: (f: Fla
   );
 }
 
-/** Pick a look (v0.3): following Windows, the theme for the mode Windows is in now. */
+/** Pick a look: following Windows, the theme for the mode Windows is in now. */
 function LookStep() {
   const { prefs, theme, setFollow } = useTheme();
   const mode = theme.scheme;
@@ -230,7 +231,26 @@ function GoalsStep() {
   );
 }
 
-function CalendarStep() {
+/**
+ * What a focus event looks like in Week (Week.dc.html): the event mark, the title, and the time
+ * with the profile it seals. No left-edge accent; the profile's name says it. An example only, so
+ * it's hidden from screen readers and can't be pressed.
+ */
+function SampleFocusEvent({ profile }: { profile: string }) {
+  return (
+    <div data-testid="sample-focus-event" aria-hidden="true" className={`w-[220px] self-start ${cardBox("today", false)}`}>
+      <EventMark size={16} />
+      <span className="flex min-w-0 grow flex-col gap-[3px]">
+        <span className={`${CARD_TITLE} font-semibold text-text`}>Deep work</span>
+        <span className={CARD_META}>
+          <span className="truncate">2:00p · {profile}</span>
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function CalendarStep({ profile }: { profile: string }) {
   const status = useCalendar((s) => s.status);
   const { connect, cancelConnect, load } = useCalendar();
   useEffect(() => void load(), [load]);
@@ -254,7 +274,8 @@ function CalendarStep() {
     );
   return (
     <>
-      <Headline title={ONBOARDING.calendar} sub="Events tagged #focus start their profile on time, and meetings pause the seal. Optional." />
+      <Headline title={ONBOARDING.calendar} sub="An event given a focus profile in Week starts that profile on time, and meetings pause the seal. Optional." />
+      <SampleFocusEvent profile={profile} />
       {body}
     </>
   );
@@ -429,7 +450,7 @@ export function Onboarding() {
           {step === 2 ? <DistractionsStep flags={flags} setFlags={setFlags} /> : null}
           {step === 3 ? <GoalsStep /> : null}
           {step === 4 ? <LookStep /> : null}
-          {step === 5 ? <CalendarStep /> : null}
+          {step === 5 ? <CalendarStep profile={Object.entries(picks).find(([, t]) => t.length)?.[0] ?? "Deep Work"} /> : null}
           {step === 6 ? <BrowserStep /> : null}
           {step === 7 ? <ReadyStep picks={picks} flags={flags} /> : null}
         </div>

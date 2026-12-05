@@ -13,7 +13,7 @@ import type { Theme } from "../../../src/theme/palette";
 export type ThemePick = "system" | "light" | "dark" | { app: string };
 const KEY = "sanctum-theme";
 
-/** Opened from the app (v0.3): `?theme=…` is the app's theme, for this visit. */
+/** Opened from the app: `?theme=…` is the app's theme, for this visit. */
 const VISIT = "sanctum-theme-visit";
 
 /** The app theme with this id, if there is one. */

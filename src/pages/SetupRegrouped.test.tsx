@@ -8,7 +8,7 @@ import { native } from "../lib/native";
 import { JoinDialog } from "./setup/JoinDialog";
 import { MOVED, SETUP_TABS } from "./setup/tabs";
 
-// Setup's list as regrouped for sync (phase 2.5, decided 2026-12-01).
+// Setup's list as regrouped for sync (decided 2026-12-01).
 
 const initial = useStore.getState();
 

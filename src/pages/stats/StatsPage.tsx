@@ -18,11 +18,9 @@ import { ActivityTab } from "./ActivityTab";
 import { DayTab } from "./DayTab";
 import { DAY_NOTE, DayChart, FocusRuler } from "./Ruler";
 
-// Stats (SPEC 4.9, 4.10): the streak, focus by day against the goal, what tempted you, and
-// where the time went.
-// v0.3 (decided 2026-10-29): tabs. Overview is the page as it was; Sessions, Activity, and Day
-// go deeper (SessionsTab, ActivityTab, DayTab).
-// v0.4 (redesign, ProtoStats.dc.html): the Ruler direction. Bars are "Focused" in the accent, a
+// Stats: the streak, focus by day against the goal, what tempted you, and where the time went.
+// Tabs (decided 2026-10-29): Overview, then Sessions, Activity, and Day go deeper (SessionsTab,
+// ActivityTab, DayTab). The Ruler direction (ProtoStats.dc.html): Bars are "Focused" in the accent, a
 // kept day carries a second-color mark, the daily goal is a dashed second-color line, and a day's
 // details show in one fixed spot on hover or keyboard focus. No best-day mark (decided).
 
@@ -38,9 +36,9 @@ function Summary({ o, paused, targetMin }: { o: StatsOverview; paused: PauseSumm
     [String(o.kept), "Days kept"],
     [String(o.broken), o.broken === 1 ? "Seal broken" : "Seals broken"],
   ];
-  // Pause mode (v0.3.1): how often a pause turned you back.
+  // Pause mode: how often a pause turned you back.
   if (paused?.paused) cells.push([`${paused.turnedBack} of ${paused.paused}`, "Pauses turned back"]);
-  // This week's target (v0.3.1) lives here, not on Home: the main screens stay quiet.
+  // This week's target lives here, not on Home: the main screens stay quiet.
   const left = targetMin === null ? null : o.focusMin >= targetMin ? "Target met." : `${minutes(targetMin - o.focusMin)} to go.`;
   const note = targetMin === null ? "focused" : `focused of ${minutes(targetMin)}. ${left}`;
   // A narrow tile keeps what's left; the ruler under it already marks the target (2026-12-01).

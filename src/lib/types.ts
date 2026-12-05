@@ -141,7 +141,7 @@ export interface FileInfo {
 
 /** Windows Do Not Disturb while sealed (src-tauri/src/dnd.rs). */
 export interface DndStatus {
-  /** Also during quiet hours (v0.3.1). */
+  /** Also during quiet hours. */
   quiet?: boolean;
   enabled: boolean;
   /** The internal switch can be read on this Windows. */
@@ -174,16 +174,16 @@ export interface SessionView {
   sealedCount: number;
   /** Sanctum was down for more than a minute; the session can't finish as completed. */
   broken: boolean;
-  /** Idle right now: the countdown is paused and the end moves later (SPEC 4.8). */
+  /** Idle right now: the countdown is paused and the end moves later. */
   idle: boolean;
   task?: TaskLink | null;
-  /** What will be done (v0.3.1). */
+  /** What will be done. */
   goal?: string | null;
-  /** "If I'm tempted, I'll …": the blank, shown on every catch (v0.3.1). */
+  /** "If I'm tempted, I'll …": the blank, shown on every catch. */
   plan?: string | null;
 }
 
-/** What the focus row prefills (v0.3.1, src-tauri/src/focus.rs). */
+/** What the focus row prefills (src-tauri/src/focus.rs). */
 export interface FocusPrep {
   /** The profile's last if-then plan. */
   plan: string | null;
@@ -193,7 +193,7 @@ export interface FocusPrep {
 
 export type SessionResult = "done" | "partly" | "no";
 
-/** Pause mode (v0.3.1, src-tauri/src/pause.rs): outside seals, flagged apps and sites ask first. */
+/** Pause mode (src-tauri/src/pause.rs): outside seals, flagged apps and sites ask first. */
 export interface PauseConfig {
   mode: "off" | "all" | "hours";
   daysMask: number;
@@ -210,7 +210,7 @@ export interface PauseSummary {
   turnedBack: number;
 }
 
-/** The week's focus target (v0.3.1, src-tauri/src/review.rs). */
+/** The week's focus target (src-tauri/src/review.rs). */
 export interface WeekTarget {
   /** This week's Monday. */
   week: string;
@@ -220,13 +220,13 @@ export interface WeekTarget {
   focusMin: number;
 }
 
-/** Suggestions from your own history (v0.3.1). */
+/** Suggestions from your own history. */
 export type Suggestion =
   | { kind: "length"; line: string; profileId: number | null; minutes: number }
   | { kind: "hours"; line: string; start: string; end: string; profileId: number | null }
   | { kind: "tempted"; line: string; what: string; afterMin: number };
 
-/** A break after a seal (v0.3.1): the Distractions list stays blocked until it ends. */
+/** A break after a seal: the Distractions list stays blocked until it ends. */
 export interface BreakView {
   until: number;
   minutes: number;
@@ -235,19 +235,19 @@ export interface BreakView {
   nextMinutes: number;
 }
 
-/** What broke a seal and how far in (v0.3.1): the tamper kind and minutes into the seal. */
+/** What broke a seal and how far in: the tamper kind and minutes into the seal. */
 export interface Broke {
   kind: "clock" | "guard" | "extension" | "shutdown" | "killed" | "closed" | string;
   afterMin: number;
 }
 
-/** Shown on the Sanctum held page when a session completes. */
-/** Start with Windows (v0.1.4): Windows' own startup entry and its on/off switch. */
+/** Start with Windows: Windows' own startup entry and its on/off switch. */
 export interface StartupStatus {
   enabled: boolean;
   registered: boolean;
 }
 
+/** Shown on the Sanctum held page when a session completes. */
 export interface HeldStats {
   sessionId: number;
   profileId: number | null;
@@ -258,13 +258,13 @@ export interface HeldStats {
   broken: boolean;
   /** The task the session was for; the held page offers to check it off. */
   task?: TaskLink | null;
-  /** What it was meant to get done (v0.3.1). */
+  /** What it was meant to get done. */
   goal?: string | null;
-  /** What broke it, for a broken seal (v0.3.1). */
+  /** What broke it, for a broken seal. */
   broke?: Broke | null;
 }
 
-/** Payload for the intercept window (src-tauri/src/engine.rs). */
+/** Payload for the intercept window (src-tauri/src/engine/). */
 export interface Intercept {
   /** "app" / "allowlist": sealed-app overlay. "title": corner nudge. "welcome": back from idle. */
   kind: "app" | "allowlist" | "title" | "welcome" | "quiet" | "park" | "pause";
@@ -280,7 +280,7 @@ export interface Intercept {
   idleMs?: number | null;
   /** "welcome": the seal's end after the idle extension. */
   endsAt?: number | null;
-  /** The seal's if-then plan, shown on every catch (v0.3.1). */
+  /** The seal's if-then plan, shown on every catch. */
   plan?: string | null;
 }
 
@@ -316,9 +316,9 @@ export interface Routine {
   /** "HH:MM", or null for anytime. */
   time: string | null;
   durationMin: number | null;
-  /** On Google Calendar. Off until you turn it on (v0.3.2). */
+  /** On Google Calendar. Off until you turn it on. */
   onCalendar: boolean;
-  /** A counter (v0.1.4): the number tracker its amounts go to. Null for a checkbox routine. */
+  /** A counter: the number tracker its amounts go to. Null for a checkbox routine. */
   trackerId: number | null;
   /** A counter's daily goal, in the tracker's unit. */
   goalAmount: number | null;
@@ -356,7 +356,7 @@ export interface Todo {
   sort: number;
   /** Pending: no day yet, parked on the week whose Monday is `dueDate`. */
   undated: boolean;
-  /** A thought parked mid-seal (v0.3.1): the session it came from. */
+  /** A thought parked mid-seal: the session it came from. */
   parkedFrom?: number | null;
 }
 
@@ -471,7 +471,7 @@ export interface Tempted {
   count: number;
 }
 
-/** Stats › Sessions (v0.3): a finished session. */
+/** Stats › Sessions: a finished session. */
 export type SessionOutcome = "completed" | "unlocked_early" | "broken";
 
 export interface SessionRow {
@@ -486,7 +486,7 @@ export interface SessionRow {
   outcome: SessionOutcome;
   attempts: number;
   task: string | null;
-  /** The seal's intent and how it went (v0.3.1). */
+  /** The seal's intent and how it went. */
   goal?: string | null;
   plan?: string | null;
   result?: SessionResult | null;
@@ -501,7 +501,7 @@ export interface SessionDetail {
   tamper: { at: number; what: string }[];
 }
 
-/** Stats › Activity (v0.3): time in one app or on one site. */
+/** Stats › Activity: time in one app or on one site. */
 export interface Usage {
   kind: "exe" | "domain";
   key: string;
@@ -514,7 +514,7 @@ export interface ActivityView {
   sites: Usage[];
 }
 
-/** Stats › Day (v0.3). */
+/** Stats › Day. */
 export interface DayView {
   date: string;
   hasActivity: boolean;
@@ -523,7 +523,7 @@ export interface DayView {
   top: Usage[];
 }
 
-/** The Monday recap (v0.3): last week against the one before. */
+/** The Monday recap: last week against the one before. */
 export interface Recap {
   week: string;
   focusMin: number;
@@ -546,7 +546,7 @@ export interface StatsOverview {
   restMask: number;
   currentStreak: number;
   longestStreak: number;
-  /** Yesterday was missed: one more miss resets the streak (never miss twice, v0.3.1). */
+  /** Yesterday was missed: one more miss resets the streak (never miss twice). */
   streakAtRisk: boolean;
   days: DayStat[];
   kept: number;
@@ -561,20 +561,18 @@ export interface StatsOverview {
   idleMin: number;
 }
 
-/** The optional Sanctum account (src-tauri/src/cloud.rs, SPEC 4.6). */
-/** A PC on the account (Setup › Devices, sync phase 2). */
+/** A device on the account (Setup › Devices). */
 export interface SyncDevice {
   id: string;
   name: string;
   createdAt: string;
   lastSeenAt: string;
-  /** Removing another PC now would leave this one to join again with a code (no key published yet). */
+  /** Removing another device now would leave this one to join again with a code (no key published yet). */
   needsCode: boolean;
 }
 
-/** What Setup shows about sync on this PC (live_run.rs Status, decided 2026-12-02). */
 /**
- * Another device's seal, as this device shows it (live_seal.rs, plan 3.5f). Every time is on this
+ * Another device's seal, as this device shows it (live_seal.rs). Every time is on this
  * device's clock: a skewed clock on either side doesn't move the countdown. Show only.
  */
 export interface RemoteSeal {
@@ -593,33 +591,34 @@ export interface RemoteSeal {
   writtenAt: number;
 }
 
+/** What Setup shows about sync on this device (live_run.rs Status, decided 2026-12-02). */
 export interface SyncStatus {
   lastSyncedAt: number | null;
-  /** Changes from other PCs waiting for this PC's seal or quiet window to end. */
+  /** Changes from other devices waiting for this device's seal or quiet window to end. */
   held: number;
   /** Sync can't go on until you act (sign in again, catch up, join again): the sidebar shows a dot. */
   needsYou: string | null;
   /** A passing problem, such as being offline; the next pass tries again. */
   error: string | null;
-  /** Away past compaction: nothing syncs until this PC catches up. */
+  /** Away past compaction: nothing syncs until this device catches up. */
   catchUp: boolean;
   /** Batches from other devices this one couldn't open and skipped, since Sanctum started. */
   skipped: number;
 }
 
-/** After removing a PC. */
+/** After removing a device. */
 export interface RemovedPc {
   /** A vault made before key pairs gets a new recovery key with its first removal, shown once. */
   recoveryKey: string | null;
-  /** PCs that didn't get the new key and join again with a code. */
+  /** Devices that didn't get the new key and join again with a code. */
   cutOff: string[];
 }
 
 export interface DevicesStatus {
   signedIn: boolean;
-  /** This PC holds the account's sync key. */
+  /** This device holds the account's sync key. */
   syncing: boolean;
-  /** The account syncs somewhere, so this PC joins rather than starts. */
+  /** The account syncs somewhere, so this device joins rather than starts. */
   accountSyncs: boolean;
   thisPc: string;
   thisId: string;
@@ -629,7 +628,7 @@ export interface DevicesStatus {
   error: string | null;
 }
 
-/** What this PC holds now, for the join screen. */
+/** What this device holds now, for the join screen. */
 export interface JoinCounts {
   routines: number;
   todos: number;
@@ -642,11 +641,12 @@ export interface JoinCounts {
 export type JoinState = { state: "waiting" } | { state: "ready"; from: string; madeAt: number; counts: JoinCounts; empty: boolean } | { state: "none" };
 export type OfferState = { state: "waiting" } | { state: "sent"; name: string } | { state: "wrong"; name: string } | { state: "expired" } | { state: "none" };
 
-/** After an email-and-password call: signed in, or waiting for the 6-digit code (phase 2.5). */
+/** After an email-and-password call: signed in, or waiting for the 6-digit code. */
 export type PasswordStep = { step: "signedIn" } | { step: "code" };
 /** What an emailed code is for: confirming a new account, or setting a new password. */
 export type CodePurpose = "confirm" | "reset";
 
+/** The optional Sanctum account (src-tauri/src/cloud/). */
 export interface CloudStatus {
   /** The build has a Supabase project (docs/self-hosting.md). */
   configured: boolean;
@@ -671,7 +671,7 @@ export interface PartnerStatus {
   partnerOf: string[];
 }
 
-/** Break the seal (src-tauri/src/unlock.rs, SPEC 4.5). */
+/** Break the seal (src-tauri/src/unlock.rs). */
 export interface LadderView {
   /** The level being worked on, 1 to 3. */
   level: 1 | 2 | 3;
@@ -692,7 +692,7 @@ export interface LadderView {
   emergencyNextAt: number | null;
 }
 
-/** Trackers and check-ins (SPEC 4.13, src-tauri/src/trackers.rs). */
+/** Trackers and check-ins (src-tauri/src/trackers.rs). */
 export type TrackerKind = "number" | "bool" | "scale" | "text";
 export type TrackerDisplay = "chart" | "table" | "both";
 
@@ -754,7 +754,7 @@ export interface NextCheckin {
   time: string;
 }
 
-/** The guard service (M8, src-tauri/src/guard.rs). */
+/** The guard service (src-tauri/src/guard.rs). */
 export interface GuardStatus {
   installed: boolean;
   running: boolean;
@@ -781,16 +781,16 @@ export interface Note {
   title: string;
   /** Plain text of the note (search, previews, exports). */
   body: string;
-  /** The block document as JSON (v0.2); null for a note that's only been plain text. */
+  /** The block document as JSON; null for a note that's only been plain text. */
   doc: string | null;
   pinned: boolean;
   createdAt: number;
   updatedAt: number;
-  /** The live link while it's shared (v0.2), else null. */
+  /** The live link while it's shared, else null. */
   share?: NoteShare | null;
 }
 
-/** The journal (v0.2): one page per day. */
+/** The journal: one page per day. */
 export interface JournalDay {
   date: string;
   doc: string | null;

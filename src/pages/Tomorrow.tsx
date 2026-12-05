@@ -20,9 +20,9 @@ import { selectProps, useSelectedKey } from "./itemSelect";
 /**
  * Which day Today's list shows, and a counter that replays the reset refresh. A store rather
  * than local state so the dev panel can drive both (2026-11-20); the app only ever moves `tab`
- * from the tabs and never bumps `resets`.
+ * from the tabs and never bumps `resets`. `blank`: dev tools only, shows tomorrow as empty
+ * (previewing the dot arriving at a reset).
  */
-/** `blank`: dev tools only, shows tomorrow as empty (previewing the dot arriving at a reset). */
 export const useDayTab = create<{ tab: "today" | "tomorrow"; resets: number; blank?: boolean }>()(() => ({ tab: "today", resets: 0 }));
 
 /** Before noon: the morning, worth knowing about the night before. */

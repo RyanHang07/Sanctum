@@ -9,7 +9,7 @@ import type { StatsOverview } from "../lib/types";
 
 /**
  * Focused minutes today: finished sessions plus the running one as it ticks. While another device
- * is sealed, Rust's count with every running seal in it, overlap once (3.5f, useRemoteFocus).
+ * is sealed, Rust's count with every running seal in it, overlap once (useRemoteFocus).
  */
 export function useFocusToday(): { minutes: number; goal: number; met: boolean } {
   const done = useStore((s) => s.focusTodayMin);

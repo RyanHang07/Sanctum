@@ -1,7 +1,8 @@
-//! Quiet hours (v0.1, decided 2026-09-30): the Distractions list is blocked on a schedule, outside
+//! Quiet hours (decided 2026-09-30): the Distractions list is blocked on a schedule, outside
 //! focus sessions. Soft by design: a 15-minute pause from the tray takes a reason and no ladder,
 //! and nothing here touches sessions or streaks.
 
+use crate::cmd::Text;
 use crate::session::now_ms;
 use chrono::{Datelike, Duration, Local, NaiveDateTime, NaiveTime, TimeZone};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -80,9 +81,9 @@ pub fn load(conn: &Connection) -> Config {
 
 pub fn save(conn: &Connection, cfg: &Config) -> Result<(), String> {
     cfg.validate()?;
-    let v = serde_json::to_string(cfg).map_err(|e| e.to_string())?;
+    let v = serde_json::to_string(cfg).text()?;
     conn.execute("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params![KEY, v])
-        .map_err(|e| e.to_string())?;
+        .text()?;
     Ok(())
 }
 
@@ -92,7 +93,7 @@ pub fn log_pause(conn: &Connection, reason: &str, now: i64) -> Result<(), String
     if reason.chars().count() < MIN_REASON {
         return Err("Say why in a sentence.".into());
     }
-    conn.execute("INSERT INTO quiet_pauses (ts, reason) VALUES (?1, ?2)", params![now, reason]).map_err(|e| e.to_string())?;
+    conn.execute("INSERT INTO quiet_pauses (ts, reason) VALUES (?1, ?2)", params![now, reason]).text()?;
     Ok(())
 }
 

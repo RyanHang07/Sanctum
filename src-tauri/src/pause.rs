@@ -1,9 +1,10 @@
-//! Pause mode (v0.3.1, decided 2026-10-30): outside seals, a flagged app or site asks "Still want
+//! Pause mode (decided 2026-10-30): outside seals, a flagged app or site asks "Still want
 //! it?" for 5 seconds before it opens. Go on lets it be for 15 minutes; Not now closes it. A
 //! one-second pause before opening an app cut how often it was opened by about 57% (Grüning et
 //! al. 2023, PNAS). Opt-in: off, all day, or set hours. Never during a seal or quiet hours,
 //! which block outright.
 
+use crate::cmd::Text;
 use crate::quiet;
 use crate::session::now_ms;
 use chrono::{Local, TimeZone};
@@ -45,7 +46,6 @@ impl Config {
     fn window(&self) -> quiet::Config {
         quiet::Config { enabled: true, days_mask: self.days_mask, start: self.start.clone(), end: self.end.clone() }
     }
-    /// On at `now` (ms).
     pub fn on_at(&self, now: i64) -> bool {
         match self.mode.as_str() {
             "all" => true,
@@ -66,9 +66,9 @@ pub fn load(conn: &Connection) -> Config {
 
 pub fn save(conn: &Connection, cfg: &Config) -> Result<(), String> {
     cfg.validate()?;
-    let v = serde_json::to_string(cfg).map_err(|e| e.to_string())?;
+    let v = serde_json::to_string(cfg).text()?;
     conn.execute("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params![KEY, v])
-        .map_err(|e| e.to_string())?;
+        .text()?;
     Ok(())
 }
 
@@ -82,7 +82,7 @@ pub fn log(conn: &Connection, what: &str, kind: &str, outcome: &str, now: i64) -
         return Err("Unknown pause.".into());
     }
     conn.execute("INSERT INTO pause_events (ts, what, kind, outcome) VALUES (?1, ?2, ?3, ?4)", params![now, what, kind, outcome])
-        .map_err(|e| e.to_string())?;
+        .text()?;
     Ok(())
 }
 

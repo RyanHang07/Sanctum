@@ -3,7 +3,7 @@ import { useStore } from "../state/store";
 import { useUpdate } from "../state/update";
 import { ExitFade } from "../lib/exitFade";
 
-// The update notice (v0.3): a downloaded update, one click from installing. Bottom right, out
+// The update notice: a downloaded update, one click from installing. Bottom right, out
 // of the way; while sealed it says it waits for the seal to end.
 
 export function UpdateNotice() {

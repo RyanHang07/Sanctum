@@ -4,7 +4,7 @@ import { decryptBytes, decryptJson } from "./shareCrypto";
 import { useTabTitle } from "./title";
 import { Mark } from "./site/Shell";
 
-// A shared note (v0.2): /n/<token>#<key>. The server hands over ciphertext; the key in the
+// A shared note: /n/<token>#<key>. The server hands over ciphertext; the key in the
 // link's #fragment (never sent anywhere) decrypts it here. The note is drawn from its blocks
 // with React elements: no HTML from the note is ever inserted, so nothing in a note can run on
 // this site (which also holds partners' sign-ins). Edits arrive live; the link dies at expiry.

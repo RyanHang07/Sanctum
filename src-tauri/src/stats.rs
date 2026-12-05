@@ -1,7 +1,8 @@
-//! Stats and streaks (SPEC 4.9, 4.10). Days run from the daily reset time (4:00 AM) to the
+//! Stats and streaks. Days run from the daily reset time (4:00 AM) to the
 //! next, in local time. A day is kept when focus reaches the daily goal and no seal broke;
 //! planned rest days never break the streak and count toward it.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::{db, session, Shared};
 use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, NaiveTime, Timelike};
@@ -54,7 +55,7 @@ pub fn day_status(focus_min: i64, broken: bool, rest: bool, goal_min: i64, when:
     }
 }
 
-/// (current, longest) from statuses oldest first, ending today. Never miss twice (v0.3.1): one
+/// (current, longest) from statuses oldest first, ending today. Never miss twice: one
 /// missed day holds the streak where it was (missing once doesn't slow a habit, Lally 2010, and a
 /// reset tends to end the effort); a second in a row resets it. A broken seal always does.
 pub fn streaks(statuses: &[DayStatus]) -> (i64, i64) {
@@ -187,7 +188,7 @@ pub struct Live {
     pub now: i64,
 }
 
-/// Another device's running seal (live_seal.rs, plan 3.5f): its span from start to now, its focus
+/// Another device's running seal (live_seal.rs): its span from start to now, its focus
 /// so far as the budget. Dropped once the finished session with the same sync id is here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RemoteLive {
@@ -197,15 +198,15 @@ pub struct RemoteLive {
     pub now: i64,
 }
 
-/// Every finished session in start order. One PC never runs two at once, but with sync, sessions
-/// from two PCs can overlap; that time counts once (the plan, 2026-12-01). A later session is
+/// Every finished session in start order. One device never runs two at once, but with sync, sessions
+/// from two devices can overlap; that time counts once (the plan, 2026-12-01). A later session is
 /// credited at most for the focused time no earlier one covered.
 pub fn focused_sessions(conn: &Connection) -> rusqlite::Result<Vec<Focused>> {
     focused_with(conn, None, &[])
 }
 
 /// Focus since `since`: finished sessions, this device's running one and other devices' running
-/// seals, overlap counted once (Home's ruler and total while another device is sealed, 3.5f).
+/// seals, overlap counted once (Home's ruler and total while another device is sealed).
 pub fn focus_ms_since_live(conn: &Connection, since: i64, live: Option<Live>, remote: &[RemoteLive]) -> rusqlite::Result<i64> {
     Ok(focused_with(conn, live.filter(|l| l.focus_ms > 0), remote)?.iter().filter(|s| s.live || s.started_at >= since).map(|s| s.focus_ms).sum())
 }
@@ -272,11 +273,11 @@ fn credit(covered: &mut Vec<(i64, i64)>, spans: &[(i64, i64)], mut budget: i64) 
 }
 
 /// [`focused_sessions`] with the running session swept in too, so time a session from another
-/// PC already covered isn't counted again while this one runs (review H4). Each session covers
+/// device already covered isn't counted again while this one runs. Each session covers
 /// only the stretches it was focused (its idle periods, synced with it, are left out), so a
-/// session idle on one PC while another PC's ran isn't counted twice for the time after its
-/// idle stretch either (sandbox test 3.9, 2026-12-03). Other devices' running seals (`remote`)
-/// join as live entries too, unless their finished session is already here (3.5f).
+/// session idle on one device while another device's ran isn't counted twice for the time after its
+/// idle stretch either. Other devices' running seals (`remote`)
+/// join as live entries too, unless their finished session is already here.
 fn focused_with(conn: &Connection, live: Option<Live>, remote: &[RemoteLive]) -> rusqlite::Result<Vec<Focused>> {
     let mut stmt = conn.prepare(
         "SELECT started_at, ended_at, MAX(0, MIN(planned_minutes * 60000, ended_at - started_at - idle_ms) - gap_ms), outcome, COALESCE(broken_at, ended_at), id
@@ -312,7 +313,7 @@ fn focused_with(conn: &Connection, live: Option<Live>, remote: &[RemoteLive]) ->
     for (started_at, ended_at, focus, outcome, broken_at, id) in rows {
         let spans = focused_spans(started_at, ended_at, id.and_then(|i| idle.get(&i)).map_or(&[][..], |v| v.as_slice()));
         // Covered only as far as this session was focused: time it sat idle (the user moved to
-        // another PC) or asleep is left for a session that was focused then (review H1).
+        // another device) or asleep is left for a session that was focused then.
         let credit = credit(&mut covered, &spans, focus);
         out.push(Focused { started_at, focus_ms: credit, outcome, broken_at, live: id.is_none() });
     }
@@ -325,7 +326,7 @@ pub fn overview(conn: &Connection, from: NaiveDate, to: NaiveDate, today: NaiveD
     overview_with(conn, from, to, today, live, &[])
 }
 
-/// [`overview`] with other devices' running seals counted today too (3.5f).
+/// [`overview`] with other devices' running seals counted today too.
 pub fn overview_with(conn: &Connection, from: NaiveDate, to: NaiveDate, today: NaiveDate, live: Option<Live>, remote: &[RemoteLive]) -> rusqlite::Result<Overview> {
     let days = Days::load(conn);
     let goal_min = db::get_setting(conn, "daily_goal_min")?.and_then(|v| v.parse().ok()).filter(|g: &i64| *g > 0).unwrap_or(DEFAULT_GOAL_MIN);
@@ -444,9 +445,9 @@ pub fn start_ms(days: &Days, d: NaiveDate) -> i64 {
     Local.from_local_datetime(&local).earliest().map(|t| t.timestamp_millis()).unwrap_or(0)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stats_overview(shared: State<Shared>, sync: State<crate::live_run::State>, from: String, to: String) -> Result<Overview, String> {
-    let parse = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|e| e.to_string());
+    let parse = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").text();
     let (from, to) = (parse(&from)?, parse(&to)?);
     if to < from || (to - from).num_days() > 400 {
         return Err("That range is too long.".into());
@@ -456,7 +457,7 @@ pub fn stats_overview(shared: State<Shared>, sync: State<crate::live_run::State>
     let remote = crate::live_seal::stats_entries(&sync.remote_seals(), now);
     let conn = shared.db.locked();
     let today = Days::load(&conn).of(now);
-    overview_with(&conn, from, to, today, live, &remote).map_err(|e| e.to_string())
+    overview_with(&conn, from, to, today, live, &remote).text()
 }
 
 #[cfg(test)]
@@ -536,7 +537,7 @@ mod tests {
 
     #[test]
     fn moving_to_another_pc_mid_seal_still_counts_the_whole_time() {
-        // Review H1: desk 9:00-11:00 sat idle from 9:30 while the laptop sealed 9:30-11:00.
+        // Desk 9:00-11:00 sat idle from 9:30 while the laptop sealed 9:30-11:00.
         let conn = fresh();
         let d = NaiveDate::from_ymd_opt(2026, 9, 21).unwrap();
         let desk = session(&conn, at(d, 9), 120, "completed");
@@ -572,7 +573,7 @@ mod tests {
 
     #[test]
     fn a_running_session_counts_only_time_no_other_pc_covered() {
-        // Review H4: the laptop sealed 9:00-9:40 and synced; the desk's session started 9:10
+        // The laptop sealed 9:00-9:40 and synced; the desk's session started 9:10
         // and has run 50 minutes. 9:00 to 10:00 is 60 minutes, not 40 + 50.
         let conn = fresh();
         let d = NaiveDate::from_ymd_opt(2026, 9, 21).unwrap();

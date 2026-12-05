@@ -1,4 +1,4 @@
-// Notes as block documents (v0.2): the editor's JSON. Older notes are plain text whose
+// Notes as block documents: the editor's JSON. Older notes are plain text whose
 // "- " lines read as a list and "[ ] " / "[x] " lines as checkboxes; they convert, once, the
 // first time they open, so nothing about them is lost.
 

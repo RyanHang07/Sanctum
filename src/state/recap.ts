@@ -4,7 +4,7 @@ import { weekStart, todayKey } from "../lib/planner";
 import type { Recap } from "../lib/types";
 import { useStore } from "./store";
 
-// The weekly recap (v0.3, decided 2026-10-29): once a week, the first time you open Sanctum
+// The weekly recap (decided 2026-10-29): once a week, the first time you open Sanctum
 // (Monday or later), last week in a few lines. Never a system notification; closing it (or
 // opening Stats from it) means it's seen until next week. Off by default (decided 2026-11-16):
 // Setup › Goals › "Weekly recap" turns it on. With it off, the week is still marked seen and
@@ -35,7 +35,7 @@ export const useRecap = create<RecapStore>()((set) => ({
     const on = (await native.getSetting(RECAP_SETTING).catch(() => null)) === "1";
     if (on) set({ recap });
     else void native.setSetting(SEEN, week).catch(() => undefined);
-    // The partner's weekly summary goes out now, once a week, if you turned it on (v0.3.1).
+    // The partner's weekly summary goes out now, once a week, if you turned it on.
     void native.reviewRecapShown().catch(() => undefined);
   },
 

@@ -1,4 +1,4 @@
-//! The week, reviewed (v0.3.1, decided 2026-10-30): a focus target for the week, two questions
+//! The week, reviewed (decided 2026-10-30): a focus target for the week, two questions
 //! under the Monday recap, an opt-in weekly summary for the partner, and suggestions drawn from
 //! your own sessions.
 //!
@@ -10,6 +10,7 @@
 //!   suggestions come from your own history: the length you finish, the hours you keep, and
 //!   when temptation comes.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::session::{self, now_ms};
 use crate::stats::{self, Days};
@@ -72,8 +73,8 @@ pub fn week_target(conn: &Connection, today: NaiveDate, running: Option<stats::L
 pub fn set_week_target(conn: &Connection, min: Option<i64>) -> Result<(), String> {
     match min {
         Some(m) if !(30..=4800).contains(&m) => Err("A week's target is 30 minutes to 80 hours.".into()),
-        Some(m) => db::set_setting(conn, TARGET_KEY, &m.to_string()).map_err(|e| e.to_string()),
-        None => conn.execute("DELETE FROM settings WHERE key = ?1", [TARGET_KEY]).map(|_| ()).map_err(|e| e.to_string()),
+        Some(m) => db::set_setting(conn, TARGET_KEY, &m.to_string()).text(),
+        None => conn.execute("DELETE FROM settings WHERE key = ?1", [TARGET_KEY]).map(|_| ()).text(),
     }
 }
 
@@ -93,7 +94,7 @@ pub fn save_review(conn: &Connection, week: &str, worked: Option<&str>, change: 
          ON CONFLICT(week) DO UPDATE SET worked = excluded.worked, change = excluded.change",
         params![week, worked, change, now],
     )
-    .map_err(|e| e.to_string())?;
+    .text()?;
     Ok(())
 }
 
@@ -117,7 +118,7 @@ pub fn append_to_journal(conn: &Connection, date: &str, worked: Option<&str>, ch
     if blocks.is_empty() {
         return Ok(false);
     }
-    let day = journal::get(conn, date).map_err(|e| e.to_string())?;
+    let day = journal::get(conn, date).text()?;
     // A page that's there but doesn't read as a document is left alone: the answers stay with
     // the week rather than writing over it.
     let mut doc: serde_json::Value = match day.as_ref().and_then(|d| d.doc.as_deref()) {
@@ -301,16 +302,16 @@ fn capitalize(s: &str) -> String {
 
 // --- Commands ---
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn review_week_target(shared: State<Shared>) -> Result<WeekTarget, String> {
     let now = now_ms();
     let running = shared.engine.view().map(|v| stats::Live { started_at: v.started_at, focus_ms: v.elapsed_ms.max(0), now });
     let conn = shared.db.locked();
     let today = Days::load(&conn).of(now);
-    week_target(&conn, today, running).map_err(|e| e.to_string())
+    week_target(&conn, today, running).text()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn review_set_week_target(shared: State<Shared>, minutes: Option<i64>) -> Result<(), String> {
     let conn = shared.db.locked();
     set_week_target(&conn, minutes)
@@ -324,7 +325,7 @@ pub struct Saved {
 }
 
 /// The Monday card's answers: kept for the week, and in today's journal page when it's open.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn review_save(shared: State<Shared>, week: String, worked: Option<String>, change: Option<String>) -> Result<Saved, String> {
     let conn = shared.db.locked();
     let now = now_ms();
@@ -334,14 +335,14 @@ pub fn review_save(shared: State<Shared>, week: String, worked: Option<String>, 
     Ok(Saved { in_journal })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn review_suggestions(shared: State<Shared>) -> Result<Vec<Suggestion>, String> {
     let conn = shared.db.locked();
-    suggestions(&conn, session::now_ms()).map_err(|e| e.to_string())
+    suggestions(&conn, session::now_ms()).text()
 }
 
 /// The recap was shown: the partner's summary goes out (once a week, if it's on).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn review_recap_shown(app: AppHandle) {
     std::thread::spawn(move || maybe_send_summary(&app));
 }

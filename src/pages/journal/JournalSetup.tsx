@@ -6,7 +6,7 @@ import { useJournal } from "../../state/journal";
 import { THEMES, type JournalSetup as Setup } from "../../lib/journalPrompts";
 import type { JournalLock } from "../../lib/types";
 
-// The journal's own setup (v0.2), separate from the app's first-run setup. The first time, it
+// The journal's own setup, separate from the app's first-run setup. The first time, it
 // IS the Journal page (no dialog over a placeholder): one screen, the lock, because it's the one
 // choice that can't wait until after you've written (2026-11-17; prompts start from a starter set
 // and change later). Finishing opens today's page. "Journal settings" is one scrolling dialog:
@@ -104,7 +104,7 @@ export function JournalSetup({ onClose, first, at }: { onClose: () => void; firs
               )}
               <span data-testid="journal-protection" className="text-meta text-muted">{PROTECTION}</span>
             </div>
-            {/* A radiogroup of cards (M8): each card is the radio, with a 16px dot in place of the native one. */}
+            {/* A radiogroup of cards: each card is the radio, with a 16px dot in place of the native one. */}
             <div role="radiogroup" aria-label="Lock" className="flex flex-col gap-2">
               {[
                 { value: "none" as const, label: "No lock", blurb: "Opens straight away." },

@@ -13,12 +13,12 @@ import { clock, countdown } from "../lib/time";
 import { durationsMin } from "../theme/tokens";
 import type { NextCheckin, Profile, Routine, RoutineCheck, SessionView, Todo } from "../lib/types";
 
-// The tray panel (SPEC 4.0.1, design/screens/Tray.dc.html): a 340px frameless window above the
+// The tray panel (design/screens/Tray.dc.html): a 340px frameless window above the
 // tray. Sealed: the timer, Compact, and Open. Open: profile and length, then Enter focus. Then
 // today's next items (checkable), an add row, and the next check-in. Hides on blur (Rust).
 // It's its own window with its own state, so it only listens; Enter focus and Break the seal
 // are sent to the main window, which owns the session.
-// Redesign (v0.4, S8): the sealed timer is accent text on the panel (`sealed-text`, never
+// The sealed timer is accent text on the panel (`sealed-text`, never
 // `sealed-on`, which is for text on the accent fill). The seal reads as a ruler: the accent fill
 // is progress, and the scale's ticks are neutral (minor in `line`, quarter hours in `muted`),
 // because the second color marks only goals and kept days. Open is the enabled green (2026-11-20).
@@ -96,7 +96,7 @@ function Select<T extends string | number>({ label, value, options, onChange, cl
   );
 }
 
-/** Another device's seal, the same line as Home (plan 3.5f). Show only. */
+/** Another device's seal, the same line as Home. Show only. */
 function RemoteSealLine({ sealedHere }: { sealedHere: boolean }) {
   const { seals, now } = useLiveRemoteSeals();
   const line = remoteSealLine(seals, now, sealedHere);
@@ -209,7 +209,7 @@ export function TrayPanel() {
     const title = draft.trim();
     if (!title) return;
     try {
-      // While sealed, the same field parks the thought (v0.3.1): a task for today, from this seal.
+      // While sealed, the same field parks the thought: a task for today, from this seal.
       if (data.session) await native.focusPark(title);
       else await native.saveTodo({ title, dueDate: today, dueTime: null, durationMin: null, profileId: null });
     } catch (e) {

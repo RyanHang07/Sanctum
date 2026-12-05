@@ -22,7 +22,7 @@ import { native } from "../lib/native";
 import { sampleProfiles } from "../lib/catalog";
 import { addDays, todayKey } from "../lib/planner";
 
-// The seal's science (v0.3.1): a goal and an if-then plan at the start, thoughts parked during,
+// The seal's science: a goal and an if-then plan at the start, thoughts parked during,
 // and how it went (with where you left off) at the end.
 
 const initial = { store: useStore.getState(), planner: usePlanner.getState() };

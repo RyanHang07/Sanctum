@@ -1,13 +1,16 @@
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { inTauri, native } from "../lib/native";
 import { SANCTUM_DARK, applyTheme, type Theme } from "../theme/palette";
-import { themeById } from "../theme/themes";
+import { currentThemes, findTheme, loadThemes, themesLoaded } from "../theme/core";
 
-// Which theme shows (v0.3, decided 2026-10-29). New installs follow Windows' light or dark
+// Which theme shows (decided 2026-10-29). New installs follow Windows' light or dark
 // with Sanctum Dark and Sanctum Light; picking a theme sets the dark or light pick while
 // following, or the one theme when not. Saved in settings (so backups carry it) and cached in
 // localStorage, which every window reads before its first paint and hears changes through.
+// Sanctum's own two themes are always at hand; a saved theme from the full catalog loads it first
+// (themeReady), so no other theme shows in between and the choice is never read as unknown.
 
 export interface ThemePrefs {
   /** Follow Windows' app mode. */
@@ -29,18 +32,48 @@ const CACHE = "sanctum-theme";
 function parse(raw: string | null | undefined): ThemePrefs | null {
   try {
     const p = JSON.parse(raw ?? "") as Partial<ThemePrefs>;
-    const id = (v: unknown, fallback: string) => (typeof v === "string" && themeById(v) ? v : fallback);
+    const id = (v: unknown, fallback: string) => (typeof v === "string" && findTheme(v) ? v : fallback);
     return { follow: p.follow !== false, dark: id(p.dark, DEFAULT_PREFS.dark), light: id(p.light, DEFAULT_PREFS.light), fixed: id(p.fixed, DEFAULT_PREFS.fixed) };
   } catch {
     return null;
   }
 }
 
+/** Loads the full catalog when these saved prefs name a theme outside Sanctum's own; null when not needed. */
+function catalogFor(raw: string | null | undefined): Promise<unknown> | null {
+  if (themesLoaded()) return null;
+  try {
+    const p = JSON.parse(raw ?? "") as Partial<ThemePrefs> | null;
+    const ids = [p?.dark, p?.light, p?.fixed].filter((v): v is string => typeof v === "string");
+    return ids.every((v) => findTheme(v)) ? null : loadThemes();
+  } catch {
+    return null;
+  }
+}
+
+/** Before the first paint: the catalog's load when the cached theme is one of its own, else null. */
+export function themeReady(): Promise<unknown> | null {
+  try {
+    return catalogFor(localStorage.getItem(CACHE));
+  } catch {
+    return null;
+  }
+}
+
+/** Every theme, for a picker: the full catalog loads the first time one shows (while `active`). */
+export function useThemes(active = true): Theme[] {
+  const [list, setList] = useState(currentThemes);
+  useEffect(() => {
+    if (active) void loadThemes().then(setList, (e: unknown) => console.error("themes", e));
+  }, [active]);
+  return list;
+}
+
 const systemDark = () => typeof matchMedia === "undefined" || matchMedia("(prefers-color-scheme: dark)").matches;
 
 /** The theme that shows for these prefs, given whether Windows is in dark mode. */
 export function resolve(p: ThemePrefs, dark: boolean): Theme {
-  return themeById(p.follow ? (dark ? p.dark : p.light) : p.fixed) ?? SANCTUM_DARK;
+  return findTheme(p.follow ? (dark ? p.dark : p.light) : p.fixed) ?? SANCTUM_DARK;
 }
 
 function readCache(): ThemePrefs | null {
@@ -105,7 +138,14 @@ export const useTheme = create<ThemeStore>()((set, get) => {
     previewing: null,
 
     load: async () => {
-      let p = parse(await native.getSetting(KEY).catch(() => null));
+      const raw = await native.getSetting(KEY).catch(() => null);
+      try {
+        await catalogFor(raw);
+      } catch {
+        // Without the catalog a saved theme would read as unknown: keep what shows.
+        return;
+      }
+      let p = parse(raw);
       if (!p) {
         // No choice saved yet: an install from before themes stays on Sanctum Dark.
         const existing = (await native.getSetting("onboarded").catch(() => null)) === "1";
@@ -122,7 +162,8 @@ export const useTheme = create<ThemeStore>()((set, get) => {
     },
 
     pick: async (id) => {
-      const t = themeById(id);
+      if (!findTheme(id)) await loadThemes().catch(() => undefined);
+      const t = findTheme(id);
       if (!t) return;
       const p = get().prefs;
       set({ previewing: null });
@@ -139,7 +180,7 @@ export const useTheme = create<ThemeStore>()((set, get) => {
       set({ previewing: id });
     },
     previewLive: (id) => {
-      const t = id ? themeById(id) : null;
+      const t = id ? findTheme(id) : null;
       set({ previewing: id });
       applyTheme(t ?? get().theme);
     },
@@ -172,11 +213,16 @@ export function startTheme() {
   // Another window picked a theme: show it here too.
   addEventListener("storage", (e) => {
     if (e.key !== CACHE) return;
-    const next = parse(e.newValue);
-    if (!next) return;
-    const t2 = resolve(next, systemDark());
-    applyTheme(t2);
-    chrome(next, t2);
-    useTheme.setState({ prefs: next, theme: t2 });
+    const show = () => {
+      const next = parse(e.newValue);
+      if (!next) return;
+      const t2 = resolve(next, systemDark());
+      applyTheme(t2);
+      chrome(next, t2);
+      useTheme.setState({ prefs: next, theme: t2 });
+    };
+    const wait = catalogFor(e.newValue);
+    if (wait) void wait.then(show, () => undefined);
+    else show();
   });
 }

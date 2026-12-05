@@ -10,7 +10,7 @@ import { resetMockBackend } from "../../lib/mockBackend";
 import { native } from "../../lib/native";
 import { themeById } from "../../theme/themes";
 
-// The second-color redesign in Setup (S6): Appearance's pairs, lists and scroll, the General
+// The second-color redesign in Setup: Appearance's pairs, lists and scroll, the General
 // goal tick, Setup's sentence-case nav, and the tracker time picker following the theme.
 
 const initial = useStore.getState();

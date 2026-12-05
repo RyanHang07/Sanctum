@@ -1,4 +1,4 @@
-//! Start with Windows (v0.1.4). Two registry values decide it, the same two Windows' own
+//! Start with Windows. Two registry values decide it, the same two Windows' own
 //! Settings › Apps › Startup (and Task Manager) use:
 //! - `HKCU\…\Run\Sanctum`: the command to start. Written on every launch, so an update or a
 //!   reinstall that moved or dropped it is repaired the next time Sanctum runs.
@@ -53,9 +53,10 @@ fn read_flag(_name: &str) -> Option<Vec<u8>> {
 
 #[cfg(windows)]
 fn write_flag(name: &str, on: bool) -> Result<(), String> {
+    use crate::cmd::Text;
     use winreg::{enums::{RegType::REG_BINARY, HKEY_CURRENT_USER}, RegKey, RegValue};
-    let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(APPROVED).map_err(|e| e.to_string())?;
-    key.set_raw_value(name, &RegValue { bytes: flag(on).into(), vtype: REG_BINARY }).map_err(|e| e.to_string())
+    let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(APPROVED).text()?;
+    key.set_raw_value(name, &RegValue { bytes: flag(on).into(), vtype: REG_BINARY }).text()
 }
 
 #[cfg(not(windows))]

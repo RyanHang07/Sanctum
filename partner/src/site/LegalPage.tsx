@@ -5,7 +5,7 @@ import { useTabTitle } from "../title";
 import notices from "./notices.json";
 import { useGrow } from "./motion";
 
-// /legal (v0.3): Sanctum's license, the open-source libraries it ships (scripts/licenses.mjs
+// /legal: Sanctum's license, the open-source libraries it ships (scripts/licenses.mjs
 // reads them from the build's own dependencies), and a note on the names of other products.
 
 interface Notice {

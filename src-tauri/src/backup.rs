@@ -1,8 +1,9 @@
-//! Export and backup (v0.1). Exports are for reading elsewhere: one JSON file, or a folder of CSVs
+//! Export and backup. Exports are for reading elsewhere: one JSON file, or a folder of CSVs
 //! (sessions, planner, trackers, notes, and the rest of your own data). Backups are the whole
 //! database, restorable here. Both go under Documents\Sanctum. Sign-ins aren't in either: the
 //! refresh tokens live in Windows Credential Manager, not the database.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::{classify, db, engine, Shared};
 use rusqlite::types::ValueRef;
@@ -118,9 +119,9 @@ pub fn snapshot(conn: &Connection, dest: &Path) -> rusqlite::Result<()> {
 }
 
 /// A restored backup may come from mid-seal. That seal is long over: close it, so neither the
-/// guard nor the next start treats this PC as sealed. Only this PC's own: another PC's open
-/// session is that PC's to finish, and closing it here as broken would break its day on every
-/// PC (review H3). Not recorded, for the same reason.
+/// guard nor the next start treats this device as sealed. Only this device's own: another device's open
+/// session is that device's to finish, and closing it here as broken would break its day on every
+/// device. Not recorded, for the same reason.
 pub fn close_open_sessions(conn: &Connection) -> rusqlite::Result<usize> {
     crate::sync::unrecorded(conn, || {
         conn.execute(
@@ -151,7 +152,7 @@ pub(crate) fn stamp(now: chrono::DateTime<chrono::Local>) -> String {
 }
 
 pub(crate) fn folder(app: &AppHandle, sub: &str) -> Result<PathBuf, String> {
-    let docs = app.path().document_dir().map_err(|e| e.to_string())?;
+    let docs = app.path().document_dir().text()?;
     let dir = docs.join("Sanctum").join(sub);
     std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
     Ok(dir)
@@ -192,24 +193,24 @@ pub async fn export_data(app: AppHandle, format: String) -> Result<FileInfo, Str
     tauri::async_runtime::spawn_blocking(move || {
         let dir = folder(&app, "Exports")?;
         let name = format!("Sanctum export {}", stamp(chrono::Local::now()));
-        let mut conn = reader(&app.state::<Shared>().db_path).map_err(|e| e.to_string())?;
+        let mut conn = reader(&app.state::<Shared>().db_path).text()?;
         // One read transaction, so every table comes from the same moment.
-        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let tx = conn.transaction().text()?;
         let path = match format.as_str() {
             "json" => {
-                let doc = export_json(&tx, crate::session::now_ms()).map_err(|e| e.to_string())?;
+                let doc = export_json(&tx, crate::session::now_ms()).text()?;
                 drop(tx);
                 let path = dir.join(format!("{name}.json"));
-                std::fs::write(&path, serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+                std::fs::write(&path, serde_json::to_string_pretty(&doc).text()?).text()?;
                 path
             }
             "csv" => {
-                let files = export_csv(&tx).map_err(|e| e.to_string())?;
+                let files = export_csv(&tx).text()?;
                 drop(tx);
                 let path = dir.join(&name);
-                std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+                std::fs::create_dir_all(&path).text()?;
                 for (file, body) in files {
-                    std::fs::write(path.join(file), body).map_err(|e| e.to_string())?;
+                    std::fs::write(path.join(file), body).text()?;
                 }
                 path
             }
@@ -218,7 +219,7 @@ pub async fn export_data(app: AppHandle, format: String) -> Result<FileInfo, Str
         info(&path).ok_or_else(|| "The export didn't land.".into())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .text()?
 }
 
 #[tauri::command]
@@ -231,15 +232,15 @@ pub async fn backup_create(app: AppHandle) -> Result<FileInfo, String> {
         info(&path).ok_or_else(|| "The backup didn't land.".into())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .text()?
 }
 
 /// Backups in Documents\Sanctum\Backups, newest first. Drop a backup file there to restore it.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn backup_list(app: AppHandle) -> Result<Vec<FileInfo>, String> {
     let dir = folder(&app, "Backups")?;
     let mut list: Vec<FileInfo> = std::fs::read_dir(&dir)
-        .map_err(|e| e.to_string())?
+        .text()?
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|x| x == BACKUP_EXT))
@@ -299,10 +300,10 @@ fn is_link(m: &std::fs::Metadata) -> bool {
     m.file_type().is_symlink()
 }
 
-/// Settings that describe this PC's standing, not its data (2026-11-17): Start over and Restore
+/// Settings that describe this device's standing, not its data (2026-11-17): Start over and Restore
 /// keep them, so an older backup can't forget the partner link or give back today's emergency
 /// unlock.
-/// This PC's sync device id is one of them (2026-12-01): a backup doesn't make this a new PC.
+/// This device's sync device id is one of them (2026-12-01): a backup doesn't make this a new device.
 pub(crate) const CARRIED: &[&str] = &[crate::cloud::K_PARTNER_LINKED, crate::cloud::K_PARTNER_NAME, "emergency_used_at", "emergency_used_uptime", crate::sync::K_DEVICE];
 
 pub(crate) fn carried_settings(conn: &rusqlite::Connection) -> Vec<(&'static str, String)> {
@@ -310,15 +311,15 @@ pub(crate) fn carried_settings(conn: &rusqlite::Connection) -> Vec<(&'static str
 }
 
 pub(crate) fn restore_carried(conn: &rusqlite::Connection, carried: &[(&'static str, String)]) -> Result<(), String> {
-    // What the restored data called this PC, before it's given this PC's id back.
-    let was = db::get_setting(conn, crate::sync::K_DEVICE).map_err(|e| e.to_string())?;
+    // What the restored data called this device, before it's given this device's id back.
+    let was = db::get_setting(conn, crate::sync::K_DEVICE).text()?;
     for (k, v) in carried {
-        db::set_setting(conn, k, v).map_err(|e| e.to_string())?;
+        db::set_setting(conn, k, v).text()?;
     }
-    crate::sync::adopt_device(conn, was.as_deref()).map_err(|e| e.to_string())
+    crate::sync::adopt_device(conn, was.as_deref()).text()
 }
 
-/// Replaces everything on this PC with a backup. The current data is backed up first, so a
+/// Replaces everything on this device with a backup. The current data is backed up first, so a
 /// restore can itself be undone. Never while sealed.
 #[tauri::command]
 pub async fn backup_restore(app: AppHandle, path: String) -> Result<(), String> {
@@ -355,11 +356,11 @@ pub async fn backup_restore(app: AppHandle, path: String) -> Result<(), String> 
         db::replace(
             &mut conn,
             &shared.db_path,
-            |to| std::fs::copy(&source, to).map(|_| ()).map_err(|e| e.to_string()),
+            |to| std::fs::copy(&source, to).map(|_| ()).text(),
             |c| {
                 restore_carried(c, &carried)?;
-                classify::seed_from_catalog(c).map_err(|e| e.to_string())?;
-                close_open_sessions(c).map(|_| ()).map_err(|e| e.to_string())
+                classify::seed_from_catalog(c).text()?;
+                close_open_sessions(c).map(|_| ()).text()
             },
         )
         .map_err(|e| format!("Couldn't restore that backup: {e}"))?;
@@ -372,20 +373,20 @@ pub async fn backup_restore(app: AppHandle, path: String) -> Result<(), String> 
         Ok(())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .text()?
 }
 
 /// Shows an export or backup in Explorer. Only paths under Documents\Sanctum.
 #[tauri::command]
 pub fn data_reveal(app: AppHandle, path: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let root = app.path().document_dir().map_err(|e| e.to_string())?.join("Sanctum");
+    let root = app.path().document_dir().text()?.join("Sanctum");
     let p = PathBuf::from(&path);
     let target = if path.is_empty() { folder(&app, "Backups")? } else { p };
     if !target.starts_with(&root) {
         return Err("Only Sanctum's own folders open from here.".into());
     }
-    app.opener().reveal_item_in_dir(&target).map_err(|e| e.to_string())
+    app.opener().reveal_item_in_dir(&target).text()
 }
 
 #[cfg(test)]

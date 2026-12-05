@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { EVENTS, native, onNative } from "../lib/native";
 import type { DayStat, DayStatus } from "../lib/types";
 
-// Streak marks under each day in Week (Week.dc.html) and a dot in Month (SPEC 4.10).
+// Streak marks under each day in Week (Week.dc.html) and a dot in Month.
 
 const STYLE: Partial<Record<DayStatus, { label: string; dot: string; box: string }>> = {
   // Kept is the second color everywhere (decision log 2026-11-15); in progress stays the accent.

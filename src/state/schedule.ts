@@ -23,7 +23,7 @@ const prompted = new Set<string>();
 /** One schedule check: update the suggestion and raise the start prompt when a block begins. */
 export function checkSchedule(now = Date.now()): Suggestion | null {
   const store = useStore.getState();
-  // A meeting with other people holds focus until it ends (SPEC 4.0, In event).
+  // A meeting with other people holds focus until it ends (In event).
   store.applyMeeting(currentMeeting(useCalendar.getState().events, now));
   const s = suggestFocus(upcomingItems(new Date(now)), now);
   store.applySuggestion(s);
@@ -36,7 +36,7 @@ export function checkSchedule(now = Date.now()): Suggestion | null {
 
 export const resetPrompted = () => prompted.clear();
 
-/** Keeps the focus row following the schedule while Sanctum runs (SPEC 4.12, focus row). */
+/** Keeps the focus row following the schedule while Sanctum runs (focus row). */
 export function useScheduleFocus() {
   const dailyResetTime = useStore((s) => s.settings.dailyResetTime);
   // The planner day moves at the daily reset, not only when the reset setting changes.

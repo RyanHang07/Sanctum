@@ -13,7 +13,7 @@ import { OriginLabel } from "./Origin";
 import { usePlanner } from "../../state/planner";
 import { atGoal, goalDirection, goalText, trackerChart, type RulerTick, todayTotal } from "./chart";
 
-// Trackers (gate-canvas ProtoTrackers.dc.html, SPEC 4.13): one chart per tracker (never two
+// Trackers (gate-canvas ProtoTrackers.dc.html): one chart per tracker (never two
 // metrics on one axis), drawn on rulers. The left ruler is the value axis; the bottom ruler has a
 // tick per day (week, month), and a day at goal gets a taller tick and label in the second color.
 // A new entry rolls the figure, and if it reaches the goal, today's tick grows to full height.

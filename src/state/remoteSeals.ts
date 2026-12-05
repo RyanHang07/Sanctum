@@ -6,7 +6,7 @@ import type { RemoteSeal } from "../lib/types";
 import { useNow } from "../lib/useNow";
 import { useStore } from "./store";
 
-// Live seals on your other devices (plan 3.5f, decided 2026-12-03). Rust reads them with the
+// Live seals on your other devices (decided 2026-12-03). Rust reads them with the
 // device list each sync pass; every window that shows one (Home, the sidebar, the tray panel,
 // Setup › Devices) follows them here. Show only: nothing here blocks, resumes or ends anything.
 

@@ -85,9 +85,8 @@ export function AddDeviceDialog({ onClose }: { onClose: () => void }) {
   };
   const { ref, shown } = useSwap(sentTo ? "sent" : "code", "devices-offer-swap");
   // The card rises in first (Dialog's rise-in, over `enter`), then what's in it cascades in, as
-  // Older pages and Add a note open (2026-12-03): before, the headline and code showed at full
-  // strength inside a card that was still arriving. Hidden before the first paint; reduced
-  // motion lands it all at once.
+  // Older pages and Add a note open, so nothing shows at full strength in a card still arriving.
+  // Hidden before the first paint; reduced motion lands it all at once.
   const { run } = useMotion(ref);
   useGSAP(
     () => {

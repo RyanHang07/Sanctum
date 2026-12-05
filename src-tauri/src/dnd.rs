@@ -1,9 +1,10 @@
-//! Windows Do Not Disturb while sealed (v0.1, decided 2026-09-30). Windows has no public API for
+//! Windows Do Not Disturb while sealed (decided 2026-09-30). Windows has no public API for
 //! it, so this flips the same internal switch the Action Center uses: the WNF state
 //! WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED (0 off, 1 priority only, 2 alarms only). It can
 //! stop working after a Windows update; every failure is silent and Setup shows the status.
 //! The profile you had before the seal is saved, so a crash mid-seal still restores it.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::{db, Shared};
 use serde::Serialize;
@@ -15,7 +16,7 @@ const STATE_NAME: u64 = 0x0D83_063E_A3BF_1C75;
 /// Alarms only: nothing but alarms gets through while sealed.
 const ALARMS_ONLY: u32 = 2;
 const SETTING: &str = "dnd_on_seal";
-/// Also during quiet hours (v0.3.1, off to start): batching notifications helped well-being and
+/// Also during quiet hours (off to start): batching notifications helped well-being and
 /// felt more productive (Fitz et al. 2019).
 const QUIET_SETTING: &str = "dnd_on_quiet";
 const RESTORE: &str = "dnd_restore";
@@ -182,7 +183,7 @@ pub fn restore(app: &AppHandle) {
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     pub enabled: bool,
-    /// Also during quiet hours (v0.3.1).
+    /// Also during quiet hours.
     pub quiet: bool,
     /// The switch can be read on this Windows.
     pub supported: bool,
@@ -190,17 +191,17 @@ pub struct Status {
     pub active: bool,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn dnd_status(app: AppHandle) -> Status {
     let current = read();
     Status { enabled: enabled(&app), quiet: quiet_enabled(&app), supported: current.is_some(), active: current == Some(ALARMS_ONLY) && saved_restore(&app).is_some() }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn dnd_set_enabled(app: AppHandle, shared: State<Shared>, enabled: bool) -> Result<Status, String> {
     {
         let conn = shared.db.locked();
-        db::set_setting(&conn, SETTING, if enabled { "1" } else { "0" }).map_err(|e| e.to_string())?;
+        db::set_setting(&conn, SETTING, if enabled { "1" } else { "0" }).text()?;
     }
     // Turning it off mid-seal gives notifications back now, in line after any pending "on";
     // on, it starts with the next seal.
@@ -210,11 +211,11 @@ pub fn dnd_set_enabled(app: AppHandle, shared: State<Shared>, enabled: bool) -> 
     Ok(dnd_status(app))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn dnd_set_quiet(app: AppHandle, shared: State<Shared>, enabled: bool) -> Result<Status, String> {
     {
         let conn = shared.db.locked();
-        db::set_setting(&conn, QUIET_SETTING, if enabled { "1" } else { "0" }).map_err(|e| e.to_string())?;
+        db::set_setting(&conn, QUIET_SETTING, if enabled { "1" } else { "0" }).text()?;
     }
     // Inside quiet hours now: follow the switch right away.
     let quiet_now = shared.engine.quiet_until().is_some();

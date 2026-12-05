@@ -7,7 +7,7 @@ import type { CalEvent, EventDraft, GcalCalendar, GcalStatus } from "../lib/type
 import { usePlanner } from "./planner";
 import { useStore } from "./store";
 
-// Google Calendar (SPEC 4.3): connection status, calendars, and cached events for the
+// Google Calendar: connection status, calendars, and cached events for the
 // ranges Home and Week are showing. Rust syncs in the background and emits sanctum://gcal.
 
 export interface CalendarStore {

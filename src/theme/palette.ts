@@ -1,7 +1,7 @@
 import tokens from "../../design/tokens.json";
 import extra from "./extra.json";
 
-// Themes (v0.3): every color the app draws with is a CSS variable, `--s-<name>`, set on <html>
+// Themes: every color the app draws with is a CSS variable, `--s-<name>`, set on <html>
 // at start-up and whenever the theme changes. Tailwind's colors (src/theme/tokens.ts) point at
 // these variables, so `bg-app` or `text-sealed` follows the theme with no component changes.
 // A palette is one theme's value for each name. Sanctum Dark is design/tokens.json itself

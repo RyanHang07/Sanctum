@@ -1,9 +1,11 @@
-//! Profiles and their rules (SPEC 4.2, 5.1). Values are normalized here so blocking (M3/M8)
+//! Profiles and their rules. Values are normalized here so blocking
 //! can match them directly: exe names lowercase, domains bare hosts, URLs absolute.
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::fmt;
+
+pub(crate) mod commands;
 
 pub const DURATIONS: [i64; 8] = [15, 30, 45, 60, 75, 90, 105, 120];
 pub const DEFAULT_MINUTES: i64 = 60;

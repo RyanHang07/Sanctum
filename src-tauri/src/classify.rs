@@ -1,10 +1,13 @@
-//! Classifies activity as productive / neutral / distracting (SPEC 4.7), and redacts
+//! Classifies activity as productive / neutral / distracting, and redacts
 //! private window titles before they're stored.
 
+use crate::cmd::Text;
 use crate::profiles::Profile;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+
+pub(crate) mod commands;
 
 pub const CATEGORIES: [&str; 3] = ["productive", "neutral", "distracting"];
 pub const PRIVATE_TITLE: &str = "(private)";
@@ -171,10 +174,10 @@ pub fn add(conn: &Connection, rule: ClassRule) -> Result<ClassRule, String> {
          ON CONFLICT(match_kind, pattern) DO UPDATE SET category = excluded.category, source = 'user'",
         params![kind, pattern, rule.category],
     )
-    .map_err(|e| e.to_string())?;
+    .text()?;
     let id: i64 = conn
         .query_row("SELECT id FROM classification_rules WHERE match_kind = ?1 AND pattern = ?2", params![kind, pattern], |r| r.get(0))
-        .map_err(|e| e.to_string())?;
+        .text()?;
     Ok(ClassRule { id, match_kind: kind, pattern, category: rule.category, source: "user".into() })
 }
 
@@ -183,7 +186,7 @@ pub fn set_category(conn: &Connection, id: i64, category: &str) -> Result<(), St
         return Err(format!("Unknown category: {category}."));
     }
     conn.execute("UPDATE classification_rules SET category = ?1, source = 'user' WHERE id = ?2", params![category, id])
-        .map_err(|e| e.to_string())?;
+        .text()?;
     Ok(())
 }
 

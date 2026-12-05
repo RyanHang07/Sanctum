@@ -1,4 +1,4 @@
-// Drag between days (v0.1): one-time items and single-day events on your own calendars move;
+// Drag between days: one-time items and single-day events on your own calendars move;
 // routines repeat, so they stay put. The move saves like an edit (events go to Google).
 // Pending (no day yet) is a drop target too: an item dropped there is parked on that week.
 
@@ -28,7 +28,6 @@ export const todoItem = (t: Todo): AgendaItem => ({
   undated: t.undated,
 });
 
-/** Items that can move to another day. */
 export function canMove(i: AgendaItem): boolean {
   if (i.kind === "todo") return true;
   if (i.kind === "event") return !!i.event?.writable && i.event.date === i.event.endDate;

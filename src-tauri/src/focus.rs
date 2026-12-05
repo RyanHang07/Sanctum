@@ -1,4 +1,4 @@
-//! The seal's science (v0.3.1, decided 2026-10-30): what a seal is for, the plan for temptation,
+//! The seal's science (decided 2026-10-30): what a seal is for, the plan for temptation,
 //! thoughts parked for later, and how it went.
 //!
 //! - An if-then plan ("If I'm tempted, I'll stand up") makes the plan run when the cue comes
@@ -9,6 +9,7 @@
 //!   2011): Ctrl Alt P parks it as a task for today. "Where I left off" eases the restart
 //!   (attention residue, Leroy 2009) and shows at the next seal of the same task or profile.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::session::{self, TaskLink};
 use crate::{gcal, planner, stats, Shared};
@@ -97,7 +98,7 @@ pub fn park(conn: &Connection, session_id: Option<i64>, text: &str, today: &str)
     let title = line(Some(text)).ok_or("Write the thought first.")?;
     let todo = planner::save_todo(conn, planner::TodoDraft { title, due_date: today.to_string(), ..Default::default() })?;
     if let Some(id) = session_id {
-        conn.execute("UPDATE todos SET parked_session = ?1 WHERE id = ?2", params![id, todo.id]).map_err(|e| e.to_string())?;
+        conn.execute("UPDATE todos SET parked_session = ?1 WHERE id = ?2", params![id, todo.id]).text()?;
     }
     Ok(planner::Todo { parked_from: session_id, ..todo })
 }
@@ -115,7 +116,7 @@ pub fn wrap(conn: &Connection, session_id: i64, result: Option<&str>, rating: Op
             "UPDATE sessions SET result = ?1, focus_rating = ?2, left_off = ?3 WHERE id = ?4 AND ended_at IS NOT NULL",
             params![result, rating, line(left), session_id],
         )
-        .map_err(|e| e.to_string())?;
+        .text()?;
     if n == 0 {
         return Err("That session isn't finished.".into());
     }
@@ -133,22 +134,22 @@ pub struct Prep {
 }
 
 /// The profile's plan, and where you left off on this profile and task.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn focus_prepare(shared: State<Shared>, profile_id: i64, task: Option<TaskLink>) -> Result<Prep, String> {
     let conn = shared.db.locked();
-    let plan = profile_plan(&conn, profile_id).map_err(|e| e.to_string())?;
-    let left_off = left_off(&conn, task.as_ref(), Some(profile_id)).map_err(|e| e.to_string())?;
+    let plan = profile_plan(&conn, profile_id).text()?;
+    let left_off = left_off(&conn, task.as_ref(), Some(profile_id)).text()?;
     Ok(Prep { plan, left_off })
 }
 
 /// Parks a thought during the seal (the hotkey card, Home, the tray panel, the extension).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn focus_set_plan(shared: State<Shared>, profile_id: i64, plan: Option<String>) -> Result<Option<String>, String> {
     let conn = shared.db.locked();
-    set_profile_plan(&conn, profile_id, plan.as_deref()).map_err(|e| e.to_string())
+    set_profile_plan(&conn, profile_id, plan.as_deref()).text()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn focus_park(app: AppHandle, text: String) -> Result<planner::Todo, String> {
     park_now(&app, &text)
 }
@@ -167,7 +168,7 @@ pub fn park_now(app: &AppHandle, text: &str) -> Result<planner::Todo, String> {
     Ok(todo)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn focus_wrap(shared: State<Shared>, session_id: i64, result: Option<String>, rating: Option<i64>, left_off: Option<String>) -> Result<(), String> {
     let conn = shared.db.locked();
     wrap(&conn, session_id, result.as_deref(), rating, left_off.as_deref())

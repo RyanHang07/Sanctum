@@ -1,4 +1,4 @@
-//! M8: the guard (SPEC 3, 4.4, 6). A Windows service, "Sanctum Guard", installed once from
+//! The guard. A Windows service, "Sanctum Guard", installed once from
 //! Setup with one admin prompt. It is a copy of sanctum.exe run with `--guard run`, kept under
 //! %ProgramData% so rebuilding or updating the app never fights a locked exe.
 //!
@@ -8,15 +8,15 @@
 //!   extension, and so do sites with Allow pages (the hosts file can't open one page).
 //! - relaunches Sanctum into your session if its process is gone. The seal resumes and the
 //!   restart is logged as a tamper event; it doesn't break the seal (decided 2026-09-30).
-//! - when you've turned it on (v0.1, off by default), closes sealed apps you started as
+//! - when you've turned it on (off by default), closes sealed apps you started as
 //!   administrator. Sanctum itself can't close those; the guard runs as SYSTEM and can. They
 //!   close without a chance to save.
 //!
 //! The block comes out when the seal ends, when the service stops, and on uninstall.
 //!
-//! v0.3 (macOS groundwork): the service, its installer, and the session launcher are Windows
-//! only. Elsewhere `--guard` says Protection isn't there yet, status reads not installed, and
-//! turning it on is refused; the pure parts (the hosts block, the seal's sites) are shared.
+//! The service, its installer, and the session launcher are Windows only. Elsewhere `--guard`
+//! says Protection isn't there yet, status reads not installed, and turning it on is refused;
+//! the pure parts (the hosts block, the seal's sites) are shared.
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::Serialize;
@@ -24,6 +24,8 @@ use serde::Serialize;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+pub(crate) mod commands;
 
 pub const SERVICE: &str = "SanctumGuard";
 const DISPLAY: &str = "Sanctum Guard";
@@ -87,7 +89,7 @@ pub struct OpenSession {
     pub id: i64,
     pub started_at: i64,
     pub planned_minutes: i64,
-    /// Idle stretches already over (they move the end later, SPEC 4.8).
+    /// Idle stretches already over (they move the end later).
     pub idle_ms: i64,
     /// The idle stretch still open, if any, and the last time the app was seen. The open stretch
     /// only counts up to then, so a stale row from a crash can't stretch the seal forever.
@@ -156,7 +158,7 @@ impl SealClock {
 
 /// Relaunches within one seal. After this many in a row without Sanctum ever showing up running,
 /// the guard stops until the next seal, so a Sanctum that can't start isn't relaunched all seal
-/// long (2026-11-17). The 5-in-10-minutes Backoff (SPEC 6) still applies on top.
+/// long (2026-11-17). The 5-in-10-minutes Backoff still applies on top.
 pub const MAX_UNSEEN_RELAUNCHES: u32 = 5;
 
 #[derive(Default)]
@@ -1049,12 +1051,13 @@ pub fn run_elevated(_action: &str, _db: &Path) -> Result<u32, String> {
 /// Runs this exe elevated (the one UAC prompt) and waits for it. Returns its exit code.
 #[cfg(windows)]
 pub fn run_elevated(action: &str, db: &Path) -> Result<u32, String> {
+    use crate::cmd::Text;
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE};
     use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
     use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
-    let me = std::env::current_exe().map_err(|e| e.to_string())?;
+    let me = std::env::current_exe().text()?;
     let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
     let verb = wide("runas");
     let file = wide(&me.display().to_string());

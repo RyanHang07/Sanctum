@@ -4,7 +4,7 @@ import type { SetupTab } from "../../state/store";
  * Setup's side list, in one place for Setup and the command bar, so a section is called one
  * thing everywhere.
  *
- * Regrouped for sync (phase 2.5, decided 2026-12-01): My Account at the top with no group header,
+ * Regrouped for sync (decided 2026-12-01): My Account at the top with no group header,
  * holding sign-in, sync, the calendar and your data; App Guard and Browser Extension become
  * Blocking; Sounds joins Appearance; Do not disturb joins Behavior; the Tomorrow options join
  * Goals.

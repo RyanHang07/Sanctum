@@ -1,4 +1,4 @@
-// Tracker helpers (SPEC 4.13): value formatting, ranges, and chart geometry for
+// Tracker helpers: value formatting, ranges, and chart geometry for
 // design/screens/Tracking.dc.html and Checkin.dc.html.
 import type { Tracker, TrackerDraft, TrackerEntry, TrackerKind } from "./types";
 

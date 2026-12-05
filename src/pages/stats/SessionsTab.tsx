@@ -8,7 +8,7 @@ import type { SessionDetail, SessionOutcome, SessionRow } from "../../lib/types"
 import { useStore } from "../../state/store";
 import { appLabel, OUTCOME } from "./parts";
 
-// Stats › Sessions (v0.3, decided 2026-10-29): every finished session, kept for good. Filter
+// Stats › Sessions (decided 2026-10-29): every finished session, kept for good. Filter
 // by range, outcome, and profile; open one for its details; save the list as CSV.
 
 type Span = "week" | "month" | "all";
@@ -166,7 +166,7 @@ export function SessionsTab({ onOpenDay }: { onOpenDay: (key: string) => void })
       focus: list.reduce((a, r) => a + r.focusMin, 0),
       kept: list.filter((r) => r.outcome === "completed").length,
       broken: list.filter((r) => r.outcome === "broken").length,
-      // Kept counts the time; got done counts the work (v0.3.1).
+      // Kept counts the time; got done counts the work.
       done: list.filter((r) => r.result === "done").length,
       answered: list.filter((r) => r.result).length,
     };

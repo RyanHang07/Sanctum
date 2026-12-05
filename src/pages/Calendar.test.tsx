@@ -15,7 +15,7 @@ import { native } from "../lib/native";
 import { sampleProfiles } from "../lib/catalog";
 import type { CalEvent } from "../lib/types";
 
-// Google Calendar in the UI (SPEC 4.3), against the mock backend's fake account.
+// Google Calendar in the UI, against the mock backend's fake account.
 
 const initialStore = useStore.getState();
 const initialPlanner = usePlanner.getState();
@@ -106,7 +106,7 @@ describe("Setup: Connections", () => {
       expect(screen.getByText("One device writes to Google at a time. This one shows your calendars.")).toBeInTheDocument();
       expect(screen.getByText("Runs on Desktop, which syncs your calendar.")).toBeInTheDocument();
       expect(clean()).toBeDisabled();
-      // Removing it would delete the calendar every device shares (review F4).
+      // Removing it would delete the calendar every device shares.
       expect(screen.getByRole("button", { name: "Remove Sanctum calendar" })).toBeDisabled();
       expect(screen.getByTestId("calendar-status")).toHaveAttribute("data-tone", "ok");
 
@@ -354,9 +354,9 @@ describe("Home: In event", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(homeLine("event", { title: "Team standup", until: "9:45 AM" }));
     const bar = screen.getByTestId("event-bar");
     // The time left is the cell's countdown, named for screen readers.
-    // Whole minutes, the way the sealed timer counts (M6).
+    // Whole minutes, the way the sealed timer counts.
     expect(within(bar).getByRole("timer", { name: "5 min left" })).toBeInTheDocument();
-    // The slot's chip is tinted with plain text and an event-colored dot, never white on the fill (H2).
+    // The slot's chip is tinted with plain text and an event-colored dot, never white on the fill.
     const chip = within(screen.getByTestId("event-slot")).getByText("In event");
     expect(chip).toHaveClass("bg-event-tint", "text-text");
     expect(chip).not.toHaveClass("bg-event");

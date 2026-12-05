@@ -13,11 +13,9 @@ import { useMotion } from "../lib/useMotion";
 import type { Recap } from "../lib/types";
 import { ExitFade } from "../lib/exitFade";
 
-// The weekly recap (v0.3; a dialog since 2026-11-16). It opens the way the check-in does: a
-// centered dialog over the scrim, so the week gets a moment of its own. One line of figures (focus
-// against the week before, days kept), the week as a strip of bars (layout C, 2026-11-17), and
-// one optional line to change; the rest is in
-// Stats. Writing one change down still keeps the review (Di Stefano et al. 2014), and a Monday is
+// The weekly recap. It opens the way the check-in does: a centered dialog over the scrim, so the
+// week gets a moment of its own. One line of figures (focus against the week before, days kept),
+// the week as a strip of bars, and one optional line to change; the rest is in Stats. Writing one change down still keeps the review (Di Stefano et al. 2014), and a Monday is
 // a fresh start (Dai, Milkman & Riis 2014). Closing in any way marks the week seen.
 
 /** Focusable controls inside the dialog, for the Tab wrap. */

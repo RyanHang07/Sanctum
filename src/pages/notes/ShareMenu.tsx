@@ -6,7 +6,7 @@ import { SIGN_IN_TAB } from "../setup/tabs";
 import { native } from "../../lib/native";
 import type { CloudStatus, Note } from "../../lib/types";
 
-// Share a note (v0.2): a live, read-only link, encrypted end to end. Pick how long; copy the
+// Share a note: a live, read-only link, encrypted end to end. Pick how long; copy the
 // link; stop any time. Needs the Sanctum account (Setup › Partner).
 
 const DURATIONS = [

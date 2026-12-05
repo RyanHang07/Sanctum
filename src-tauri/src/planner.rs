@@ -1,10 +1,13 @@
-//! Routines and one-time items (SPEC 4.12). Routines repeat on weekdays (the spec's daily
+//! Routines and one-time items. Routines repeat on weekdays (the spec's daily
 //! goals); one-time items are todos on a date. Expanding routines into days happens in the UI
 //! (src/lib/planner.ts), where the local calendar lives; this module stores and validates.
 
+use crate::cmd::Text;
 use crate::session::now_ms;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+
+pub(crate) mod commands;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -19,7 +22,7 @@ pub struct Routine {
     /// 'HH:MM', or None for anytime.
     pub time: Option<String>,
     pub duration_min: Option<i64>,
-    /// On Google Calendar. Off until you turn it on: routines are routine (v0.3.2).
+    /// On Google Calendar. Off until you turn it on: routines are routine.
     pub on_calendar: bool,
     /// A counter: the number tracker its amounts go to. None for a plain checkbox routine.
     pub tracker_id: Option<i64>,
@@ -79,7 +82,7 @@ pub struct Todo {
     pub sort: i64,
     /// Pending: no day yet, parked on the week whose Monday is `due_date`.
     pub undated: bool,
-    /// A thought parked mid-seal (v0.3.1): the session it came from.
+    /// A thought parked mid-seal: the session it came from.
     pub parked_from: Option<i64>,
 }
 
@@ -177,7 +180,7 @@ fn check_counter(conn: &Connection, d: &RoutineDraft) -> Result<(), String> {
     let kind: Option<String> = conn
         .query_row("SELECT kind FROM trackers WHERE id = ?1", [tracker], |r| r.get(0))
         .optional()
-        .map_err(|e| e.to_string())?;
+        .text()?;
     match kind.as_deref() {
         None => return Err("That tracker no longer exists.".into()),
         Some("number") => {}
@@ -198,7 +201,7 @@ pub fn list_routines(conn: &Connection) -> rusqlite::Result<Vec<Routine>> {
 fn get_routine(conn: &Connection, id: i64) -> Result<Routine, String> {
     conn.query_row(&format!("SELECT {ROUTINE_COLS} FROM daily_goals WHERE id = ?1"), [id], routine_row)
         .optional()
-        .map_err(|e| e.to_string())?
+        .text()?
         .ok_or_else(|| "That routine no longer exists.".into())
 }
 
@@ -231,19 +234,19 @@ pub fn save_routine(conn: &Connection, d: RoutineDraft) -> Result<Routine, Strin
                  tracker_id = ?7, goal_amount = ?8, note_mode = ?9, on_calendar = COALESCE(?10, on_calendar), sessions_per_day = ?11 WHERE id = ?12",
                 params![title, d.profile_id, d.active as i64, d.days_mask, d.time, d.duration_min, d.tracker_id, goal, note_mode, d.on_calendar.map(i64::from), sessions_per_day, id],
             )
-            .map_err(|e| e.to_string())?;
+            .text()?;
             id
         }
         None => {
             let sort: i64 = conn
                 .query_row("SELECT COALESCE(MAX(sort), -1) + 1 FROM daily_goals", [], |r| r.get(0))
-                .map_err(|e| e.to_string())?;
+                .text()?;
             conn.execute(
                 "INSERT INTO daily_goals (name, sort, profile_id, active, days_mask, time, duration_min, created_at, tracker_id, goal_amount, note_mode, on_calendar, sessions_per_day)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![title, sort, d.profile_id, d.active as i64, d.days_mask, d.time, d.duration_min, now_ms(), d.tracker_id, goal, note_mode, d.on_calendar.unwrap_or(false) as i64, sessions_per_day],
             )
-            .map_err(|e| e.to_string())?;
+            .text()?;
             conn.last_insert_rowid()
         }
     };
@@ -278,7 +281,7 @@ pub fn set_routine_progress(conn: &Connection, id: i64, date: &str, completed: i
             params![id, date, now_ms(), completed, target],
         )
     };
-    r.map(|_| ()).map_err(|e| e.to_string())
+    r.map(|_| ()).text()
 }
 
 /// Compatibility wrapper: bool done maps to 0 or full target.
@@ -317,7 +320,7 @@ pub fn list_todos(conn: &Connection, from: &str, to: &str) -> rusqlite::Result<V
 fn get_todo(conn: &Connection, id: i64) -> Result<Todo, String> {
     conn.query_row(&format!("SELECT {TODO_COLS} FROM todos WHERE id = ?1"), [id], todo_row)
         .optional()
-        .map_err(|e| e.to_string())?
+        .text()?
         .ok_or_else(|| "That item no longer exists.".into())
 }
 
@@ -343,20 +346,20 @@ pub fn save_todo(conn: &Connection, mut d: TodoDraft) -> Result<Todo, String> {
                 "UPDATE todos SET title = ?1, due_date = ?2, due_time = ?3, duration_min = ?4, profile_id = ?5, updated_at = ?6, undated = ?7 WHERE id = ?8",
                 params![title, d.due_date, d.due_time, d.duration_min, d.profile_id, now, undated as i64, id],
             )
-            .map_err(|e| e.to_string())?;
+            .text()?;
             id
         }
         None => {
             // New items go to the end of their day.
             let sort: i64 = conn
                 .query_row("SELECT COALESCE(MAX(sort), -1) + 1 FROM todos WHERE due_date = ?1", [&d.due_date], |r| r.get(0))
-                .map_err(|e| e.to_string())?;
+                .text()?;
             conn.execute(
                 "INSERT INTO todos (title, due_date, due_time, duration_min, profile_id, updated_at, created_at, sort, undated)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7, ?8)",
                 params![title, d.due_date, d.due_time, d.duration_min, d.profile_id, now, sort, undated as i64],
             )
-            .map_err(|e| e.to_string())?;
+            .text()?;
             conn.last_insert_rowid()
         }
     };
@@ -370,7 +373,7 @@ pub fn set_todo_done(conn: &Connection, id: i64, done: bool) -> Result<Todo, Str
         "UPDATE todos SET done_at = ?1, updated_at = ?2 WHERE id = ?3",
         params![done.then_some(now), now, id],
     )
-    .map_err(|e| e.to_string())?;
+    .text()?;
     get_todo(conn, id)
 }
 

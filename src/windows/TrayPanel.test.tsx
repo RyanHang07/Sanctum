@@ -43,7 +43,7 @@ describe("Tray panel", () => {
     expect(panel.getByText("0/2")).toBeInTheDocument();
     await act(async () => fireEvent.click(panel.getByRole("checkbox", { name: "Send the invoice" })));
     expect(await panel.findByText("1/2")).toBeInTheDocument();
-    // While sealed, the field parks the thought (v0.3.1): a task for today, tagged with the seal.
+    // While sealed, the field parks the thought: a task for today, tagged with the seal.
     const add = panel.getByLabelText("Park a thought for later");
     fireEvent.change(add, { target: { value: "Water the plants" } });
     await act(async () => fireEvent.keyDown(add, { key: "Enter" }));

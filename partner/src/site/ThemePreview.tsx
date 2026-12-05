@@ -5,7 +5,7 @@ import { DUR, EASE, gsap, RISE_FROM, RISE_STAGGER, RISE_TO, useGSAP, useMotion }
 import { Segmented } from "./Segmented";
 import "./theme-preview.css";
 
-// The themes, tried on the site (v0.3, decided 2026-10-29; redrawn for v0.4): a small Sanctum
+// The themes, tried on the site (decided 2026-10-29, redrawn for v0.4): a small Sanctum
 // window in the picked theme, Open or Sealed, drawn like Today is now: flat, the headline, the
 // day's ruler with the goal tick in the second color, the card's fixed top slot, time left in
 // whole minutes, and the seal line drawn across the card on entering focus. Only the window

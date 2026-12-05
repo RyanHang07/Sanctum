@@ -41,7 +41,7 @@ export function Switch({
   );
 }
 
-/** The one checkbox box (M8): 16px, a check-line edge, the sealed fill when ticked. */
+/** The one checkbox box: 16px, a check-line edge, the sealed fill when ticked. */
 const CHECK_BOX = "box-border flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] p-0 text-sealed-on transition-colors duration-ui ease-ui";
 const checkTone = (done: boolean, partial: boolean) =>
   done ? "border border-sealed bg-sealed" : partial ? "border border-sealed bg-sealed/25" : "border-[1.5px] border-check-line";

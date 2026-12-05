@@ -11,7 +11,7 @@ import { IMAGE_TYPES } from "../../lib/noteImages";
 import { DEFAULT_NOTE_SIZE, NoteToolbar } from "./NoteToolbar";
 import type { DocNode } from "../../lib/noteDoc";
 
-// The block editor for notes (and the journal, v0.2): Notion-style. Type "/" for blocks, "@" to
+// The block editor for notes (and the journal): Notion-style. Type "/" for blocks, "@" to
 // link something in Sanctum, markdown shortcuts as you type ("- ", "1. ", "[] ", "## ", "> ",
 // "---"). Drag a block by its handle, or move it with Alt+Up/Down.
 

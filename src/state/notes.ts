@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { errorText, native } from "../lib/native";
 import type { Note } from "../lib/types";
 import { useStore } from "./store";
-import { DEFAULT_NOTE_SIZE } from "../components/editor/NoteToolbar";
+import { DEFAULT_NOTE_SIZE } from "../components/editor/sizes";
 import type { SharedImage } from "../lib/types";
 import { docOf } from "../lib/noteDoc";
 import { imageBytes, imageIdsIn, stripMetadata } from "../lib/noteImages";
@@ -216,7 +216,7 @@ export const useNotes = create<NotesStore>()((set, get) => {
       const { key, imageIds } = n.share;
       try {
         const doc = docOf(n);
-        // New images: metadata stripped, then encrypted, before they leave this PC.
+        // New images: metadata stripped, then encrypted, before they leave this device.
         const images: SharedImage[] = [];
         for (const img of imageIdsIn(doc).filter((x) => !imageIds.includes(x))) {
           const clean = await stripMetadata(await imageBytes(img));

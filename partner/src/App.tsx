@@ -9,8 +9,8 @@ import { Home } from "./site/Home";
 import { go } from "./site/nav";
 import { useCascade, useGrow } from "./site/motion";
 
-// Sanctum's site (v0.2): / the home page, /docs, /changelog, and the accountability partner's
-// pages (SPEC 4.6, design/screens/PartnerApprove.dc.html), all in one frame (site/Shell.tsx):
+// Sanctum's site: / the home page, /docs, /changelog, and the accountability partner's
+// pages (design/screens/PartnerApprove.dc.html), all in one frame (site/Shell.tsx):
 // /partner: who you hold the key for, and your PIN. /approve/<id>: one unlock request, decided
 // with your PIN (the email links here). /invite/<token>: accept an invite and set a PIN.
 // The partner pages are built for phones first: partners open them from an email.
@@ -39,7 +39,7 @@ type Route =
   | { page: "note"; token: string };
 
 function routeOf(path: string): Route {
-  // A shared note (v0.2): /n/<token>#<key>.
+  // A shared note: /n/<token>#<key>.
   const note = /^\/n\/([0-9a-f]{64})\/?$/.exec(path);
   if (note) return { page: "note", token: note[1]! };
   const invite = /^\/invite\/([a-f0-9]+)\/?$/i.exec(path);
@@ -586,7 +586,7 @@ function Dashboard({ session }: { session: Session }) {
 }
 
 /**
- * Deletes the account for good (v0.1, Google's OAuth policy): profile, partner links both ways,
+ * Deletes the account for good (Google's OAuth policy): profile, partner links both ways,
  * PIN, requests, and notifications. Typed confirmation first.
  */
 function DeleteAccount() {

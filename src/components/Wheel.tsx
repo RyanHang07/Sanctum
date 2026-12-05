@@ -16,7 +16,7 @@ const STEP_DELTA = 40;
 const prefersReducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * A vertical picker that snaps to one value (the Home focus row, SPEC 4.12). Scroll one notch
+ * A vertical picker that snaps to one value (the Home focus row). Scroll one notch
  * per step, drag, use the arrow keys, or click a neighbor; it glides and locks onto the
  * nearest value. Changing `value` from outside (the schedule) scrolls it into place.
  */

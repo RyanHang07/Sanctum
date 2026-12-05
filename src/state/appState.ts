@@ -31,7 +31,7 @@ export function isTabLocked(state: AppState, tab: TabId): boolean {
   return state === "sealed" && tab !== "today" && tab !== "notes" && tab !== "journal";
 }
 
-/** Quitting while sealed is only possible through the break-the-seal ladder (SPEC 4.0.1). */
+/** Quitting while sealed is only possible through the break-the-seal ladder. */
 export function canQuit(state: AppState): boolean {
   return state !== "sealed";
 }

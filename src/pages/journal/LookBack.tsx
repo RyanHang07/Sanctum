@@ -8,7 +8,7 @@ import { useMotion } from "../../lib/useMotion";
 import type { DayStat, JournalHit } from "../../lib/types";
 import { DayDot, dayMarkLabel } from "../week/marks";
 
-// Looking back in the journal (v0.5). Under the day card, a quiet line for the page written a
+// Looking back in the journal. Under the day card, a quiet line for the page written a
 // month and a year before the day, when there is one. From the header, "Older pages": a month
 // calendar to reach any day (which days have a page, and each day's kept or missed mark), and a
 // search across every page. Both lists cascade in with the rise-in Pending's rows use; the panel

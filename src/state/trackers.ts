@@ -3,7 +3,7 @@ import { errorText, native } from "../lib/native";
 import type { Checkin, CheckinDue, NewEntry, NextCheckin, Tracker, TrackerDraft, TrackerEntry } from "../lib/types";
 import { useStore } from "./store";
 
-// Trackers, check-ins, and the check-in dialog (SPEC 4.13). Entries are small, so all of them
+// Trackers, check-ins, and the check-in dialog. Entries are small, so all of them
 // load at once; the page filters by range.
 
 /** What the check-in dialog is showing: a scheduled check-in, or Log entry for any tracker. */

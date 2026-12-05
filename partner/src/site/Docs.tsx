@@ -267,7 +267,7 @@ export function Docs({ slug }: { slug: string | null }) {
                 <Markdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
                   {page.text}
                 </Markdown>
-                {/* The Themes page lets you try them (v0.3). */}
+                {/* The Themes page lets you try them. */}
                 {page.slug === "themes" ? (
                   <div className="doc-preview">
                     <ThemePreview />

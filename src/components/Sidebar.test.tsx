@@ -29,7 +29,7 @@ describe("Sidebar", () => {
   it("shows app version in the expanded sidebar", () => {
     renderSidebar({ settings: { ...initial.settings, sidebarCollapsed: false } });
     expect(screen.getByText(/^v\d+\.\d+$/)).toBeInTheDocument();
-    // Read text, so muted, not faint (H3); the shortcut hints too.
+    // Read text, so muted, not faint; the shortcut hints too.
     expect(screen.getByText(/^v\d+\.\d+$/)).toHaveClass("text-muted");
     expect(screen.getByRole("button", { name: /^Today/ }).querySelector(".font-mono")).toHaveClass("text-muted");
   });

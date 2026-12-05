@@ -173,7 +173,7 @@ export function SealedAppCard({ p, onBack, onBreak }: { p: Payload; onBack: () =
   );
 }
 
-/** Pause mode (v0.3.1): a flagged app came to the front outside a seal. It waits, minimized,
+/** Pause mode: a flagged app came to the front outside a seal. It waits, minimized,
  *  while you take a breath: Not now closes it; Go on, after five seconds, brings it back. */
 export function PauseCard({ p, onAnswer }: { p: Payload; onAnswer: (goOn: boolean) => void }) {
   const [now, setNow] = useState(Date.now());
@@ -216,8 +216,8 @@ export function PauseCard({ p, onAnswer }: { p: Payload; onAnswer: (goOn: boolea
   );
 }
 
-/** Quiet hours caught a flagged app (v0.1): it waits until the window ends, or pause 15 minutes.
- *  In a break after a seal (v0.3.1) it waits for the break, with no pause. */
+/** Quiet hours caught a flagged app: it waits until the window ends, or pause 15 minutes.
+ *  In a break after a seal it waits for the break, with no pause. */
 export function QuietCard({ p, onBack, onPause }: { p: Payload; onBack: () => void; onPause: () => void }) {
   const left = useAutoReturn(p, onBack);
   const until = p.endsAt ? clock(p.endsAt) : "morning";
@@ -254,7 +254,7 @@ export function QuietCard({ p, onBack, onPause }: { p: Payload; onBack: () => vo
   );
 }
 
-/** Corner nudge when a window is minimized for a sealed title keyword (SPEC 4.4). */
+/** Corner nudge when a window is minimized for a sealed title keyword. */
 export function TitleNudge({ p }: { p: Payload }) {
   return (
     <div role="status" className="flex w-[348px] animate-rise-in items-center gap-3 rounded-panel border border-line-input bg-toast px-[14px] py-3 shadow-toast">
@@ -269,7 +269,7 @@ export function TitleNudge({ p }: { p: Payload }) {
 }
 
 /**
- * "Welcome back" after idling mid-session (SPEC 4.8): what you were doing, how long you
+ * "Welcome back" after idling mid-session: what you were doing, how long you
  * were away, and where the seal now ends. Corner card, never steals focus.
  */
 export function WelcomeCard({ p }: { p: Payload }) {
@@ -287,7 +287,7 @@ export function WelcomeCard({ p }: { p: Payload }) {
   );
 }
 
-/** Park a thought (v0.3.1): Ctrl Alt P while sealed. It becomes a task for today, so it stops
+/** Park a thought: Ctrl Alt P while sealed. It becomes a task for today, so it stops
  *  pulling at you (Masicampo & Baumeister 2011). Enter parks, Esc closes. */
 export function ParkCard({ onDone }: { onDone: () => void }) {
   const [text, setText] = useState("");

@@ -9,7 +9,7 @@ import { saveEverything } from "../../state/quit";
 import { useUpdate } from "../../state/update";
 import { useTheme } from "../../state/theme";
 
-// Setup > Behavior > About (M13): the version, updates from GitHub Releases, and a diagnostics
+// Setup > Behavior > About: the version, updates from GitHub Releases, and a diagnostics
 // summary to paste into a bug report. Nothing is sent anywhere automatically.
 // v0.3: Check now downloads what it finds, so "Restart to update" is one click (the same path
 // as the update notice); and the license, privacy policy, terms, and notices are a click away.
@@ -108,13 +108,13 @@ export function AboutSection() {
 
 const CONFIRM = "start over";
 
-/**
- * Start over: erases what Sanctum keeps on this PC and signs it out of Google Calendar and the
- * account, then opens first-run setup. Typed confirmation; never while sealed.
- */
 /** What reset_all answers when Google can't be reached; nothing is erased yet. */
 const CALENDAR_STUCK = "calendar-stuck:";
 
+/**
+ * Start over: erases what Sanctum keeps on this device and signs it out of Google Calendar and the
+ * account, then opens first-run setup. Typed confirmation; never while sealed.
+ */
 export function StartOverSection({ reload = () => window.location.reload() }: { reload?: () => void }) {
   return (
     <Section title="Start over">

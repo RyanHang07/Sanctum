@@ -1,4 +1,4 @@
-//! Activity + idle tracking (SPEC 4.7, 4.8). Every 2s: what's in front, and how long since
+//! Activity + idle tracking. Every 2s: what's in front, and how long since
 //! the last input. Consecutive samples of the same window extend one row. Idle starts at the
 //! last input, so the threshold minutes count as idle too. Raw titles stay on this machine,
 //! and private windows are stored as "(private)".
@@ -14,6 +14,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
+
+pub(crate) mod commands;
 
 pub const SAMPLE_MS: i64 = 2_000;
 /// A sample more than this after the last one (sleep, suspend) starts a new row
@@ -158,7 +160,7 @@ impl Tracker {
     }
 }
 
-/// Deletes raw activity older than the retention window (SPEC 4.7).
+/// Deletes raw activity older than the retention window.
 pub fn prune(conn: &Connection, now: i64, days: i64) -> rusqlite::Result<usize> {
     let cutoff = now - days * 24 * 3_600_000;
     let a = conn.execute("DELETE FROM activity WHERE ts < ?1", [cutoff])?;
@@ -233,7 +235,7 @@ impl State {
 fn load_classifier(conn: &Connection, session_profile: Option<i64>) -> Classifier {
     let user = classify::list(conn).unwrap_or_default();
     let all = profiles::list(conn).unwrap_or_default();
-    // The sealed profile's own exceptions (Stats › Activity, v0.3) come first, then what it opens.
+    // The sealed profile's own exceptions (Stats › Activity) come first, then what it opens.
     let session = session_profile
         .map(|id| {
             let mut rules = crate::insights::exceptions(conn, id).unwrap_or_default();
@@ -278,7 +280,7 @@ pub fn spawn(app: AppHandle) {
                         let pid = sysinfo::Pid::from_u32(f.pid);
                         sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, ProcessRefreshKind::nothing());
                         let exe = sys.process(pid)?.name().to_string_lossy().to_lowercase();
-                        // The extension knows the tab's real domain; titles only hint at it (4b).
+                        // The extension knows the tab's real domain; titles only hint at it.
                         let title = match shared.browser.active_domain(&exe) {
                             Some(domain) if !f.title.to_lowercase().contains(&domain) => format!("{} — {domain}", f.title),
                             _ => f.title,
@@ -418,7 +420,7 @@ mod tests {
         let mut t = Tracker::default();
         t.step(&conn, at(0, 0, fg("code.exe", "a"), None), &cfg(), &classifier()).unwrap();
         t.step(&conn, at(2 * S, 0, fg("code.exe", "a"), None), &cfg(), &classifier()).unwrap();
-        // The PC slept for an hour; input resumed right away.
+        // The device slept for an hour; input resumed right away.
         t.step(&conn, at(3_600 * S, 0, fg("code.exe", "a"), None), &cfg(), &classifier()).unwrap();
         let r = rows(&conn);
         assert_eq!(r.len(), 2);

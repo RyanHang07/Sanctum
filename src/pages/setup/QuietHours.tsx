@@ -11,7 +11,7 @@ import { clock } from "../../lib/time";
 import { useStore } from "../../state/store";
 import type { QuietConfig } from "../../lib/types";
 
-// Setup › Distractions › Quiet hours (v0.1, decided 2026-09-30): the Distractions list blocked on a
+// Setup › Distractions › Quiet hours (decided 2026-09-30): the Distractions list blocked on a
 // schedule, outside focus sessions. Soft: a 15-minute pause with a reason, and streaks don't move.
 // A row of When it blocks (decided 2026-11-16): a summary until you open it.
 

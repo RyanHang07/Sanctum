@@ -15,7 +15,7 @@ pub enum ApiError {
     /// 410: a sync token or an event is gone.
     Gone,
     Offline,
-    /// 429, 5xx, or a 403 rate limit: Google is busy, so the job waits (review F7).
+    /// 429, 5xx, or a 403 rate limit: Google is busy, so the job waits.
     Busy,
     Other(String),
 }
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn a_busy_google_keeps_the_job_and_a_refusal_drops_it() {
-        // Review F7: rate limits and server errors wait; a real refusal doesn't.
+        // Rate limits and server errors wait; a real refusal doesn't.
         assert!(busy(429, ""));
         assert!(busy(503, "<html>"));
         assert!(busy(403, r#"{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}"#));

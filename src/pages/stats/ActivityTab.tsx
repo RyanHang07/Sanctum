@@ -6,7 +6,7 @@ import type { ActivityView, Category, Usage } from "../../lib/types";
 import { useStore } from "../../state/store";
 import { appLabel, CATEGORY, duration } from "./parts";
 
-// Stats › Activity (v0.3, decided 2026-10-29): where the time went by app and by site, for
+// Stats › Activity (decided 2026-10-29): where the time went by app and by site, for
 // today, 7 days, or 30 (as far back as activity is kept). One click sets an app's or site's
 // category, everywhere or only in one profile, and recounts the days already kept.
 

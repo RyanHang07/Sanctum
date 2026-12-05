@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../components/Button";
 import { errorText, native } from "../../lib/native";
 
-// Email and password, inside the sign-in dialog (SignIn.tsx; phase 2.5, decided 2026-12-01).
+// Email and password, inside the sign-in dialog (SignIn.tsx, decided 2026-12-01).
 // Its submit is the dialog's primary button in the footer, tied to this form by `formId`. A new account and a new
 // password are both confirmed with the 6-digit code from the email, typed here. Replies never
 // say whether an address has an account: the code step reads the same either way.

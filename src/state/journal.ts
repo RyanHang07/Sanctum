@@ -4,7 +4,7 @@ import { DEFAULT_SETUP, type JournalSetup } from "../lib/journalPrompts";
 import type { JournalLock } from "../lib/types";
 import { useStore } from "./store";
 
-// The journal's setup (prompts, daily count) and its lock state (v0.2). Pages themselves load
+// The journal's setup (prompts, daily count) and its lock state. Pages themselves load
 // per day in JournalPage; the backend refuses them while the journal is locked.
 
 const SETUP_KEY = "journal_setup";

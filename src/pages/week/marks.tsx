@@ -83,6 +83,19 @@ export function Fold({ open, children, className = "" }: { open: boolean; childr
 }
 
 /**
+ * A Week card's box (ProtoWeek.dc.html): past and today sit on a raised surface, future items are
+ * outlined. Only a card you can open takes the hover border.
+ */
+export const cardBox = (when: When, interactive = true) =>
+  `${interactive ? "group hover:border-line-input " : ""}flex shrink-0 items-start gap-2 rounded-control border px-[10px] py-[9px] transition-colors duration-ui ease-ui ${
+    when === "future" ? "border-line bg-transparent" : "border-transparent bg-raised"
+  }`;
+/** A Week card's title, before its state's weight and color. */
+export const CARD_TITLE = "line-clamp-3 hyphens-auto break-words text-meta leading-snug transition-colors duration-ui ease-ui";
+/** A Week card's mono meta line: its time, then what it is. */
+export const CARD_META = "flex min-w-0 items-center gap-1 font-mono text-micro text-muted";
+
+/**
  * A calendar event's mark (decided 2026-11-16): a small calendar glyph in the slot where a task
  * has its checkbox, in neutral muted. Events no longer carry a color of their own, so the event
  * color stays the In event state's, and the second color stays the kept mark's.

@@ -12,7 +12,7 @@ import { Row, Section } from "./parts";
 import { StatusLine, useCascade, type ConnectionTone } from "./status";
 
 // Setup > Connections (design/screens/Setup.dc.html): Google Calendar sign-in and the
-// calendars Sanctum reads (SPEC 4.3).
+// calendars Sanctum reads.
 
 export function calendarTone(s: GcalStatus | null): ConnectionTone {
   if (!s?.connected && !s?.needsReconnect) return "off";
@@ -225,7 +225,7 @@ function CleanupDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-// --- The calendar lease (3.5d) ---
+// --- The calendar lease ---
 
 /** Why the account row reads as it does when your devices share the calendar. */
 export function leaseHint(s: GcalStatus): string | undefined {
@@ -243,7 +243,7 @@ export function cleanUpWaits(s: GcalStatus): string | null {
   return null;
 }
 
-/** Why Remove can't run here: it deletes the calendar your other devices share (review F4). */
+/** Why Remove can't run here: it deletes the calendar your other devices share. */
 export function removeWaits(s: GcalStatus): string | null {
   if (s.otherAccount) return "Runs on a device with your synced Google account.";
   if (s.syncedBy) return `Runs on ${s.syncedBy}, which syncs your calendar.`;

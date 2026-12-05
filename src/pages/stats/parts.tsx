@@ -1,7 +1,7 @@
 import type { Category, SessionOutcome } from "../../lib/types";
 
-// Shared by the Stats tabs (v0.3): the category colors (as Overview's "Where time went") and
-// outcome words. Segmented switches come from components/controls (v0.4).
+// Shared by the Stats tabs: the category colors (as Overview's "Where time went") and
+// outcome words. Segmented switches come from components/controls.
 
 export const CATEGORY: Record<Category, { label: string; dot: string }> = {
   productive: { label: "Productive", dot: "bg-sealed" },

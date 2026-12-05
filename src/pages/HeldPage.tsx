@@ -133,9 +133,8 @@ function HeldMark({ broken }: { broken: boolean }) {
 
 /**
  * Checks the session's task off, wherever the held page offers it: a one-time item is done, and
- * a routine gains this one session (2026-11-24). It used to jump a routine to its full count, so
- * one session of "Stretch, 3 a day" checked off all three. A task deleted meanwhile has nothing
- * to check off, so that counts as done too.
+ * a routine gains this one session, not its full count. A task deleted meanwhile has nothing to
+ * check off, so that counts as done too.
  */
 async function markTaskDone(task: TaskLink): Promise<void> {
   try {
@@ -159,7 +158,7 @@ function useCounterOf(task: TaskLink) {
 }
 
 /**
- * The session's task, checked off from here (v0.1). It sits on the card itself, not behind
+ * The session's task, checked off from here. It sits on the card itself, not behind
  * Add a note, so finishing a session always offers it (2026-11-20). Already done shows as done.
  * A routine of several sessions a day marks this one ("1 of 3"); a counter routine takes an
  * amount instead, since only its total checks it off (2026-11-24).
@@ -292,7 +291,7 @@ interface Wrap {
 
 const hasWrap = (w: Wrap) => w.result !== null || w.rating !== null || w.leftOff.trim() !== "";
 
-/** How it went (v0.3.1): Done / Partly / No and a 1-5 focus rating (feedback on a specific
+/** How it went: Done / Partly / No and a 1-5 focus rating (feedback on a specific
  *  goal, Locke & Latham), and where you left off, for the next seal (Leroy 2009). */
 function WrapUp({ held, wrap, setWrap, mark }: { held: HeldStats; wrap: Wrap; setWrap: (w: Wrap) => void; mark: () => Promise<void> }) {
   const what = held.goal ?? held.task?.title ?? null;
@@ -351,7 +350,7 @@ function WrapUp({ held, wrap, setWrap, mark }: { held: HeldStats; wrap: Wrap; se
   );
 }
 
-/** Thoughts parked during this seal (v0.3.1): they're tasks for today; keep, move, or drop. */
+/** Thoughts parked during this seal: they're tasks for today; keep, move, or drop. */
 function Parked({ sessionId }: { sessionId: number }) {
   const all = usePlanner((p) => p.todos);
   const parked = all.filter((t) => t.parkedFrom === sessionId && !t.done);

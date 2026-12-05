@@ -4,7 +4,7 @@ import { App } from "../../partner/src/App";
 import { applyTheme, appTheme } from "../../partner/src/site/theme";
 import { THEMES } from "../theme/themes";
 
-// The partner site in the redesign (v0.4, S8): it follows the person's Sanctum theme when the
+// The partner site in the redesign: it follows the person's Sanctum theme when the
 // link carries one, and the approve page makes "Deny, keep the seal" the primary action. Since the
 // site's own redesign it is flat, moves like the app (site/motion.ts), and its home page says
 // what v0.4.0 does.

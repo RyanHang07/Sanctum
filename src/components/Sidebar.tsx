@@ -89,7 +89,7 @@ function CollapseButton({ collapsed, onClick, hidden = false, className = "" }: 
       title={`${label} (Ctrl B)`}
       onClick={onClick}
       className={`group flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-faint transition-[color,background-color,opacity,transform] duration-state ease-glide hover:bg-raised hover:text-text-2 focus-visible:text-text-2 motion-reduce:transition-none ${
-        // Fades without shrinking, so it stays a 28x28 target at every width (M12).
+        // Fades without shrinking, so it stays a 28x28 target at every width.
         hidden ? "pointer-events-none opacity-0" : "opacity-100"
       } ${className}`}
     >

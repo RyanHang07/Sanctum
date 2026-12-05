@@ -1,5 +1,5 @@
 // The extension's service worker against a fake `chrome`: what it does when the browser starts
-// with blocking rules left over from a seal (the PC went off mid-seal; v0.1.3 fix).
+// with blocking rules left over from a seal (the device went off mid-seal; v0.1.3 fix).
 
 type Rule = { id: number };
 

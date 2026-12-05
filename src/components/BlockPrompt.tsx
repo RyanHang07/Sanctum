@@ -5,7 +5,7 @@ import { ExitFade } from "../lib/exitFade";
 
 const SHOW_MS = 2 * 60_000;
 
-/** "Interview Prep starts now." when a profile-linked block begins (SPEC 4.12). Enter or Skip. */
+/** "Interview Prep starts now." when a profile-linked block begins. Enter or Skip. */
 export function BlockPrompt() {
   const s = useStore((st) => st.blockPrompt);
   const profile = useStore((st) => st.profiles.find((p) => p.id === s?.profileId));

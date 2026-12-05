@@ -126,7 +126,7 @@ function NameField({ profile }: { profile: Profile }) {
   );
 }
 
-/** The profile's if-then plan (v0.3.2): set once here, and every catch in its seals says it back. */
+/** The profile's if-then plan: set once here, and every catch in its seals says it back. */
 function PlanField({ profile }: { profile: Profile }) {
   const showNotice = useStore((s) => s.showNotice);
   const [plan, setPlan] = useState("");

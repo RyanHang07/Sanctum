@@ -1,4 +1,4 @@
-//! Tamper detection during a seal (SPEC 4.0.1, 6; M12, decided 2026-09-30). Each of these
+//! Tamper detection during a seal (decided 2026-09-30). Each of these
 //! breaks the seal: it can't finish as kept, the streak resets, and the partner hears about it.
 //! The seal itself stays on until its planned end, so tampering never lets you out early.
 //! - The system clock jumps more than 2 minutes. Measured against GetTickCount64, which keeps
@@ -34,7 +34,7 @@ pub struct State {
     guard_down_since: Mutex<Option<Instant>>,
 }
 
-/// Milliseconds since the PC started, counting sleep (what tells a reboot from a crash).
+/// Milliseconds since the device started, counting sleep (what tells a reboot from a crash).
 #[cfg(windows)]
 pub(crate) fn uptime_ms() -> u64 {
     unsafe { windows::Win32::System::SystemInformation::GetTickCount64() }

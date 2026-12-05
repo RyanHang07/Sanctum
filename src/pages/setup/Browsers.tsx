@@ -7,7 +7,7 @@ import type { BrowserInfo, BrowserStatus } from "../../lib/types";
 import { Row, Section } from "./parts";
 import { StatusDot, useCascade, type ConnectionTone } from "./status";
 
-// Setup > Browser Extension (4b): which browsers have the extension, and how to load it.
+// Setup > Browser Extension: which browsers have the extension, and how to load it.
 // Sites and title keywords seal inside the browser only through the extension.
 
 /** The browsers' extension status, refreshed on every bridge event. null until the first read. */
@@ -26,7 +26,7 @@ function useBrowsers(): BrowserStatus | null {
   return status;
 }
 
-/** Browsers on this PC, or with the extension talking to Sanctum. */
+/** Browsers on this device, or with the extension talking to Sanctum. */
 const present = (s: BrowserStatus) => s.browsers.filter((b) => b.installed || b.connected);
 
 /** Green once any browser is connected; red while browsers are found but none is (2026-11-20). */

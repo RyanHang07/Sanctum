@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { isEditableTarget } from "../lib/keys";
 import { Sidebar } from "./Sidebar";
 import { Toast } from "./Toast";
@@ -12,19 +12,12 @@ import { BlockPrompt } from "./BlockPrompt";
 import { useScheduleFocus } from "../state/schedule";
 import { Home, enterFocus } from "../pages/Home";
 import { HeldPage } from "../pages/HeldPage";
-import { Onboarding } from "../pages/onboarding/Onboarding";
-import { TrackersPage } from "../pages/trackers/TrackersPage";
-import { NotesPage } from "../pages/notes/NotesPage";
-import { JournalPage } from "../pages/journal/JournalPage";
 import { useNotes } from "../state/notes";
 import { CheckinDialog } from "./CheckinDialog";
 import { BootSplash } from "./BootSplash";
 import { QuietPauseDialog } from "./QuietPauseDialog";
 import { CommandBar } from "./CommandBar";
 import { useTrackers } from "../state/trackers";
-import { Setup } from "../pages/Setup";
-import { StatsPage } from "../pages/stats/StatsPage";
-import { WeekPage } from "../pages/week/WeekPage";
 import { TABS, type TabId } from "../state/appState";
 import { DUR, EASE, gsap, RISE_FROM, RISE_TO, useGSAP } from "../lib/gsap";
 import { Arches } from "./Arches";
@@ -40,24 +33,26 @@ import { useLiveRemoteSeals } from "../state/remoteSeals";
 import { seedDevPlanner, seedDevProfiles, seedDevStats, seedDevTrackers } from "../lib/devSeed";
 import { usePlanner } from "../state/planner";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { lazyView } from "../lib/lazyView";
+
+// Today is in the first chunk; every other page loads the first time it opens (Notes and the
+// journal bring the editor). A swap preloads the page during its fade, so it rises in whole.
+const PAGES: Record<Exclude<TabId, "today">, ReturnType<typeof lazyView>> = {
+  week: lazyView(() => import("../pages/week/WeekPage").then((m) => m.WeekPage)),
+  stats: lazyView(() => import("../pages/stats/StatsPage").then((m) => m.StatsPage)),
+  trackers: lazyView(() => import("../pages/trackers/TrackersPage").then((m) => m.TrackersPage)),
+  notes: lazyView(() => import("../pages/notes/NotesPage").then((m) => m.NotesPage)),
+  journal: lazyView(() => import("../pages/journal/JournalPage").then((m) => m.JournalPage)),
+  setup: lazyView(() => import("../pages/Setup").then((m) => m.Setup)),
+};
+
+/** Setup on a new install, once: it loads only then. */
+const Onboarding = lazyView(() => import("../pages/onboarding/Onboarding").then((m) => m.Onboarding));
 
 function Page({ tab }: { tab: TabId }) {
-  switch (tab) {
-    case "today":
-      return <Home />;
-    case "week":
-      return <WeekPage />;
-    case "stats":
-      return <StatsPage />;
-    case "trackers":
-      return <TrackersPage />;
-    case "notes":
-      return <NotesPage />;
-    case "journal":
-      return <JournalPage />;
-    case "setup":
-      return <Setup />;
-  }
+  if (tab === "today") return <Home />;
+  const Lazy = PAGES[tab];
+  return <Lazy />;
 }
 
 
@@ -139,6 +134,7 @@ function usePageSwap(tab: TabId) {
         first.current = false;
         return;
       }
+      if (tab !== "today") PAGES[tab].preload();
       const el = ref.current;
       // No content area (the held page or setup is up): nothing to animate, just catch up.
       if (!el) {
@@ -189,14 +185,14 @@ async function startup(): Promise<void> {
   // A check-in missed before startup, when "Check in on startup" is on.
   await step("checkPending", () => useTrackers.getState().checkPending());
   await step("notes", () => useNotes.getState().load());
-  // Last week in short, once a week (v0.3); after setup, so a new install isn't greeted with it.
+  // Last week in short, once a week; after setup, so a new install isn't greeted with it.
   await step("recap", () => (useStore.getState().onboarding ? undefined : useRecap.getState().check()));
 }
 
 function useNativeEvents() {
   useEffect(() => {
     const disconnect = connectNativeEvents();
-    // An update downloaded in the background, one click away (v0.3).
+    // An update downloaded in the background, one click away.
     const stopUpdates = useUpdate.getState().start();
     void useStore.getState().loadSettings().catch((e: unknown) => console.error("loadSettings", e));
     // Quiet hours follow the clock; Rust pushes changes, and this catches the rest.
@@ -231,7 +227,7 @@ export function AppShell() {
   const meeting = useStore((s) => s.meeting);
   const quiet = useStore((s) => s.quiet);
   const now = useNow(15_000);
-  // Another device's seal, named on the state line while this one is open (3.5f).
+  // Another device's seal, named on the state line while this one is open.
   const remote = useLiveRemoteSeals(15_000).seals[0];
   const { ref: contentRef, shown } = usePageSwap(activeTab);
   useShortcuts();
@@ -249,7 +245,9 @@ export function AppShell() {
   if (onboarding)
     return (
       <>
-        <Onboarding />
+        <Suspense fallback={null}>
+          <Onboarding />
+        </Suspense>
         <CloseDialog />
       </>
     );
@@ -266,7 +264,7 @@ export function AppShell() {
             : undefined;
 
   return (
-    // Every animation follows Windows' "reduce motion" setting (v0.2; GSAP moments through useMotion).
+    // Every animation follows Windows' "reduce motion" setting (GSAP moments through useMotion).
     <div data-state={appState} className="relative box-border flex h-full w-full overflow-hidden bg-app">
       <Sidebar pillMeta={pillMeta} />
       <main className="relative min-w-0 grow">
@@ -282,7 +280,10 @@ export function AppShell() {
           <div key={shown} className="mx-auto h-full w-full max-w-page">
             {/* One page failing keeps the sidebar, the seal's timer and End early; a new tab starts clean. */}
             <ErrorBoundary kind="page">
-              <Page tab={shown} />
+              {/* A page still loading shows the empty page surface (the arches), never a spinner. */}
+              <Suspense fallback={null}>
+                <Page tab={shown} />
+              </Suspense>
             </ErrorBoundary>
           </div>
         </div>

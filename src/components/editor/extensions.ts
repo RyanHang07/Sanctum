@@ -11,7 +11,7 @@ import { useTrackers } from "../../state/trackers";
 import { useStore } from "../../state/store";
 import { addDays, fromKey, todayKey } from "../../lib/planner";
 
-// The note editor's own pieces (v0.2): a callout block, moving blocks with Alt+Up/Down, the "/"
+// The note editor's own pieces: a callout block, moving blocks with Alt+Up/Down, the "/"
 // menu of blocks, and "@" links to Sanctum (tasks, routines, trackers, days).
 
 /** A highlighted box of blocks: "> **Note**" without the markdown. */
@@ -25,7 +25,7 @@ export const Callout = Node.create({
 });
 
 /**
- * Images (v0.2): stored by Sanctum and referenced as "noteimg:<id>"; shown at the scheme's URL,
+ * Images: stored by Sanctum and referenced as "noteimg:<id>"; shown at the scheme's URL,
  * resizable by their corners, aspect kept. Pasted images from elsewhere on the web are left out
  * (the window doesn't load outside images); paste or drop the file instead.
  */

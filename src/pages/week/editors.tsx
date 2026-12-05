@@ -11,7 +11,7 @@ import { native } from "../../lib/native";
 import type { CalEvent, NoteMode, Profile, Routine, Todo } from "../../lib/types";
 import { useTrackers } from "../../state/trackers";
 
-// One-time items and routines are created in visibly different places (SPEC 4.12):
+// One-time items and routines are created in visibly different places:
 // a light card on a day for one-time items, a full editor with weekday chips for routines.
 
 const RepeatGlyph = ({ className = "" }: { className?: string }) => (
@@ -162,10 +162,10 @@ export function RoutineDialog({ initial, onClose }: { initial?: Routine; onClose
   const [length, setLength] = useState(initial?.durationMin ?? null);
   const [profile, setProfile] = useState(initial?.profileId ?? null);
   const [active, setActive] = useState(initial?.active ?? true);
-  // Routines stay off Google Calendar unless you put one there (v0.3.2).
+  // Routines stay off Google Calendar unless you put one there.
   const connected = useCalendar((s) => !!s.status?.connected);
   const [onCalendar, setOnCalendar] = useState(initial?.onCalendar ?? false);
-  // A counter (v0.1.4): amounts toward a daily goal, kept in a number tracker of the same name.
+  // A counter: amounts toward a daily goal, kept in a number tracker of the same name.
   const linked = useTrackers((s) => s.trackers.find((t) => t.id === initial?.trackerId));
   const [counter, setCounter] = useState(initial?.trackerId != null);
   const [goal, setGoal] = useState(initial?.goalAmount != null ? String(initial.goalAmount) : "");
@@ -291,7 +291,7 @@ export function RoutineDialog({ initial, onClose }: { initial?: Routine; onClose
 }
 
 /**
- * An event on one of your Google calendars (SPEC 4.3, fully editable from Week). Setting a
+ * An event on one of your Google calendars (fully editable from Week). Setting a
  * focus profile writes #focus:<profile> into the title, so Google keeps it too.
  */
 export function EventDialog({ initial, date, onClose }: { initial: CalEvent; date: string; onClose: () => void }) {
@@ -310,7 +310,7 @@ export function EventDialog({ initial, date, onClose }: { initial: CalEvent; dat
   const [calendarId, setCalendarId] = useState(initial?.calendarId ?? calendars[0]?.id ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const readOnly = !!initial && !initial.writable;
-  // A recurring event edits one occurrence or the whole series (v0.1).
+  // A recurring event edits one occurrence or the whole series.
   const inSeries = !!initial?.recurring && !!initial.seriesId && !readOnly;
   const [scope, setScope] = useState<"one" | "all">("one");
   const all = inSeries && scope === "all";

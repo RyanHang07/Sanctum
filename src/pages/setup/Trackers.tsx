@@ -13,7 +13,7 @@ import { useStore } from "../../state/store";
 import { OriginLabel } from "../trackers/Origin";
 import { useTheme } from "../../state/theme";
 
-// Setup > Trackers (design/screens/Setup.dc.html, SPEC 4.13): custom trackers, the check-ins
+// Setup > Trackers (design/screens/Setup.dc.html): custom trackers, the check-ins
 // that ask for them, and whether a missed check-in shows at startup.
 
 const field =

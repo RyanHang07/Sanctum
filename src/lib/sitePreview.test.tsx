@@ -4,7 +4,7 @@ import { ThemePreview } from "../../partner/src/site/ThemePreview";
 import { THEMES } from "../theme/themes";
 import { OPEN, SEALED } from "../pages/headlines";
 
-// The site's theme preview (v0.3, redrawn for v0.4): every app theme, Open or Sealed, drawn with
+// The site's theme preview (redrawn for v0.4): every app theme, Open or Sealed, drawn with
 // the app's own colors, so the site can't show a theme the app doesn't have; and drawn like Today
 // is now: flat, the ruler, the fixed top slot, whole minutes left, the seal line.
 

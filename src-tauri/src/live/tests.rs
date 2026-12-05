@@ -1,7 +1,12 @@
-//! Two PCs on one fake server (plan 3.6): each with its own database, joined the way pairing
+//! Two devices on one fake server: each with its own database, joined the way pairing
 //! joins (a copy of the first), then edited apart and synced.
 
 use super::*;
+use super::apply::apply;
+use super::cursor::set_cursor;
+use super::pull::{pull, NEWER_KEY};
+use super::push::new_batch_id;
+use crate::sync::{self, Category};
 use std::cell::{Cell, RefCell};
 
 struct Server {
@@ -12,7 +17,7 @@ struct Server {
     /// What the recovery copy covers, as the server holds it.
     copy: RefCell<Option<crate::pairing::Covers>>,
     missed: RefCell<Vec<String>>,
-    /// PCs not seen in 30 days: compaction doesn't wait for them.
+    /// Devices not seen in 30 days: compaction doesn't wait for them.
     away: RefCell<Vec<String>>,
 }
 
@@ -55,7 +60,7 @@ impl Ops for Server {
     }
     fn ack(&self, device: &str, cursor: i64) -> Result<(), String> {
         self.acks.borrow_mut().push((device.into(), cursor));
-        // An ack marks the PC seen, as last_seen_at does.
+        // An ack marks the device seen, as last_seen_at does.
         self.away.borrow_mut().retain(|d| d != device);
         Ok(())
     }
@@ -70,7 +75,7 @@ impl Ops for Server {
         let Some(c) = self.copy.borrow().clone() else { return Ok(()) };
         // The copy has what its maker read, and its own batches up to the last it had sent.
         let mut f = self.read_through(|o| o.id <= c.cursor || (o.device == c.device && o.id <= c.sent));
-        // Every PC seen lately has read it, or sent it.
+        // Every device seen lately has read it, or sent it.
         let mut latest: std::collections::BTreeMap<String, i64> = Default::default();
         for (d, at) in self.acks.borrow().iter() {
             latest.insert(d.clone(), *at);
@@ -83,7 +88,7 @@ impl Ops for Server {
         for (_, r) in active {
             f = f.min(*r);
         }
-        // A PC away that hadn't read what goes now catches up from the copy.
+        // A device away that hadn't read what goes now catches up from the copy.
         for (d, r) in &through {
             if *r < f && !self.missed.borrow().contains(d) {
                 self.missed.borrow_mut().push(d.clone());
@@ -99,7 +104,7 @@ struct Pc {
     device: String,
     now: Cell<i64>,
     sealed: Cell<bool>,
-    /// The database file of a PC made from a copy, removed once its connection closes. Removing
+    /// The database file of a device made from a copy, removed once its connection closes. Removing
     /// it while open works on macOS and Linux and leaves the connection read-only.
     file: Option<std::path::PathBuf>,
 }
@@ -125,7 +130,7 @@ fn first_pc() -> Pc {
     Pc { conn, device, now: Cell::new(10_000_000), sealed: Cell::new(false), file: None }
 }
 
-/// A second PC that joined from the first: the same data, its own device id.
+/// A second device that joined from the first: the same data, its own device id.
 fn joined(from: &Pc) -> Pc {
     let path = std::env::temp_dir().join(format!("sanctum-live-{}.db", new_batch_id()));
     from.conn.execute("VACUUM INTO ?1", [path.to_string_lossy()]).unwrap();
@@ -136,7 +141,7 @@ fn joined(from: &Pc) -> Pc {
     conn.execute("UPDATE settings SET value = ?1 WHERE key = 'device_id'", [&device]).unwrap();
     conn.execute("DELETE FROM sync_changes", []).unwrap();
     conn.execute("UPDATE sync_control SET enabled = 1, hlc = '', cursor = 0", []).unwrap();
-    // The first PC's log up to the copy went with it; it starts fresh too.
+    // The first device's log up to the copy went with it; it starts fresh too.
     from.conn.execute("DELETE FROM sync_changes", []).unwrap();
     Pc { conn, device, now: Cell::new(from.now.get()), sealed: Cell::new(false), file: Some(path) }
 }
@@ -335,7 +340,7 @@ fn two_profiles_with_one_name_become_one() {
 
 #[test]
 fn a_rule_on_a_merged_profile_made_again_here_outlives_an_older_delete() {
-    // Review A3: B's delete names the rule by B's profile; A keeps it under its own merged one.
+    // B's delete names the rule by B's profile; A keeps it under its own merged one.
     // A made the rule again after B deleted it, so A's stays and goes back to B.
     let server = Server::new();
     let a = first_pc();
@@ -380,7 +385,7 @@ fn a_child_waits_for_its_parent() {
 
 #[test]
 fn a_loosening_change_waiting_for_its_parent_still_waits_for_a_seal_that_began_meanwhile() {
-    // Review B5: the allow arrived before its distraction, unsealed, and waited. A seal began;
+    // The allow arrived before its distraction, unsealed, and waited. A seal began;
     // then the distraction came. The allow is held for the seal, not landed.
     let a = first_pc();
     let b = joined(&a);
@@ -572,7 +577,7 @@ fn a_damaged_batch_is_skipped_and_the_rest_land() {
     assert_eq!(p.damaged, 1);
     apply(&b.conn, &p.entries, &b.here()).unwrap();
     assert_eq!(b.titles(), vec!["Kept"]);
-    // A batch under a key this PC doesn't have yet stops the pull instead.
+    // A batch under a key this device doesn't have yet stops the pull instead.
     server.ops.borrow_mut()[1].epoch = 2;
     assert_eq!(pull(&server, &key(), &b.device, 0, 50).err().as_deref(), Some(NEWER_KEY));
 }
@@ -778,7 +783,7 @@ fn pause() {
 
 #[test]
 fn an_edit_made_offline_loses_to_a_newer_one_from_another_pc() {
-    // Review A2/B3 (decided 2026-12-03): a change keeps the clock it was made at.
+    // Decided 2026-12-03: a change keeps the clock it was made at.
     let server = Server::new();
     let a = first_pc();
     let id = add_todo(&a, "Call");
@@ -797,7 +802,7 @@ fn an_edit_made_offline_loses_to_a_newer_one_from_another_pc() {
 
 #[test]
 fn a_journal_day_deleted_on_one_pc_and_edited_later_on_the_other_comes_back_to_both() {
-    // Review A1: the delete left a tombstone on both PCs and every later edit was dropped on A.
+    // The delete left a tombstone on both devices and every later edit was dropped on A.
     let server = Server::new();
     let a = first_pc();
     a.conn.execute("INSERT INTO journal_days (date, body, created_at, updated_at) VALUES ('2026-12-01', 'Morning.', 1, 1)", []).unwrap();
@@ -845,7 +850,7 @@ fn a_lost_reply_resends_the_same_clock_so_a_later_edit_still_wins() {
 
 #[test]
 fn a_compaction_while_a_pc_catches_up_keeps_what_the_copy_lacks() {
-    // Review D2: B, away and missed, takes the copy at cursor c; A sends more and compacts
+    // B, away and missed, takes the copy at cursor c; A sends more and compacts
     // before B clears the flag. What came after c must stay for B.
     let server = Server::new();
     let a = first_pc();
@@ -888,7 +893,7 @@ fn batches_sent_before_a_removal_still_land_after_the_key_moves() {
 
 #[test]
 fn a_network_failure_fetching_an_older_key_retries_instead_of_skipping_the_batch() {
-    // Review B1: a failed fetch of the key history read as "damaged", and the cursor moved past.
+    // A failed fetch of the key history read as "damaged", and the cursor moved past.
     let server = Server::new();
     let a = first_pc();
     let b = joined(&a);
@@ -921,7 +926,7 @@ fn set_off(pc: &Pc, ids: &[&str]) {
 
 #[test]
 fn two_pcs_turning_different_switches_off_at_once_both_count() {
-    // Review G1: the switches were one list, so one PC's flip overwrote the other's.
+    // The switches were one list, so one device's flip overwrote the other's.
     let server = Server::new();
     let a = first_pc();
     let b = joined(&a);
@@ -1005,7 +1010,7 @@ fn safeguards_sync_with_every_switch_off() {
     set_off(&a, &all);
     a.sync(&server);
     b.sync(&server);
-    // The emergency unlock is one a day across every PC, whatever is switched off.
+    // The emergency unlock is one a day across every device, whatever is switched off.
     set(&a, "emergency_used_at", "12345");
     set(&a, "theme", "light");
     a.sync(&server);
@@ -1014,7 +1019,7 @@ fn safeguards_sync_with_every_switch_off() {
     assert_eq!(b.one::<i64>("SELECT COUNT(*) FROM settings WHERE key = 'theme' AND value = 'light'"), 0);
 }
 
-// --- The calendar lease (3.5d) ---------------------------------------------------------------
+// --- The calendar lease ---------------------------------------------------------------
 
 fn outbox(pc: &Pc) -> Vec<String> {
     let mut stmt = pc.conn.prepare("SELECT kind || ':' || COALESCE(event_id, '') FROM gcal_outbox ORDER BY id").unwrap();
@@ -1035,7 +1040,7 @@ fn planner_changes_from_another_pc_queue_for_google_and_links_alone_dont() {
     b.sync(&server);
     assert_eq!(outbox(&b), vec!["todo:"]);
     b.conn.execute("DELETE FROM gcal_outbox", []).unwrap();
-    // The holder's own link coming back from another PC isn't a change to push.
+    // The holder's own link coming back from another device isn't a change to push.
     a.conn.execute("UPDATE todos SET gcal_event_id = 'ev-1', gcal_etag = 'e' WHERE sync_id = ?1", [&id]).unwrap();
     a.sync(&server);
     b.sync(&server);
@@ -1046,13 +1051,13 @@ fn planner_changes_from_another_pc_queue_for_google_and_links_alone_dont() {
     a.sync(&server);
     b.sync(&server);
     assert_eq!(outbox(&b), vec!["delete:ev-1"]);
-    // A PC not signed in to Google queues nothing.
+    // A device not signed in to Google queues nothing.
     assert!(outbox(&a).is_empty());
 }
 
 #[test]
 fn a_todo_made_on_another_pc_queues_for_google_under_its_own_id() {
-    // Review B2: the job took last_insert_rowid after the sync_meta writes moved it.
+    // The job took last_insert_rowid after the sync_meta writes moved it.
     let server = Server::new();
     let a = first_pc();
     let b = joined(&a);
@@ -1075,4 +1080,69 @@ fn a_todo_made_on_another_pc_queues_for_google_under_its_own_id() {
         stmt.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
     };
     assert_eq!(queued, vec![here]);
+}
+
+// --- Race review 2026-12-04: the database is never held across a network call or a whole page ---
+
+#[test]
+fn the_ack_runs_with_the_database_let_go() {
+    let mut a = first_pc();
+    let db = std::sync::Mutex::new(std::mem::replace(&mut a.conn, Connection::open_in_memory().unwrap()));
+    let mut ran = false;
+    with_cursor(&db, |c| {
+        assert_eq!(c, 0);
+        // The ack is a network call: anything else waiting on the database must get it now.
+        assert!(db.try_lock().is_ok(), "the database is still held during the ack");
+        ran = true;
+    });
+    assert!(ran);
+}
+
+#[test]
+fn a_big_page_lands_a_chunk_at_a_time_and_the_cursor_moves_once() {
+    let server = Server::new();
+    let a = first_pc();
+    let mut b = joined(&a);
+    for i in 0..7 {
+        add_todo(&a, &format!("Chunked {i}"));
+    }
+    a.push(&server);
+    let device = b.device.clone();
+    let now = b.now.get();
+    let db = std::sync::Mutex::new(std::mem::replace(&mut b.conn, Connection::open_in_memory().unwrap()));
+    let here = Here { device: &device, sealed: false, quiet_on: false, now };
+    let start = cursor(&db.lock().unwrap()).unwrap();
+    let p = pull(&server, &key(), &device, start, 50).unwrap();
+    assert!(p.entries.len() >= 7, "one entry per task at least");
+    let count = |db: &std::sync::Mutex<Connection>| -> i64 {
+        db.lock().unwrap().query_row("SELECT COUNT(*) FROM todos WHERE title LIKE 'Chunked %'", [], |r| r.get(0)).unwrap()
+    };
+
+    // The database is replaced after the first chunk: what landed stays, the cursor doesn't move.
+    let checks = Cell::new(0);
+    let cut = land_page(&db, || {
+        checks.set(checks.get() + 1);
+        checks.get() < 2
+    }, &p.entries, &here, p.cursor, 2)
+    .unwrap();
+    assert!(cut.is_none());
+    assert_eq!(checks.get(), 2, "the database is checked again for each chunk");
+    assert_eq!(cursor(&db.lock().unwrap()).unwrap(), start);
+
+    // The page lands again in full: every chunk once, the cursor at the page's end.
+    let landed = land_page(&db, || true, &p.entries, &here, p.cursor, 2).unwrap().unwrap();
+    assert!(landed.tables.contains("todos"));
+    assert_eq!(count(&db), 7, "nothing lands twice");
+    assert_eq!(cursor(&db.lock().unwrap()).unwrap(), p.cursor);
+}
+
+#[test]
+fn an_empty_page_still_moves_the_cursor() {
+    let mut a = first_pc();
+    let db = std::sync::Mutex::new(std::mem::replace(&mut a.conn, Connection::open_in_memory().unwrap()));
+    let device = a.device.clone();
+    let here = Here { device: &device, sealed: false, quiet_on: false, now: 1 };
+    let landed = land_page(&db, || true, &[], &here, 9, 500).unwrap().unwrap();
+    assert!(landed.tables.is_empty());
+    assert_eq!(cursor(&db.lock().unwrap()).unwrap(), 9);
 }

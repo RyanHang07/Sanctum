@@ -18,7 +18,6 @@ function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** "On this device now: 12 routines, 40 todos, …", or the fresh-install line. */
 /** When the copy was made: "Copied today at 3:04 PM", or with its date. An old copy put back in
  *  place shows its age here (security review 2026-12-01). */
 export function copiedLine(madeAt: number, now = Date.now()): string {
@@ -29,6 +28,7 @@ export function copiedLine(madeAt: number, now = Date.now()): string {
   return `Copied ${day} at ${time}`;
 }
 
+/** "On this device now: 12 routines, 40 todos, …", or the fresh-install line. */
 export function countsLine(c: JoinCounts, empty: boolean): string {
   if (empty) return "This device has no data of its own yet.";
   const parts = [

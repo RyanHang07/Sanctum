@@ -1,4 +1,4 @@
-// Local calendar math for Today + Week (SPEC 4.12). Dates are "YYYY-MM-DD" in local time;
+// Local calendar math for Today + Week. Dates are "YYYY-MM-DD" in local time;
 // weeks start Monday (Week.dc.html). A "day" rolls over at the daily reset time (4:00 AM),
 // so a late night still counts as the day you started it.
 
@@ -172,17 +172,17 @@ export function moveId(ids: readonly number[], moved: number, target: number, af
   return out;
 }
 
-/**
- * Each date's items: active routines that fall on it, that date's one-time items, and any
- * extra items per date (calendar events, from lib/calendar.ts).
- */
-/** A routine's day is done only at its full count of sessions (v0.3.3). */
+/** A routine's day is done only at its full count of sessions. */
 export function routineDoneOn(routines: readonly Routine[], checks: readonly RoutineCheck[], id: number, date: string): boolean {
   const r = routines.find((x) => x.id === id);
   const target = r?.trackerId ? 1 : Math.max(1, r?.sessionsPerDay ?? 1);
   return checks.some((c) => c.routineId === id && c.date === date && c.completed >= target);
 }
 
+/**
+ * Each date's items: active routines that fall on it, that date's one-time items, and any
+ * extra items per date (calendar events, from lib/calendar.ts).
+ */
 export function agendaFor(
   dates: readonly string[],
   routines: readonly Routine[],

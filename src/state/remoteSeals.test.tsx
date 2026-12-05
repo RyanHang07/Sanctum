@@ -12,7 +12,7 @@ import { useStore } from "./store";
 import { useSyncStatus } from "./syncStatus";
 import { STALE_MS, freshSeals, remoteLeftMin, remoteLeftMs, remoteSealLine, useRemoteSeals } from "./remoteSeals";
 
-// Live seals on your other devices (plan 3.5f): show only, everywhere the seal shows on its own
+// Live seals on your other devices: show only, everywhere the seal shows on its own
 // device, with its countdown, its focus counted once.
 
 const MIN = 60_000;

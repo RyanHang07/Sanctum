@@ -9,7 +9,7 @@ import { Cascade, Row, Section } from "./parts";
 import { SignInDialog } from "./SignIn";
 import { StatusLine } from "./status";
 
-// Setup › My Account (phase 2.5, decided 2026-12-01): everything tied to who you are and where
+// Setup › My Account (decided 2026-12-01): everything tied to who you are and where
 // your data lives, as parts of one page. Each part keeps the id of the tab it came from, so a
 // link to "calendar" or "data" opens this page at that part. The account is its email address:
 // no picture and no profile fields.

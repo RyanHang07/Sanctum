@@ -102,7 +102,7 @@ describe("moment lines (v0.1)", () => {
     expect(GOAL_CROSSED).toContain(heldLine({ ...base, todayMinutes: 150, streak: 1 }));
     expect(heldLine({ ...base, attempts: 4 })).toBe("Tempted 4 times. Held anyway.");
     expect(heldLine({ ...base, broken: true, todayMinutes: 150 })).toMatch(/streak resets|downtime/);
-    // Never scolding (v0.3.1).
+    // Never scolding.
     expect(heldLine({ ...base, broken: true, todayMinutes: 150 })).not.toMatch(/letting go|distraction/);
   });
 

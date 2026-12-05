@@ -1,12 +1,13 @@
-//! Releases (M13, decided 2026-09-30): unsigned NSIS installers on GitHub Releases, updated
+//! Releases (decided 2026-09-30): unsigned NSIS installers on GitHub Releases, updated
 //! in place by tauri-plugin-updater (updates are signed with the project's updater key, so
 //! only published builds install). Crash reports stay local: a panic writes a log under app
 //! data, and Setup copies a diagnostics summary to paste into a GitHub issue.
 //!
-//! One-click updates (v0.3, decided 2026-10-29): Sanctum checks a little after start and every
+//! One-click updates (decided 2026-10-29): Sanctum checks a little after start and every
 //! 6 hours, downloads a new version in the background, and says it's ready; one click installs
 //! it and restarts. Never while sealed (the restart would drop enforcement for a moment).
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::{db, Shared};
 use serde::Serialize;
@@ -85,7 +86,7 @@ pub fn spawn_background(app: AppHandle) {
 }
 
 /// What's downloaded and waiting (the window asks when it opens).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn update_ready(shared: State<Shared>) -> Option<UpdateInfo> {
     shared.update.info()
 }
@@ -164,7 +165,7 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
     app.restart();
 }
 
-/// The site's pages the app links to (v0.3).
+/// The site's pages the app links to.
 const SITE_PAGES: &[&str] = &["privacy", "terms", "legal", "docs", "docs/extension", "changelog", "partner"];
 
 /// A page on Sanctum's site, opened in your theme's light or dark. Only the site's own pages.
@@ -180,7 +181,7 @@ pub fn site_url(page: &str, scheme: &str) -> Option<String> {
 pub fn open_site(app: AppHandle, page: String, scheme: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let url = site_url(&page, &scheme).ok_or("That page isn't on Sanctum's site.")?;
-    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+    app.opener().open_url(url, None::<&str>).text()
 }
 
 #[tauri::command]
@@ -230,9 +231,9 @@ fn prune(dir: &Path) {
 }
 
 /// A plain-text summary for bug reports. Nothing personal: no titles, sites, or emails.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn diagnostics(app: AppHandle, shared: State<Shared>) -> Result<String, String> {
-    let app_data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data = app.path().app_data_dir().text()?;
     let mut out = vec![
         format!("Sanctum {}{}", env!("CARGO_PKG_VERSION"), if cfg!(debug_assertions) { " (dev build)" } else { "" }),
         format!("Windows: {}", sysinfo::System::long_os_version().unwrap_or_default()),

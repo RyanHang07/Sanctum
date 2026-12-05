@@ -104,7 +104,11 @@ test.describe("Week at the turn of the year", () => {
 });
 
 test.describe("Setup", () => {
-  test.beforeEach(async ({ app }) => go(app, "Setup"));
+  test.beforeEach(async ({ app }) => {
+    await go(app, "Setup");
+    // Setup loads when it first opens; count its sections once they are there.
+    await expect(app.getByRole("tablist", { name: "Setup" })).toBeVisible();
+  });
 
   test("arrow keys, Home and End move through the sections", async ({ app }) => {
     const tabs = app.getByRole("tablist", { name: "Setup" }).getByRole("tab");

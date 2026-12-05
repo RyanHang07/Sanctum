@@ -1,4 +1,4 @@
-// Color arithmetic for themes (v0.3): mixing, and WCAG contrast, so each theme's derived
+// Color arithmetic for themes: mixing, and WCAG contrast, so each theme's derived
 // colors (tints, lines, accent text) are worked out rather than hand-picked, and a test can
 // hold every theme to the same contrast bar.
 

@@ -4,7 +4,7 @@ import { ACCENT, OK, OK_GREEN, SECOND, heatInk, isGreen } from "./finish";
 import { OPENCODE_THEMES } from "./opencodeThemes";
 import { THEMES, themeById } from "./themes";
 
-// Every theme clears the same bar (v0.3). Ratios are WCAG's: 4.5 for text, 3 for large text
+// Every theme clears the same bar. Ratios are WCAG's: 4.5 for text, 3 for large text
 // and things that only need to be seen (the event color on a bar, a focus ring).
 const pairs: [fg: string, bg: string, min: number][] = [
   ["text", "app", 7],

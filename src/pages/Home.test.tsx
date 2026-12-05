@@ -477,4 +477,24 @@ describe("Home seal preview (M11)", () => {
       preview.mockRestore();
     }
   });
+
+  it("doesn't scan processes while the window is hidden, and reads again on focus", async () => {
+    // Race review 2026-12-04: the 4 s poll scanned every process even with the window in the tray.
+    await withSampleProfiles();
+    const preview = vi.spyOn(native, "previewSeal").mockResolvedValue([]);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    vi.useFakeTimers();
+    try {
+      await act(async () => void render(<Home />));
+      await act(async () => void vi.advanceTimersByTime(12_000));
+      expect(preview).not.toHaveBeenCalled();
+      hidden.mockReturnValue(false);
+      act(() => void window.dispatchEvent(new Event("focus")));
+      expect(preview).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      hidden.mockRestore();
+      preview.mockRestore();
+    }
+  });
 });

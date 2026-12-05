@@ -1,4 +1,4 @@
-// Quick add (SPEC 4.12): "mock interview thu 3pm 90m @interview" -> a one-time item, or with
+// Quick add: "mock interview thu 3pm 90m @interview" -> a one-time item, or with
 // "every mon wed" / "daily" / "weekdays", a routine. Whatever isn't understood is the title.
 
 import { addDays, dayOf, EVERY_DAY, weekStart, WEEKDAYS_MASK, WEEKENDS_MASK } from "./planner";

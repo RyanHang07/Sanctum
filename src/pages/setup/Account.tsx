@@ -8,7 +8,7 @@ import { Row, Section } from "./parts";
 import { StatusLine, useCascade, type ConnectionTone } from "./status";
 import { SIGN_IN_TAB } from "./tabs";
 
-// Setup > Account (SPEC 4.6, M6): the optional account, and the accountability partner who
+// Setup > Account: the optional account, and the accountability partner who
 // approves early unlocks. Sanctum works fully without either.
 
 function hoursLeft(iso: string): string {
@@ -55,7 +55,7 @@ export function usePartnerStatus(): ConnectionTone {
   return partnerTone(useCloud().partner);
 }
 
-/** Each Monday, last week's totals to your partner (v0.3.1, off to start): sharing progress
+/** Each Monday, last week's totals to your partner (off to start): sharing progress
  *  makes monitoring work better (Harkin et al. 2016). Totals only, never sites or apps. */
 function WeeklySummaryRow({ who }: { who: string }) {
   const [on, setOn] = useState<boolean | null>(null);
@@ -213,8 +213,8 @@ function PartnerRows({ p, onChange, onError }: { p: PartnerStatus; onChange: (p:
 }
 
 /**
- * Deletes the account for good (v0.1, Google's OAuth policy): profile, partner links both ways,
- * PIN, and requests. This PC's data stays. Typed confirmation, and never while sealed.
+ * Deletes the account for good (Google's OAuth policy): profile, partner links both ways,
+ * PIN, and requests. This device's data stays. Typed confirmation, and never while sealed.
  */
 export function DeleteAccount({ onDone }: { onDone: () => void }) {
   const sealed = useStore((s) => s.appState === "sealed");
@@ -308,7 +308,7 @@ export function AccountSection() {
         </StatusLine>
       )}
       <div ref={rows}>
-        {/* Signing in and out, and deleting the account, live on My Account (phase 2.5). */}
+        {/* Signing in and out, and deleting the account, live on My Account. */}
         {signedIn ? null : (
           <Row label="Sign in to add a partner" hint="On My Account">
             <Button variant="quiet" size="sm" onClick={() => useStore.getState().openSetup(SIGN_IN_TAB.id)}>

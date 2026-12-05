@@ -8,7 +8,7 @@ import { parseQuickAdd } from "../lib/quickAdd";
 import { addDays, daysLabel, dayOf, EVERY_DAY, fromKey, hasDay, longTime, todayKey, WEEKDAYS, WEEKDAYS_MASK } from "../lib/planner";
 import { ExitFade } from "../lib/exitFade";
 
-// Quick add (SPEC 4.12): a popover around the add field with quick picks for day, time, length,
+// Quick add: a popover around the add field with quick picks for day, time, length,
 // profile, and repeat. Typing "thu 3pm 90m @interview every mon" fills the same picks; a pick
 // you click wins over what was typed.
 

@@ -7,7 +7,7 @@ import { RECAP_SETTING } from "../../state/recap";
 import { useStore } from "../../state/store";
 import type { WeekTarget } from "../../lib/types";
 
-// Setup › Goals (v0.3.1): the week's focus target, shown on Stats. Until you set one, it's
+// Setup › Goals: the week's focus target, shown on Stats. Until you set one, it's
 // your average over the last four weeks, rounded to the half hour.
 
 export function WeekTargetRow() {

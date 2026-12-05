@@ -1,7 +1,8 @@
-//! Google sign-in for a desktop app (SPEC 4.3): the system browser, a loopback redirect to
+//! Google sign-in for a desktop app: the system browser, a loopback redirect to
 //! 127.0.0.1 on a random port, and PKCE. The client ID and secret are compiled in from
 //! src-tauri/.env (a desktop client's secret is not confidential, per Google's own docs).
 
+use crate::cmd::Text;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use rand::RngCore;
@@ -112,7 +113,7 @@ fn page(heading: &str, body: &str) -> String {
 
 /// Waits for Google to redirect back with a code, until `timeout` or `cancel`.
 pub fn wait_for_code(listener: &TcpListener, state: &str, timeout: Duration, cancel: &AtomicBool) -> Result<String, String> {
-    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    listener.set_nonblocking(true).text()?;
     let deadline = Instant::now() + timeout;
     loop {
         if cancel.load(Ordering::SeqCst) {

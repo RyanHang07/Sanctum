@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { inTauri } from "./native";
 
 // Whether the window can be seen: false while it is minimized, hidden in the tray, or the page is
@@ -38,7 +39,6 @@ function start(): () => void {
     let next = document.visibilityState !== "hidden";
     if (next && inTauri()) {
       try {
-        const { getCurrentWindow } = await import("@tauri-apps/api/window");
         const w = getCurrentWindow();
         next = (await w.isVisible()) && !(await w.isMinimized());
       } catch {
@@ -53,15 +53,15 @@ function start(): () => void {
   if (inTauri()) {
     // A listener that fails to attach is logged; the page's own visibility still drives the answer.
     const failed = (e: unknown) => console.error("windowShown listen", e);
-    void import("@tauri-apps/api/window")
-      .then(({ getCurrentWindow }) => {
-        const w = getCurrentWindow();
-        // Minimizing resizes the window; restoring from the tray focuses it.
-        for (const on of [w.onResized(() => void check()), w.onFocusChanged(() => void check())]) {
-          void on.then((off) => (alive ? offs.push(off) : off())).catch(failed);
-        }
-      })
-      .catch(failed);
+    try {
+      const w = getCurrentWindow();
+      // Minimizing resizes the window; restoring from the tray focuses it.
+      for (const on of [w.onResized(() => void check()), w.onFocusChanged(() => void check())]) {
+        void on.then((off) => (alive ? offs.push(off) : off())).catch(failed);
+      }
+    } catch (e) {
+      failed(e);
+    }
   }
   // Tests set the answer directly; only a real page asks the window.
   if (inTauri()) void check();

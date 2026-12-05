@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { emit, listen } from "@tauri-apps/api/event";
 import type { AppState } from "../state/appState";
 import type {
   Suggestion,
@@ -75,7 +76,7 @@ import type {
 } from "./types";
 import { mockInvoke } from "./mockBackend";
 
-/** Stats › Sessions filters (v0.3). */
+/** Stats › Sessions filters. */
 export interface SessionQuery {
   from?: string;
   to?: string;
@@ -84,7 +85,7 @@ export interface SessionQuery {
 }
 import { bus } from "./bus";
 
-/** Events the Rust side emits (src-tauri/src/engine.rs). */
+/** Events the Rust side emits (src-tauri/src/engine/). */
 export const EVENTS = {
   session: "sanctum://session",
   tick: "sanctum://tick",
@@ -92,18 +93,18 @@ export const EVENTS = {
   intercept: "sanctum://intercept",
   endEarly: "sanctum://end-early",
   closeRequested: "sanctum://close-requested",
-  /** An update downloaded in the background (v0.3). */
+  /** An update downloaded in the background. */
   updateReady: "sanctum://update-ready",
   /** Quitting from the tray or a remembered close: save what's waiting, then quit_app. */
   quit: "sanctum://quit",
   enterFocus: "sanctum://enter-focus",
   gcal: "sanctum://gcal",
   planner: "sanctum://planner",
-  /** Changes from another PC landed (phase 3): the tables they touched. */
+  /** Changes from another device landed: the tables they touched. */
   synced: "sanctum://synced",
-  /** Sync's status on this PC changed (live_run.rs). */
+  /** Sync's status on this device changed (live_run.rs). */
   syncStatus: "sanctum://sync-status",
-  /** Other devices' seals, read each sync pass (live_seal.rs, 3.5f). Payload: RemoteSeal[]. */
+  /** Other devices' seals, read each sync pass (live_seal.rs). Payload: RemoteSeal[]. */
   remoteSeals: "sanctum://remote-seals",
   browser: "sanctum://browser",
   cloud: "sanctum://cloud",
@@ -193,7 +194,7 @@ export const native = {
   quietResume: () => call<QuietStatus>("quiet_resume"),
   interceptQuietPause: () => call<void>("intercept_quiet_pause"),
   startSession: (profileId: number, minutes: number, task: TaskLink | null = null) => call<SessionView>("start_session", { profileId, minutes, task }),
-  // The seal's science (v0.3.1, src-tauri/src/focus.rs).
+  // The seal's science (src-tauri/src/focus.rs).
   focusPrepare: (profileId: number, task: TaskLink | null) => call<FocusPrep>("focus_prepare", { profileId, task }),
   focusSetPlan: (profileId: number, plan: string | null) => call<string | null>("focus_set_plan", { profileId, plan }),
   pauseStatus: () => call<PauseStatus>("pause_status"),
@@ -236,7 +237,7 @@ export const native = {
   removeClassRule: (id: number) => call<void>("remove_class_rule", { id }),
   activitySummary: (since: number) => call<ActivitySummary>("activity_summary", { since }),
   statsOverview: (from: string, to: string) => call<StatsOverview>("stats_overview", { from, to }),
-  // Stats in depth (v0.3). Dates are planner days; no range means all time.
+  // Stats in depth. Dates are planner days; no range means all time.
   statsSessions: (q: SessionQuery) => call<SessionRow[]>("stats_sessions", { ...q }),
   statsSession: (id: number) => call<SessionDetail | null>("stats_session", { id }),
   statsSessionsCsv: (q: SessionQuery) => call<FileInfo>("stats_sessions_csv", { ...q }),
@@ -320,7 +321,7 @@ export const native = {
   journalSearch: (query: string) => call<JournalHit[]>("journal_search", { query }),
   journalExport: (format: "md" | "json") => call<FileInfo>("journal_export", { format }),
   updateInstall: () => call<void>("update_install"),
-  /** A downloaded update waiting for its click (v0.3). */
+  /** A downloaded update waiting for its click. */
   updateReady: () => call<UpdateInfo | null>("update_ready"),
   /** Installs the downloaded update (downloading it now if needed) and restarts. */
   updateApply: () => call<void>("update_apply"),
@@ -338,12 +339,12 @@ export const native = {
   devicesRemove: (id: string) => call<RemovedPc>("devices_remove", { id }),
   devicesSetCategory: (id: string, on: boolean) => call<DevicesStatus>("devices_set_category", { id, on }),
   syncStatus: () => call<SyncStatus>("sync_status"),
-  /** Other devices' seals still running, ending last first (3.5f). */
+  /** Other devices' seals still running, ending last first. */
   syncRemoteSeals: () => call<RemoteSeal[]>("sync_remote_seals"),
   /** Focused minutes since `since` with every running seal counted live, overlap once. */
   focusMinutesLive: (since: number) => call<number>("focus_minutes_live", { since }),
   syncCatchUp: () => call<void>("sync_catch_up"),
-  /** The first PC on an account: returns the recovery key, shown once. */
+  /** The first device on an account: returns the recovery key, shown once. */
   devicesStartSync: () => call<{ recoveryKey: string }>("devices_start_sync"),
   devicesSaveRecoveryKey: (key: string) => call<string>("devices_save_recovery_key", { key }),
   devicesOffer: () => call<{ code: string; expiresAt: number }>("devices_offer"),
@@ -370,7 +371,7 @@ export const native = {
   cloudCancelInvite: () => call<PartnerStatus>("cloud_cancel_invite"),
   cloudRequestRemoval: (cancel: boolean) => call<PartnerStatus>("cloud_request_removal", { cancel }),
   browserOpenExtensionDir: () => call<void>("browser_open_extension_dir"),
-  /** The kept theme, for the extension's sealed page and popup (v0.3). */
+  /** The kept theme, for the extension's sealed page and popup. */
   browserSetTheme: (id: string, scheme: string, palette: Record<string, string>) => call<void>("browser_set_theme", { id, scheme, palette }),
   setTrayTheme: (accent: string | null) => call<void>("set_tray_theme", { accent }),
 };
@@ -378,12 +379,10 @@ export const native = {
 /** Sends an event to every Sanctum window (the tray panel tells the main window things). */
 export async function broadcast(event: string, payload: unknown = null): Promise<void> {
   if (!inTauri()) return void bus.emit(event, payload);
-  const { emit } = await import("@tauri-apps/api/event");
   await emit(event, payload);
 }
 
 export async function onNative<T>(event: string, handler: (payload: T) => void): Promise<() => void> {
   if (!inTauri()) return bus.on(event, handler as (p: unknown) => void);
-  const { listen } = await import("@tauri-apps/api/event");
   return listen<T>(event, (e) => handler(e.payload));
 }

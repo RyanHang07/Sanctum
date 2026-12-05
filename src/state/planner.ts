@@ -75,7 +75,7 @@ export async function flushDeletes(): Promise<void> {
   await Promise.allSettled([...undoable.values()].map((commit) => commit()));
 }
 
-// Routines (recurring) and one-time items (SPEC 4.12). Loaded for a date range that grows to
+// Routines (recurring) and one-time items. Loaded for a date range that grows to
 // cover whatever Home and Week are showing.
 
 export interface PlannerStore {

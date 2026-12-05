@@ -1,14 +1,15 @@
-//! The journal (v0.2): one page per day, written with the notes editor. Never shared; with sync
-//! on and its switch on, it reaches your other devices end-to-end encrypted (SPEC 4.15). A page
+//! The journal: one page per day, written with the notes editor. Never shared; with sync
+//! on and its switch on, it reaches your other devices end-to-end encrypted. A page
 //! is a block document plus its plain text.
 //!
 //! The optional lock (chosen in the journal's own setup): none, Windows Hello (face,
 //! fingerprint, or the Windows PIN, through Windows' own prompt), or a journal PIN (argon2id).
 //! While locked, the backend refuses to read or write pages, so the window can't show them by
-//! mistake. It's a lock against people at this PC, not encryption at rest: the database file
+//! mistake. It's a lock against people at this device, not encryption at rest: the database file
 //! holds the pages as it holds notes. The window relocks when you leave the Journal, hide
 //! Sanctum, or idle.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::{db, session::now_ms, Shared};
 use argon2::{password_hash::SaltString, Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
@@ -72,7 +73,7 @@ pub struct LockStatus {
     /// "none", "hello", or "pin".
     pub lock: String,
     pub unlocked: bool,
-    /// Windows Hello is set up on this PC.
+    /// Windows Hello is set up on this device.
     pub hello_available: bool,
 }
 
@@ -96,7 +97,7 @@ pub fn save(conn: &Connection, date: &str, doc: Option<&str>, body: &str, now: i
         return Err("That page is too long.".into());
     }
     if body.trim().is_empty() {
-        conn.execute("DELETE FROM journal_days WHERE date = ?1", [date]).map_err(|e| e.to_string())?;
+        conn.execute("DELETE FROM journal_days WHERE date = ?1", [date]).text()?;
         return Ok(None);
     }
     conn.execute(
@@ -104,8 +105,8 @@ pub fn save(conn: &Connection, date: &str, doc: Option<&str>, body: &str, now: i
          ON CONFLICT(date) DO UPDATE SET doc = COALESCE(excluded.doc, journal_days.doc), body = excluded.body, updated_at = excluded.updated_at",
         params![date, doc, body, now],
     )
-    .map_err(|e| e.to_string())?;
-    get(conn, date).map_err(|e| e.to_string())
+    .text()?;
+    get(conn, date).text()
 }
 
 /// The days in [from, to] with a page.
@@ -123,8 +124,8 @@ pub fn hash_pin(pin: &str) -> Result<String, String> {
     if !(4..=8).contains(&pin.len()) || !pin.chars().all(|c| c.is_ascii_digit()) {
         return Err("Use a PIN of 4 to 8 digits.".into());
     }
-    let salt = SaltString::encode_b64(&rand::random::<[u8; 16]>()).map_err(|e| e.to_string())?;
-    Argon2::default().hash_password(pin.as_bytes(), &salt).map(|h| h.to_string()).map_err(|e| e.to_string())
+    let salt = SaltString::encode_b64(&rand::random::<[u8; 16]>()).text()?;
+    Argon2::default().hash_password(pin.as_bytes(), &salt).map(|h| h.to_string()).text()
 }
 
 pub fn pin_matches(hash: &str, pin: &str) -> bool {
@@ -207,11 +208,11 @@ pub fn search(conn: &Connection, unlocked: bool, query: &str) -> Result<Vec<Hit>
     if query.trim().is_empty() {
         return Ok(Vec::new());
     }
-    let mut stmt = conn.prepare("SELECT date, body FROM journal_days ORDER BY date DESC").map_err(|e| e.to_string())?;
-    let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map_err(|e| e.to_string())?;
+    let mut stmt = conn.prepare("SELECT date, body FROM journal_days ORDER BY date DESC").text()?;
+    let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).text()?;
     let mut hits = Vec::new();
     for row in rows {
-        let (date, body) = row.map_err(|e| e.to_string())?;
+        let (date, body) = row.text()?;
         if let Some(snippet) = snippet(&body, query) {
             hits.push(Hit { date, snippet });
             if hits.len() == MAX_HITS {
@@ -225,11 +226,11 @@ pub fn search(conn: &Connection, unlocked: bool, query: &str) -> Result<Vec<Hit>
 /// Every page, oldest first. Refuses while locked.
 pub fn all(conn: &Connection, unlocked: bool) -> Result<Vec<Day>, String> {
     gate(conn, unlocked)?;
-    let mut stmt = conn.prepare("SELECT date, doc, body, updated_at FROM journal_days ORDER BY date").map_err(|e| e.to_string())?;
+    let mut stmt = conn.prepare("SELECT date, doc, body, updated_at FROM journal_days ORDER BY date").text()?;
     let rows = stmt
         .query_map([], |r| Ok(Day { date: r.get(0)?, doc: r.get(1)?, body: r.get(2)?, updated_at: r.get(3)? }))
-        .map_err(|e| e.to_string())?;
-    rows.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| e.to_string())
+        .text()?;
+    rows.collect::<rusqlite::Result<Vec<_>>>().text()
 }
 
 /// The journal as one Markdown file: a "## Weekday, Month D, YYYY" heading per page, then its text.
@@ -247,7 +248,7 @@ pub fn export_md(days: &[Day]) -> String {
 
 /// The journal as JSON: [{ date, doc, body, updatedAt }], oldest first.
 pub fn export_json(days: &[Day]) -> Result<String, String> {
-    serde_json::to_string_pretty(days).map_err(|e| e.to_string())
+    serde_json::to_string_pretty(days).text()
 }
 
 #[cfg(windows)]
@@ -271,10 +272,10 @@ fn hello_verify(app: &AppHandle) -> Result<bool, String> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::WinRT::IUserConsentVerifierInterop;
     let hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).ok_or("Sanctum's window isn't open.")?;
-    let interop = factory::<UserConsentVerifier, IUserConsentVerifierInterop>().map_err(|e| e.to_string())?;
+    let interop = factory::<UserConsentVerifier, IUserConsentVerifierInterop>().text()?;
     let op =
-        unsafe { interop.RequestVerificationForWindowAsync::<windows_future::IAsyncOperation<UserConsentVerificationResult>>(HWND(hwnd.0), &HSTRING::from("Unlock your journal")) }.map_err(|e| e.to_string())?;
-    let result = op.join().map_err(|e| e.to_string())?;
+        unsafe { interop.RequestVerificationForWindowAsync::<windows_future::IAsyncOperation<UserConsentVerificationResult>>(HWND(hwnd.0), &HSTRING::from("Unlock your journal")) }.text()?;
+    let result = op.join().text()?;
     Ok(result == UserConsentVerificationResult::Verified)
 }
 
@@ -299,18 +300,18 @@ fn with<T>(shared: &Shared, f: impl FnOnce(&Connection) -> Result<T, String>) ->
 /// Off the main thread (2026-11-17): the Windows Hello check is a slow WinRT call.
 #[tauri::command]
 pub async fn journal_status(app: AppHandle) -> Result<LockStatus, String> {
-    tauri::async_runtime::spawn_blocking(move || status(&app.state::<Shared>())).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || status(&app.state::<Shared>())).await.text()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn journal_get(shared: TauriState<Shared>, date: String) -> Result<Option<Day>, String> {
     with(&shared, |c| {
         open(&shared, c)?;
-        get(c, &date).map_err(|e| e.to_string())
+        get(c, &date).text()
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn journal_save(shared: TauriState<Shared>, date: String, doc: Option<String>, body: String) -> Result<Option<Day>, String> {
     with(&shared, |c| {
         open(&shared, c)?;
@@ -320,9 +321,9 @@ pub fn journal_save(shared: TauriState<Shared>, date: String, doc: Option<String
 
 /// Which days in the range have a page (for the calendar strip's dots). Dates only, so it
 /// works while locked.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn journal_written(shared: TauriState<Shared>, from: String, to: String) -> Result<Vec<String>, String> {
-    with(&shared, |c| written(c, &from, &to).map_err(|e| e.to_string()))
+    with(&shared, |c| written(c, &from, &to).text())
 }
 
 /// Sets the lock (from the journal's setup): "none", "hello", or "pin" with a PIN. Changing it
@@ -342,22 +343,22 @@ pub async fn journal_set_lock(app: AppHandle, kind: String, pin: Option<String>)
         };
         with(&shared, |c| {
             open(&shared, c)?;
-            let tx = c.unchecked_transaction().map_err(|e| e.to_string())?;
+            let tx = c.unchecked_transaction().text()?;
             match &hash {
-                Some(h) => db::set_setting(&tx, PIN_KEY, h).map_err(|e| e.to_string())?,
+                Some(h) => db::set_setting(&tx, PIN_KEY, h).text()?,
                 None => {
-                    tx.execute("DELETE FROM settings WHERE key = ?1", [PIN_KEY]).map_err(|e| e.to_string())?;
+                    tx.execute("DELETE FROM settings WHERE key = ?1", [PIN_KEY]).text()?;
                 }
             }
-            db::set_setting(&tx, LOCK_KEY, &kind).map_err(|e| e.to_string())?;
-            tx.commit().map_err(|e| e.to_string())
+            db::set_setting(&tx, LOCK_KEY, &kind).text()?;
+            tx.commit().text()
         })?;
         // Whoever just set it is the owner: it stays open until it relocks.
         shared.journal.unlocked.store(true, Ordering::SeqCst);
         Ok(status(&shared))
     })
     .await
-    .map_err(|e| e.to_string())?
+    .text()?
 }
 
 /// Checks the PIN off the main thread, with argon2 outside the DB lock (2026-11-17: it ran
@@ -371,7 +372,7 @@ pub async fn journal_unlock_pin(app: AppHandle, pin: String) -> Result<LockStatu
         if let Some(until) = fails.1.filter(|t| Instant::now() < *t) {
             return Err(format!("Too many tries. Wait {} s.", (until - Instant::now()).as_secs() + 1));
         }
-        let hash = with(&shared, |c| db::get_setting(c, PIN_KEY).map_err(|e| e.to_string()))?.ok_or("The journal has no PIN.")?;
+        let hash = with(&shared, |c| db::get_setting(c, PIN_KEY).text())?.ok_or("The journal has no PIN.")?;
         if !pin_matches(&hash, &pin) {
             fails.0 += 1;
             if fails.0 % TRIES == 0 {
@@ -388,7 +389,7 @@ pub async fn journal_unlock_pin(app: AppHandle, pin: String) -> Result<LockStatu
         Ok(status(&shared))
     })
     .await
-    .map_err(|e| e.to_string())?
+    .text()?
 }
 
 #[tauri::command]
@@ -402,7 +403,7 @@ pub async fn journal_unlock_hello(app: AppHandle) -> Result<LockStatus, String> 
         move || hello_verify(&app)
     })
     .await
-    .map_err(|e| e.to_string())??;
+    .text()??;
     let shared = app.state::<Shared>();
     if verified {
         shared.journal.unlocked.store(true, Ordering::SeqCst);
@@ -410,13 +411,13 @@ pub async fn journal_unlock_hello(app: AppHandle) -> Result<LockStatus, String> 
     Ok(status(&shared))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn journal_lock(shared: TauriState<Shared>) {
     shared.journal.unlocked.store(false, Ordering::SeqCst);
 }
 
 /// Searches the pages' text. Refuses while locked, like reading a page.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn journal_search(shared: TauriState<Shared>, query: String) -> Result<Vec<Hit>, String> {
     with(&shared, |c| search(c, shared.journal.unlocked.load(Ordering::SeqCst), &query))
 }
@@ -435,11 +436,11 @@ pub async fn journal_export(app: AppHandle, format: String) -> Result<crate::bac
         let text = if ext == "md" { export_md(&days) } else { export_json(&days)? };
         let dir = crate::backup::folder(&app, "Exports")?;
         let path = dir.join(format!("Sanctum journal {}.{ext}", crate::backup::stamp(chrono::Local::now())));
-        std::fs::write(&path, text).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text).text()?;
         crate::backup::info(&path).ok_or_else(|| "The export didn't land.".to_string())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .text()?
 }
 
 #[cfg(test)]

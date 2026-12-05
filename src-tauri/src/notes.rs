@@ -3,6 +3,7 @@
 //! v0.2: a note is a block document (`doc`, the editor's JSON) plus `body`, its plain text,
 //! which search, previews, and exports read. Notes from before have only a body.
 
+use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::{session::now_ms, Shared};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -25,7 +26,7 @@ pub struct Note {
     pub pinned: bool,
     pub created_at: i64,
     pub updated_at: i64,
-    /// The live link while the note is shared (v0.2): its URL (key in the #fragment), when it
+    /// The live link while the note is shared: its URL (key in the #fragment), when it
     /// expires, the key the window encrypts with, and the images already uploaded.
     pub share: Option<NoteShare>,
 }
@@ -73,7 +74,7 @@ pub fn list(conn: &Connection) -> rusqlite::Result<Vec<Note>> {
 pub fn get(conn: &Connection, id: i64) -> Result<Note, String> {
     conn.query_row(&format!("SELECT {COLS} FROM notes WHERE id = ?1"), [id], row)
         .optional()
-        .map_err(|e| e.to_string())?
+        .text()?
         .ok_or_else(|| "That note no longer exists.".into())
 }
 
@@ -93,7 +94,7 @@ pub fn save(conn: &Connection, d: NoteDraft, now: i64) -> Result<Note, String> {
                     "UPDATE notes SET title = ?1, body = ?2, updated_at = ?3, doc = COALESCE(?4, doc) WHERE id = ?5",
                     params![title, d.body, now, d.doc, id],
                 )
-                .map_err(|e| e.to_string())?;
+                .text()?;
             if n == 0 {
                 return Err("That note no longer exists.".into());
             }
@@ -101,7 +102,7 @@ pub fn save(conn: &Connection, d: NoteDraft, now: i64) -> Result<Note, String> {
         }
         None => {
             conn.execute("INSERT INTO notes (title, body, doc, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)", params![title, d.body, d.doc, now])
-                .map_err(|e| e.to_string())?;
+                .text()?;
             conn.last_insert_rowid()
         }
     };
@@ -109,12 +110,12 @@ pub fn save(conn: &Connection, d: NoteDraft, now: i64) -> Result<Note, String> {
 }
 
 pub fn set_pinned(conn: &Connection, id: i64, pinned: bool) -> Result<Note, String> {
-    conn.execute("UPDATE notes SET pinned = ?1 WHERE id = ?2", params![pinned as i64, id]).map_err(|e| e.to_string())?;
+    conn.execute("UPDATE notes SET pinned = ?1 WHERE id = ?2", params![pinned as i64, id]).text()?;
     get(conn, id)
 }
 
 pub fn delete(conn: &Connection, id: i64) -> Result<(), String> {
-    conn.execute("DELETE FROM notes WHERE id = ?1", [id]).map(|_| ()).map_err(|e| e.to_string())
+    conn.execute("DELETE FROM notes WHERE id = ?1", [id]).map(|_| ()).text()
 }
 
 fn with<T>(shared: &Shared, f: impl FnOnce(&Connection) -> Result<T, String>) -> Result<T, String> {
@@ -122,13 +123,13 @@ fn with<T>(shared: &Shared, f: impl FnOnce(&Connection) -> Result<T, String>) ->
     f(&conn)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_notes(shared: State<Shared>) -> Result<Vec<Note>, String> {
-    with(&shared, |c| list(c).map_err(|e| e.to_string()))
+    with(&shared, |c| list(c).text())
 }
 
 /// Saves a note and tells every window (`sanctum://notes`), so their lists follow.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_note(app: AppHandle, window: tauri::Window, shared: State<Shared>, draft: NoteDraft) -> Result<Note, String> {
     let kind = if draft.id.is_some() { "saved" } else { "created" };
     let n = with(&shared, |c| save(c, draft, now_ms()))?;
@@ -136,7 +137,7 @@ pub fn save_note(app: AppHandle, window: tauri::Window, shared: State<Shared>, d
     Ok(n)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pin_note(app: AppHandle, window: tauri::Window, shared: State<Shared>, id: i64, pinned: bool) -> Result<Note, String> {
     let n = with(&shared, |c| set_pinned(c, id, pinned))?;
     crate::note_windows::changed(&app, id, "pinned", window.label());

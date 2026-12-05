@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { native } from "../lib/native";
 import type { SyncStatus } from "../lib/types";
 
-// Sync's status on this PC (decided 2026-12-02): Setup › My Account › This device shows it, and the
+// Sync's status on this device (decided 2026-12-02): Setup › My Account › This device shows it, and the
 // sidebar shows a dot on Setup only when sync needs you (needsYou).
 
 interface SyncStatusStore {

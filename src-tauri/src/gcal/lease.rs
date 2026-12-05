@@ -1,9 +1,9 @@
 //! The Google Calendar lease (docs/decisions/2026-12-01-cross-device-sync.md 3.4 and 3.5d).
 //!
-//! While this PC syncs with others, only the one holding the lease writes to Google. Whichever
-//! PC is awake takes it once the last holder's 5 minutes run out, and the holder renews it every
-//! calendar pass. A PC without the lease still reads your other calendars for Week. The links
-//! sync, and so does which Google account they belong to: a PC signed in to a different Google
+//! While this device syncs with others, only the one holding the lease writes to Google. Whichever
+//! device is awake takes it once the last holder's 5 minutes run out, and the holder renews it every
+//! calendar pass. A device without the lease still reads your other calendars for Week. The links
+//! sync, and so does which Google account they belong to: a device signed in to a different Google
 //! account never takes the lease.
 
 use super::sync::{K_ACCOUNT, K_LEASE_TAKEN, K_LINKS_ACCOUNT};
@@ -27,23 +27,23 @@ pub trait Leases {
     fn release(&self, device: &str) -> Result<(), String>;
 }
 
-/// What this PC does with Google on this pass.
+/// What this device does with Google on this pass.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Role {
-    /// It doesn't sync with other PCs: the calendar is its own, as before.
+    /// It doesn't sync with other devices: the calendar is its own, as before.
     Alone,
     /// It holds the lease. `fresh` the first pass after taking it: everything is read and pushed
-    /// again, since the last holder's place in Google's changes isn't this PC's.
+    /// again, since the last holder's place in Google's changes isn't this device's.
     Holder { fresh: bool },
-    /// Another PC writes; this one only reads your other calendars.
+    /// Another device writes; this one only reads your other calendars.
     Reader(Reader),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Reader {
-    /// Another PC holds the lease (its device id).
+    /// Another device holds the lease (its device id).
     Other(String),
-    /// This PC's Google account isn't the one the links belong to.
+    /// This device's Google account isn't the one the links belong to.
     OtherAccount,
     /// The lease couldn't be checked (offline, or the sign-in paused): nothing is written.
     Unchecked(String),
@@ -53,14 +53,14 @@ fn same_account(a: &str, b: &str) -> bool {
     a.trim().eq_ignore_ascii_case(b.trim())
 }
 
-/// This PC's Google account differs from the one the links belong to.
+/// This device's Google account differs from the one the links belong to.
 pub fn other_account(conn: &Connection) -> bool {
     let mine = db::get_setting(conn, K_ACCOUNT).ok().flatten();
     let links = db::get_setting(conn, K_LINKS_ACCOUNT).ok().flatten().filter(|a| !a.trim().is_empty());
     matches!((mine, links), (Some(m), Some(l)) if !same_account(&m, &l))
 }
 
-/// Works out this pass's role. `leases` is None when this PC doesn't sync with others, and an
+/// Works out this pass's role. `leases` is None when this device doesn't sync with others, and an
 /// error when it does but the server can't be asked. The calendar pass does the same in three
 /// steps, so the database isn't locked while the server answers.
 #[cfg(test)]
@@ -76,7 +76,7 @@ pub fn role(conn: &Connection, leases: Result<Option<&dyn Leases>, String>, devi
     settle(conn, leases.take(device, SECONDS), device)
 }
 
-/// The role once the server has answered: holding it, or another PC is.
+/// The role once the server has answered: holding it, or another device is.
 pub fn settle(conn: &Connection, taken: Result<Lease, String>, device: &str) -> rusqlite::Result<Role> {
     let lease = match taken {
         Ok(l) => l,
@@ -92,7 +92,7 @@ pub fn settle(conn: &Connection, taken: Result<Lease, String>, device: &str) -> 
     Ok(Role::Holder { fresh })
 }
 
-/// The lease is still this PC's, unchanged since the pass that settled it: nothing changed hands
+/// The lease is still this device's, unchanged since the pass that settled it: nothing changed hands
 /// in between. Unlike `settle`, it records nothing, so a lease lost and taken back reads as fresh
 /// on the next pass, which then starts over.
 pub fn still_held(conn: &Connection, taken: Result<Lease, String>, device: &str) -> bool {

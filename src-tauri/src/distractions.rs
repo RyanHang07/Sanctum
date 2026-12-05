@@ -2,11 +2,14 @@
 //! and title keywords. Flagged means blocked while sealed and counted as distracting time.
 //! Sites can keep pages open ("youtube.com/@mitocw").
 
+use crate::cmd::Text;
 use crate::classify::{self, ClassRule};
 use crate::profiles::{normalize_allow, normalize_domain};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
+
+pub(crate) mod commands;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -99,30 +102,30 @@ pub fn add(conn: &Connection, d: NewDistraction, now: i64) -> Result<Vec<Distrac
          ON CONFLICT(kind, value) DO UPDATE SET label = COALESCE(excluded.label, label), path = COALESCE(excluded.path, path)",
         params![kind, value, label, d.path, now],
     )
-    .map_err(|e| e.to_string())?;
-    list(conn).map_err(|e| e.to_string())
+    .text()?;
+    list(conn).text()
 }
 
 pub fn remove(conn: &Connection, id: i64) -> Result<Vec<Distraction>, String> {
-    conn.execute("DELETE FROM distractions WHERE id = ?1", [id]).map_err(|e| e.to_string())?;
-    list(conn).map_err(|e| e.to_string())
+    conn.execute("DELETE FROM distractions WHERE id = ?1", [id]).text()?;
+    list(conn).text()
 }
 
 pub fn add_allow(conn: &Connection, id: i64, input: &str) -> Result<Vec<Distraction>, String> {
     let site: Option<(String, String)> =
-        conn.query_row("SELECT kind, value FROM distractions WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(|e| e.to_string())?;
+        conn.query_row("SELECT kind, value FROM distractions WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().text()?;
     let Some((kind, domain)) = site else { return Err("That distraction is gone.".into()) };
     if kind != "site" {
         return Err("Only sites can keep pages open.".into());
     }
     let prefix = normalize_allow(&domain, input).ok_or_else(|| format!("{} is not a page on {domain}.", input.trim()))?;
-    conn.execute("INSERT OR IGNORE INTO distraction_allows (distraction_id, prefix) VALUES (?1, ?2)", params![id, prefix]).map_err(|e| e.to_string())?;
-    list(conn).map_err(|e| e.to_string())
+    conn.execute("INSERT OR IGNORE INTO distraction_allows (distraction_id, prefix) VALUES (?1, ?2)", params![id, prefix]).text()?;
+    list(conn).text()
 }
 
 pub fn remove_allow(conn: &Connection, id: i64) -> Result<Vec<Distraction>, String> {
-    conn.execute("DELETE FROM distraction_allows WHERE id = ?1", [id]).map_err(|e| e.to_string())?;
-    list(conn).map_err(|e| e.to_string())
+    conn.execute("DELETE FROM distraction_allows WHERE id = ?1", [id]).text()?;
+    list(conn).text()
 }
 
 /// Flags as classification rules: always distracting, checked before anything else.

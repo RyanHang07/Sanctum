@@ -1,11 +1,13 @@
 //! App discovery for the picker: Start menu shortcuts a person would launch, Microsoft Store
-//! apps (v0.1), plus apps with a window open right now (their real exe, which is what sealing
+//! apps, plus apps with a window open right now (their real exe, which is what sealing
 //! matches on).
 //! Windows only; other platforms return nothing for now.
 
 use crate::blocker;
 use serde::Serialize;
 use std::collections::HashSet;
+
+pub(crate) mod commands;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -389,7 +391,7 @@ mod win {
         Some(from_wide(&buf)).filter(|v| !v.is_empty())
     }
 
-    /// Microsoft Store apps for this user (v0.1): the per-user package repository, then each
+    /// Microsoft Store apps for this user: the per-user package repository, then each
     /// package's manifest for the exe that runs. Launched through shell:AppsFolder.
     fn store_apps() -> Vec<InstalledApp> {
         use winreg::enums::HKEY_CURRENT_USER;
