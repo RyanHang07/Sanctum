@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import conf from "../src-tauri/tauri.conf.json";
 // @ts-expect-error: a plain .mjs script, no types
-import { checkManifest, download, requiredPlatforms, looksLikeUpdate, parsePublicKey, parseSignature, updaterConfig, verifySignature } from "./verify-update.mjs";
+import { checkManifest, download, findRelease, requiredPlatforms, looksLikeUpdate, parsePublicKey, parseSignature, updaterConfig, verifySignature } from "./verify-update.mjs";
 
 // The release check (2026-11-24): a release is only good if an installed copy can update from it.
 
@@ -206,5 +206,18 @@ describe("the platforms a release must have (Mac support Slice 8, 2026-12-07)", 
     expect(requiredPlatforms("darwin-aarch64")).toEqual(["darwin-aarch64"]);
     expect(requiredPlatforms("windows-x86_64,darwin-aarch64")).toEqual(["windows-x86_64", "darwin-aarch64"]);
     expect(requiredPlatforms(" windows-x86_64 , ,darwin-aarch64")).toEqual(["windows-x86_64", "darwin-aarch64"]);
+  });
+});
+
+describe("finding the release just published (v0.5.3, 2026-12-07)", () => {
+  it("asks again while the list hasn't caught up, and gives up after its tries", async () => {
+    let calls = 0;
+    const lists = [[], [{ tag_name: "v1" }], [{ tag_name: "v1" }, { tag_name: "v2" }]];
+    const list = async () => lists[Math.min(calls++, 2)]!;
+    expect(await findRelease(list, "v2", 5, 0)).toEqual({ tag_name: "v2" });
+    expect(calls).toBe(3);
+    calls = 0;
+    await expect(findRelease(async () => (calls++, []), "v9", 3, 0)).rejects.toThrow("No release for v9");
+    expect(calls).toBe(3);
   });
 });

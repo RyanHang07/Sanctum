@@ -79,6 +79,19 @@ export function looksLikeUpdate(platform, bytes) {
   return bytes.subarray(0, 2).toString("latin1") === "MZ";
 }
 
+/**
+ * The release for `tag` from `list`, asked again every `waitMs` up to `tries` times: a release
+ * published moments ago can take a while to show in the list (v0.5.3's check missed it).
+ */
+export async function findRelease(list, tag, tries = 6, waitMs = 10_000) {
+  for (let i = 0; i < tries; i++) {
+    const release = (await list()).find((r) => r.tag_name === tag);
+    if (release) return release;
+    if (i < tries - 1) await new Promise((r) => setTimeout(r, waitMs));
+  }
+  throw new Error(`No release for ${tag}`);
+}
+
 /** The entries latest.json must have, from --platform's comma list (Windows alone if none). */
 export function requiredPlatforms(arg) {
   const names = (arg ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -145,9 +158,7 @@ async function main(tag, required) {
   const json = async (url, auth) => JSON.parse((await download(url, { token: auth, accept: "application/vnd.github+json" })).bytes.toString("utf8"));
 
   // Drafts have no tag yet, so look through the list (drafts show only with a token).
-  const releases = await json(`${api}/releases?per_page=30`, token);
-  const release = releases.find((r) => r.tag_name === tag);
-  if (!release) throw new Error(`No release for ${tag}`);
+  const release = await findRelease(() => json(`${api}/releases?per_page=30`, token), tag);
   const asset = release.assets.find((a) => a.name === "latest.json");
   if (!asset) throw new Error(`${tag} has no latest.json`);
   const manifest = JSON.parse((await download(asset.url, { token })).bytes.toString("utf8"));
