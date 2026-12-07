@@ -166,8 +166,8 @@ describe("how it went", () => {
 describe("after a break", () => {
   it("says what broke it plainly, with the fix", () => {
     expect(brokeLine({ kind: "extension", afterMin: 34 })).toEqual({ line: "A browser ran without the extension 34 minutes in.", fix: { label: "Check the extension", tab: "browser" } });
-    expect(brokeLine({ kind: "shutdown", afterMin: 1 }).line).toBe("The PC went off 1 minute in. Restarts fit best between seals.");
-    expect(brokeLine({ kind: "shutdown", afterMin: 0 }).line).toBe("The PC went off in its first minute. Restarts fit best between seals.");
+    expect(brokeLine({ kind: "shutdown", afterMin: 1 }).line).toBe("This device went off 1 minute in. Restarts fit best between seals.");
+    expect(brokeLine({ kind: "shutdown", afterMin: 0 }).line).toBe("This device went off in its first minute. Restarts fit best between seals.");
     expect(brokeLine({ kind: "clock", afterMin: 5 }).fix).toBeNull();
     render(<HeldPage held={{ sessionId: 9, profileId: 1, profileName: "Study", plannedMinutes: 60, focusMinutes: 30, attempts: 0, broken: true, broke: { kind: "killed", afterMin: 12 } }} />);
     expect(screen.getByTestId("held-page")).toHaveTextContent("Sanctum was closed 12 minutes in.");

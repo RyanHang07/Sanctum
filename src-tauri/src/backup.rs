@@ -334,7 +334,9 @@ pub async fn backup_restore(app: AppHandle, path: String) -> Result<(), String> 
         let source = PathBuf::from(&path);
         // Only files in the backups folder: nothing else on disk is read in as data.
         if source.parent().map(|p| p != dir.as_path()).unwrap_or(true) {
-            return Err("Restore from a file in Documents\\Sanctum\\Backups.".into());
+            // Written with this OS's separator (a Mac reads Documents/Sanctum/Backups).
+            let sep = std::path::MAIN_SEPARATOR;
+            return Err(format!("Restore from a file in Documents{sep}Sanctum{sep}Backups."));
         }
         check_backup(&source)?;
         let shared = app.state::<Shared>();

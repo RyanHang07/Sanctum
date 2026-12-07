@@ -1,4 +1,5 @@
 import type { SetupTab } from "../../state/store";
+import { platform } from "../../lib/platform";
 
 /**
  * Setup's side list, in one place for Setup and the command bar, so a section is called one
@@ -25,6 +26,12 @@ export const SETUP_TABS: Tab[] = [
   { id: "appearance", group: "App", label: "Appearance", blurb: "Themes and sounds." },
   { id: "behaviour", group: "App", label: "Behavior", blurb: "How Sanctum starts, closes and stays quiet." },
 ];
+
+/** The line under a tab's name. A Mac has no App Guard until signing (decided 2026-12-06), so
+ *  Blocking holds the extension alone there. */
+export function blurbOf(t: Tab): string {
+  return t.id === "protection" && platform() === "mac" ? "The browser extension." : t.blurb;
+}
 
 /** Sections folded into another tab, and the tab each now lives in. */
 export const MOVED: Partial<Record<SetupTab, SetupTab>> = { browser: "protection", sounds: "appearance", calendar: "account", devices: "account", data: "account" };

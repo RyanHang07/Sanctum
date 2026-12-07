@@ -48,6 +48,8 @@ export interface MockState {
     lease?: { syncedBy: string | null; otherAccount: boolean; focusOff: boolean; unchecked: boolean };
   };
   browsers: BrowserStatus;
+  /** The same on a Mac (Slice 5): browsers by bundle id, then Safari, which can't run the extension. */
+  macBrowsers: BrowserStatus;
   guard: { installed: boolean; decline: boolean; restarts: number[]; outdated: boolean; lastError: string | null };
   notes: Note[];
   quiet: { config: QuietConfig; pausedUntil: number | null; pauses: string[] };
@@ -160,6 +162,19 @@ export function freshState(): MockState {
         { name: "Chrome", exe: "chrome.exe", installed: true, registered: true, connected: false, version: null, incognito: null, missing: false },
         { name: "Edge", exe: "msedge.exe", installed: false, registered: false, connected: false, version: null, incognito: null, missing: false },
         { name: "Brave", exe: "brave.exe", installed: false, registered: false, connected: false, version: null, incognito: null, missing: false },
+      ],
+    },
+    macBrowsers: {
+      extensionDir: "/Users/mock/Library/Application Support/app.sanctum.desktop/extension",
+      extensionId: "iiapijigajhpjklfkokmjobdfconijag",
+      browsers: [
+        { name: "Comet", exe: "ai.perplexity.comet", installed: false, registered: false, connected: false, version: null, incognito: null, missing: false },
+        { name: "Chrome", exe: "com.google.chrome", installed: true, registered: true, connected: true, version: "0.1.0", incognito: true, missing: false },
+        { name: "Edge", exe: "com.microsoft.edgemac", installed: false, registered: false, connected: false, version: null, incognito: null, missing: false },
+        { name: "Brave", exe: "com.brave.browser", installed: false, registered: false, connected: false, version: null, incognito: null, missing: false },
+        { name: "Arc", exe: "company.thebrowser.browser", installed: true, registered: true, connected: false, version: null, incognito: null, missing: false },
+        { name: "Chromium", exe: "org.chromium.chromium", installed: false, registered: false, connected: false, version: null, incognito: null, missing: false },
+        { name: "Safari", exe: "com.apple.safari", installed: true, registered: false, connected: false, version: null, incognito: null, missing: false },
       ],
     },
   };

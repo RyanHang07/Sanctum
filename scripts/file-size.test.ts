@@ -12,7 +12,6 @@ const DIRS = ["src", "partner/src"];
 /** Files allowed over MAX_LINES, at most the lines they have now. */
 const ALLOWED: Record<string, { lines: number; why: string }> = {
   "src/theme/opencodeThemes.ts": { lines: 3853, why: "data: the OpenCode theme catalog, one entry per theme" },
-  "src/lib/types.ts": { lines: 833, why: "the backend's types, one block per Rust module; split by domain next" },
 };
 
 function sources(dir: string): string[] {

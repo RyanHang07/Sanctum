@@ -23,14 +23,18 @@ fn launch(app: &AppHandle, id: i64) -> Result<launcher::LaunchReport, String> {
     let procs = launcher::running_processes();
     let running: HashSet<String> = procs.iter().map(|(n, _)| n.clone()).collect();
 
-    // A saved path wins while it still exists; otherwise look the exe up in the app scan.
+    // A saved path wins while it still exists; otherwise look the exe up in the app scan, and on
+    // a Mac then ask Launch Services, which finds an app by bundle id in any folder (Slice 4).
     let mut scanned: Option<Vec<apps::InstalledApp>> = None;
     let steps = launcher::plan(&profile.rules, &running, |r| {
         if let Some(p) = r.path.as_ref().filter(|p| std::path::Path::new(p).exists()) {
             return Some(p.clone());
         }
         let list = scanned.get_or_insert_with(|| installed_apps(&shared, false));
-        list.iter().find(|a| a.exe == r.value).map(|a| a.launch.clone())
+        let found = list.iter().find(|a| a.exe == r.value).map(|a| a.launch.clone());
+        #[cfg(target_os = "macos")]
+        let found = found.or_else(|| crate::macapps::app_path_for(&r.value));
+        found
     });
 
     let mut report = launcher::LaunchReport::default();

@@ -10,6 +10,7 @@ import { BlockMove, Callout, NoteImage, SanctumMention, SlashCommands, insertIma
 import { IMAGE_TYPES } from "../../lib/noteImages";
 import { DEFAULT_NOTE_SIZE, NoteToolbar } from "./NoteToolbar";
 import type { DocNode } from "../../lib/noteDoc";
+import { moveBlockLabel } from "../../lib/shortcuts";
 
 // The block editor for notes (and the journal): Notion-style. Type "/" for blocks, "@" to
 // link something in Sanctum, markdown shortcuts as you type ("- ", "1. ", "[] ", "## ", "> ",
@@ -168,7 +169,7 @@ export function NoteEditor({
           aria-label="Drag to move this block"
           data-block-handle=""
           onMouseEnter={() => clearTimeout(hide.current)}
-          title="Drag to move · Alt ↑ / Alt ↓"
+          title={`Drag to move · ${moveBlockLabel()}`}
           tabIndex={-1}
           onMouseDown={(e) => e.stopPropagation()}
           onDragStart={(e) => {

@@ -6,20 +6,21 @@ import { Privacy, Terms } from "./Legal";
 import { SharedNote } from "./SharedNote";
 import { Shell } from "./site/Shell";
 import { Home } from "./site/Home";
-import { go } from "./site/nav";
+import { canonicalPath, go } from "./site/nav";
 import { useCascade, useGrow } from "./site/motion";
 
-// Sanctum's site: / the home page, /docs, /changelog, and the accountability partner's
+// Sanctum's site: / the home page, /docs, /releases (/changelog before v0.7.0), /download, and the accountability partner's
 // pages (design/screens/PartnerApprove.dc.html), all in one frame (site/Shell.tsx):
 // /partner: who you hold the key for, and your PIN. /approve/<id>: one unlock request, decided
 // with your PIN (the email links here). /invite/<token>: accept an invite and set a PIN.
 // The partner pages are built for phones first: partners open them from an email.
 // /n/<token>: a shared note, on its own (no site frame).
 
-// Docs and the changelog carry the Markdown renderer: loaded when opened.
+// Docs and the releases carry the Markdown renderer: loaded when opened.
 const Docs = lazy(() => import("./site/Docs").then((m) => ({ default: m.Docs })));
-const Changelog = lazy(() => import("./site/Changelog").then((m) => ({ default: m.Changelog })));
+const ReleasesPage = lazy(() => import("./site/ReleasesPage").then((m) => ({ default: m.ReleasesPage })));
 // The legal page carries the notices list (scripts/licenses.mjs): loaded when opened.
+const Downloads = lazy(() => import("./site/Downloads").then((m) => ({ default: m.Downloads })));
 const LegalPage = lazy(() => import("./site/LegalPage").then((m) => ({ default: m.LegalPage })));
 
 // Dev only: /emails renders every email; /demo/approve shows the approve screen with sample data.
@@ -29,7 +30,8 @@ type Route =
   | { page: "home" }
   | { page: "partner" }
   | { page: "docs"; slug: string | null }
-  | { page: "changelog" }
+  | { page: "releases" }
+  | { page: "download" }
   | { page: "legal" }
   | { page: "invite"; token: string }
   | { page: "approve"; id: string }
@@ -49,7 +51,8 @@ function routeOf(path: string): Route {
   if (/^\/partner\/?$/.test(path)) return { page: "partner" };
   const docs = /^\/docs(?:\/([a-z0-9-]+))?\/?$/.exec(path);
   if (docs) return { page: "docs", slug: docs[1] ?? null };
-  if (/^\/changelog\/?$/.test(path)) return { page: "changelog" };
+  if (/^\/(releases|changelog)\/?$/.test(path)) return { page: "releases" };
+  if (/^\/downloads?\/?$/.test(path)) return { page: "download" };
   if (/^\/legal\/?$/.test(path)) return { page: "legal" };
   // Public pages for Google's consent screen: the home page (/about is the old address), privacy, and terms.
   const legal = /^\/(privacy|terms)\/?$/.exec(path);
@@ -60,9 +63,9 @@ function routeOf(path: string): Route {
 }
 
 function useRoute(): Route {
-  const [route, setRoute] = useState(() => routeOf(location.pathname));
+  const [route, setRoute] = useState(() => routeOf(canonicalPath()));
   useEffect(() => {
-    const on = () => setRoute(routeOf(location.pathname));
+    const on = () => setRoute(routeOf(canonicalPath()));
     addEventListener("popstate", on);
     return () => removeEventListener("popstate", on);
   }, []);
@@ -660,7 +663,7 @@ export function App() {
       </Suspense>
     );
   }
-  const site = route.page === "home" || route.page === "docs" || route.page === "changelog" || route.page === "legal";
+  const site = route.page === "home" || route.page === "docs" || route.page === "releases" || route.page === "download" || route.page === "legal";
   return (
     <Shell page={pageKey(route)} wide={site}>
       {site ? <SitePage route={route} /> : <PartnerPage route={route} session={session} />}
@@ -671,7 +674,9 @@ export function App() {
 function SitePage({ route }: { route: Route }) {
   if (route.page === "home") return <Home />;
   return (
-    <Suspense fallback={null}>{route.page === "docs" ? <Docs slug={route.slug} /> : route.page === "changelog" ? <Changelog /> : <LegalPage />}</Suspense>
+    <Suspense fallback={null}>
+      {route.page === "docs" ? <Docs slug={route.slug} /> : route.page === "releases" ? <ReleasesPage /> : route.page === "download" ? <Downloads /> : <LegalPage />}
+    </Suspense>
   );
 }
 

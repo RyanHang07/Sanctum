@@ -19,7 +19,8 @@ impl Engine {
                 return flags.clone();
             }
         }
-        let flags: Vec<String> = read().into_iter().filter(|d| d.kind == "app").map(|d| d.value.to_lowercase()).collect();
+        // Under either OS's name, as seals match (Slice 1): Discord flagged on Windows pauses here.
+        let flags: Vec<String> = read().into_iter().filter(|d| d.kind == "app").flat_map(|d| crate::appid::aliases(&d.value.to_lowercase())).collect();
         *cache = Some((Instant::now(), flags.clone()));
         flags
     }
@@ -209,11 +210,12 @@ mod tests {
             };
             vec![d("app", exe), d("site", "reddit.com")]
         };
-        assert_eq!(e.pause_flags_with(|| read("Discord.exe")), vec!["discord.exe"]);
-        assert_eq!(e.pause_flags_with(|| read("steam.exe")), vec!["discord.exe"], "cached");
+        // A catalog app is matched under both OSes' names (Slice 1).
+        assert_eq!(e.pause_flags_with(|| read("Discord.exe")), vec!["discord.exe", "com.hnc.discord"]);
+        assert_eq!(e.pause_flags_with(|| read("steam.exe")), vec!["discord.exe", "com.hnc.discord"], "cached");
         assert_eq!(reads.get(), 1);
         e.distractions_changed();
-        assert_eq!(e.pause_flags_with(|| read("steam.exe")), vec!["steam.exe"]);
+        assert_eq!(e.pause_flags_with(|| read("steam.exe")), vec!["steam.exe", "com.valvesoftware.steam"]);
         assert_eq!(reads.get(), 2);
     }
 

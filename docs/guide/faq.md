@@ -2,9 +2,17 @@
 
 ## Can't I just close it?
 
-While you're sealed, closing the window sends Sanctum to the tray, and Quit is off. With Protection on, a killed Sanctum is back within seconds and the seal carries on; the restart is logged. Gone for more than a minute, and the seal breaks.
+While you're sealed, closing the window keeps Sanctum running, and Quit is off. Gone for more than a minute, and the seal breaks.
 
-## What if my PC restarts mid-session?
+### On Windows
+
+Closing the window sends Sanctum to the tray. With Protection on, a killed Sanctum is back within seconds and the seal carries on; the restart is logged.
+
+### On a Mac
+
+Closing the window keeps Sanctum in the menu bar. ⌘Q and the Dock's **Quit** don't quit it while you're sealed. Protection isn't on a Mac yet, so a force-quit Sanctum doesn't come back by itself.
+
+## What if my device restarts mid-session?
 
 The seal picks up where it left off, but being gone for more than a minute breaks it. Plan restarts between seals.
 
@@ -26,8 +34,8 @@ Yes, in **Setup › My Account › Your Data**: **Export** as JSON or CSV, expor
 
 ## Mac or Linux?
 
-Windows only for now. macOS is under way: a Mac build already compiles and passes its tests, and its own blocking comes next.
+Sanctum runs on Windows 10 and 11, and, from version 0.7.0, on Macs with Apple silicon running macOS 13.3 Ventura or later. The Mac build is early: it isn't signed by Apple yet, and Protection and Do Not Disturb aren't on a Mac yet. There's no Linux build. See [Install Sanctum](/docs/install).
 
-## Why does Windows warn about the installer?
+## Why does my computer warn about Sanctum?
 
-Sanctum isn't code-signed yet. See [Install Sanctum](/docs/install).
+Sanctum isn't code-signed yet. On Windows, SmartScreen may stop the installer: choose **More info**, then **Run anyway**. On a Mac, the first open needs **System Settings › Privacy & Security › Open Anyway**. See [Install Sanctum](/docs/install).

@@ -1,9 +1,12 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { isEditableTarget } from "../lib/keys";
+import { actionFor } from "../lib/shortcuts";
 import { Sidebar } from "./Sidebar";
 import { Toast } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
 import { RecapNotice } from "./RecapNotice";
+import { AccessNotice } from "./AccessNotice";
+import { TranslocationNotice } from "./TranslocationNotice";
 import { useRecap } from "../state/recap";
 import { useUpdate } from "../state/update";
 import { CloseDialog } from "./CloseDialog";
@@ -18,7 +21,7 @@ import { BootSplash } from "./BootSplash";
 import { QuietPauseDialog } from "./QuietPauseDialog";
 import { CommandBar } from "./CommandBar";
 import { useTrackers } from "../state/trackers";
-import { TABS, type TabId } from "../state/appState";
+import { type TabId } from "../state/appState";
 import { DUR, EASE, gsap, RISE_FROM, RISE_TO, useGSAP } from "../lib/gsap";
 import { Arches } from "./Arches";
 import { useMotion } from "../lib/useMotion";
@@ -59,34 +62,34 @@ function Page({ tab }: { tab: TabId }) {
 function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const action = actionFor(e);
+      if (!action) return;
       // F11 fills the screen and gives it back, as in any Windows app (2026-11-24).
-      if (e.key === "F11" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+      if (action === "fullscreen") {
         e.preventDefault();
         void native.toggleFullscreen();
         return;
       }
-      if (!e.ctrlKey || e.altKey || e.metaKey) return;
       const s = useStore.getState();
       if (s.closeDialogOpen || s.held || document.querySelector("[role=dialog]")) return;
-      if (e.key.toLowerCase() === "k") {
+      if (action === "command") {
         e.preventDefault();
         s.openCommand();
         return;
       }
-      const tab = TABS.find((t) => t.hotkey === e.key);
-      if (tab) {
+      if (action.startsWith("tab:")) {
         e.preventDefault();
-        s.navigate(tab.id);
-      } else if (e.key === "Enter" && s.appState === "open") {
+        s.navigate(action.slice(4) as TabId);
+      } else if (action === "enterFocus" && s.appState === "open") {
         // Not from a field: Ctrl+Enter while typing a note or a title stays with the text (2026-12-02).
         if (isEditableTarget(e.target)) return;
         e.preventDefault();
         void enterFocus();
-      } else if (e.key.toLowerCase() === "b") {
+      } else if (action === "sidebar") {
         if (isEditableTarget(e.target)) return;
         e.preventDefault();
         s.toggleSidebar();
-      } else if (e.key.toLowerCase() === "m" && s.appState === "sealed") {
+      } else if (action === "compact" && s.appState === "sealed") {
         e.preventDefault();
         void native.showCompact();
       }
@@ -292,6 +295,8 @@ export function AppShell() {
         <div className="pointer-events-none absolute bottom-7 right-7 z-20 flex flex-col items-end gap-3 [&>*]:pointer-events-auto">
           <RecapNotice />
           <UpdateNotice />
+          <AccessNotice />
+          <TranslocationNotice />
         </div>
         <BlockPrompt />
       </main>

@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.7.0 (2026-12-07)
+
+- **Sanctum for Mac, early.** Each release now builds for Apple silicon Macs on macOS 13.3 or later beside the Windows installer, and installed copies on both update from the same release, published only once both updates check out. The site's Changelog is now Releases, with Windows and Mac downloads under each release, and the guides say what differs on a Mac. On a Mac, sounds play even before a Sanctum window is clicked, and closing the window offers Keep in menu bar. Until Apple signs it, the first open needs Open Anyway and macOS asks for its permissions again after each update.
+- **Routine days fit their column.** Six days read "Weekdays and Sat" or "Every day but Wed", runs of three or more read "Mon–Thu", and the full list shows on hover.
+- **On a Mac: shortcuts, quitting and the Dock.** On a Mac, shortcuts use ⌘ (⌘K, ⌘1–6, ⇧⌘M for the compact timer, ⌃⌘F for full screen) and copy names macOS, Touch ID and "Open at login". Cmd+Q and Dock › Quit can't end a seal, while logging out and shutting down still go through; a Dock click brings the window back. Each Mac gets its own device name, and a failed start shows an alert. Windows is unchanged.
+- **On a Mac: apps, the extension, the journal and the menu bar.** Catalog apps are linked by name across Windows and Mac, so sealing Discord on one seals it on the other; an app added on one kind of device shows "On your Mac devices" or "On your Windows devices" on the other. On a Mac, Sanctum names apps by their bundle id, sees the app in front and idle time without any permission, hides a blocked app, and keeps the clock check honest. With Accessibility it reads window titles and minimizes one window, and says so once if an update turned it off. The app picker lists Mac apps with their icons, and profiles open them. The journal lock opens with Touch ID or the Mac password, including a Windows Hello lock synced from Windows. The Browser Extension works with Chrome, Edge, Brave, Arc and Comet on a Mac; Safari stays hidden during seals until it can run the extension. The menu bar icon follows macOS, the Dock icon goes when only the menu bar icon is left, and start at login is the Mac's own Login Items switch. App Guard and Do not disturb are hidden on a Mac, copy says "menu bar", and Sanctum says so when it runs from Downloads. Windows is unchanged.
+- **Tomorrow shows only its own items.** Routines stay on Today; the Tomorrow tab, its dot and its counts list only what is planned for that day.
+- **Incognito stays private.** The browser extension says when the active tab is incognito, so its site is never recorded, whatever the window title says.
+- The broken-seal line says "This device went off", not "The PC".
+
 ## v0.5.1 (2026-12-05)
 
 - **The window no longer freezes.** Sanctum could stop responding for seconds while sync or a watcher held its data, and in a rare case for good. Everything the window asks for now runs off the window's own thread, and sync and the blockers hold your data only briefly.

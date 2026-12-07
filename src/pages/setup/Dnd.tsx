@@ -4,6 +4,7 @@ import { Row } from "./parts";
 import { errorText, native } from "../../lib/native";
 import { useStore } from "../../state/store";
 import type { DndStatus } from "../../lib/types";
+import { osCopy } from "../../lib/platformCopy";
 
 // Setup › Sound and Alerts: Windows Do Not Disturb while sealed. Windows has no public switch,
 // so Sanctum uses the internal one; the hint says plainly when this Windows won't allow it.
@@ -51,7 +52,7 @@ export function DndRow() {
   const hint = !s
     ? undefined
     : !s.supported
-      ? "This Windows doesn't allow it"
+      ? osCopy().dndUnsupported
       : s.active
         ? "On now. Alarms still ring."
         : "Holds notifications; alarms still ring";

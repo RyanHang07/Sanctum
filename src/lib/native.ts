@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { AppState } from "../state/appState";
+import type { AccessStatus } from "../state/accessibility";
 import type {
   Suggestion,
   WeekTarget,
@@ -306,6 +307,10 @@ export const native = {
   updateCheck: () => call<UpdateInfo | null>("update_check"),
   startupStatus: () => call<StartupStatus>("startup_status"),
   setStartup: (on: boolean) => call<StartupStatus>("set_startup", { on }),
+  /** A Mac running from its temporary copy, not moved out of Downloads (Slice 7). Windows: false. */
+  appTranslocated: () => call<boolean>("app_translocated"),
+  /** A rendered cue (a base64 WAV) played through macOS; nothing on Windows (Slice 8). */
+  playSound: (wav: string) => call<void>("play_sound", { wav }),
   saveNoteImage: (data: string, mime: string) => call<number>("save_note_image", { data, mime }),
   shareNote: (id: number, hours: number, key: string) => call<{ url: string; expiresAt: number }>("share_note", { id, hours, key }),
   updateNoteShare: (id: number, cipher: string, images: SharedImage[]) => call<number[]>("update_note_share", { id, cipher, images }),
@@ -328,6 +333,12 @@ export const native = {
   /** A page on Sanctum's site (privacy, terms, legal, docs, changelog, partner), in your light or dark. */
   openSite: (page: string, scheme: string) => call<void>("open_site", { page, scheme }),
   diagnostics: () => call<string>("diagnostics"),
+  /** Accessibility on a Mac (Slice 3): Windows answers unsupported and trusted. */
+  accessibilityStatus: () => call<AccessStatus>("accessibility_status"),
+  /** Asks macOS to list Sanctum and opens Privacy & Security › Accessibility. */
+  accessibilityOpen: () => call<void>("accessibility_open"),
+  /** Hides the lost-permission notice until the next loss. */
+  accessibilityDismissLost: () => call<void>("accessibility_dismiss_lost"),
   guardStatus: () => call<GuardStatus>("guard_status"),
   guardInstall: () => call<GuardStatus>("guard_install"),
   guardUninstall: () => call<GuardStatus>("guard_uninstall"),

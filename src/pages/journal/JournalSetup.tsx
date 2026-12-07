@@ -5,6 +5,7 @@ import { HEADLINE } from "../headlines";
 import { useJournal } from "../../state/journal";
 import { THEMES, type JournalSetup as Setup } from "../../lib/journalPrompts";
 import type { JournalLock } from "../../lib/types";
+import { osCopy } from "../../lib/platformCopy";
 
 // The journal's own setup, separate from the app's first-run setup. The first time, it
 // IS the Journal page (no dialog over a placeholder): one screen, the lock, because it's the one
@@ -108,7 +109,7 @@ export function JournalSetup({ onClose, first, at }: { onClose: () => void; firs
             <div role="radiogroup" aria-label="Lock" className="flex flex-col gap-2">
               {[
                 { value: "none" as const, label: "No lock", blurb: "Opens straight away." },
-                { value: "hello" as const, label: "Windows Hello", blurb: lock?.helloAvailable ? "Face, fingerprint, or your Windows PIN." : "Not set up on this device." },
+                { value: "hello" as const, label: osCopy().helloName, blurb: lock?.helloAvailable ? osCopy().helloBlurb : "Not set up on this device." },
                 { value: "pin" as const, label: "A journal PIN", blurb: "4 to 8 digits, just for the journal." },
               ].map((x, i, all) => {
                 const on = kind === x.value;

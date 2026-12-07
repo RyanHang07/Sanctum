@@ -39,4 +39,12 @@ describe("release notes from CHANGELOG.md (v0.2)", () => {
     expect(body).toContain("## Install");
     expect(body).toContain("Run anyway");
   });
+
+  it("says how to install on Windows and on a Mac, with the Mac build marked early", () => {
+    const body = releaseBody(LOG, "v0.1.4") as string;
+    expect(body).toContain("### On Windows");
+    expect(body).toContain("### On a Mac");
+    expect(body.indexOf("### On Windows")).toBeLessThan(body.indexOf("### On a Mac"));
+    for (const s of [".dmg", "Apple silicon", "macOS 13", "Open Anyway", "Applications", "early"]) expect(body, s).toContain(s);
+  });
 });

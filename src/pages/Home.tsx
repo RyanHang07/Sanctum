@@ -15,6 +15,7 @@ import { SessionBar, BreakBar, EventBar } from "./home/SessionBar";
 import { useEnterFocusMoment, useGoalMoment } from "./home/hooks";
 import { TodayPanel } from "./home/TodayPanel";
 import { CustomizeMenu } from "./home/Customize";
+import { shortcutLabel } from "../lib/shortcuts";
 export { SLOT } from "./home/card";
 export { enterFocus } from "./home/FocusPanel";
 
@@ -65,7 +66,7 @@ export function Home() {
           >
             <SearchIcon />
             <span className="grow text-left">Search or command</span>
-            <span className="font-mono text-micro">Ctrl K</span>
+            <span className="font-mono text-micro">{shortcutLabel("command")}</span>
           </button>
           <CustomizeMenu />
         </div>

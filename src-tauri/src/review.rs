@@ -288,8 +288,8 @@ pub fn suggestions(conn: &Connection, now: i64) -> rusqlite::Result<Vec<Suggesti
         at.sort_unstable();
         let median = at[at.len() / 2];
         if median >= 5 {
-            let name = what.trim_end_matches(".exe").to_string();
-            out.push(Suggestion::Tempted { line: format!("{} gets in most after {median} minutes.", capitalize(&name)), what, after_min: median });
+            let name = if crate::appid::os_of(&what) == Some(crate::appid::Os::Mac) { crate::appid::label(&what) } else { capitalize(what.trim_end_matches(".exe")) };
+            out.push(Suggestion::Tempted { line: format!("{name} gets in most after {median} minutes."), what, after_min: median });
         }
     }
     Ok(out)

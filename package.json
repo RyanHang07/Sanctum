@@ -1,7 +1,7 @@
 {
   "name": "sanctum",
   "private": true,
-  "version": "0.5.1",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,7 +16,8 @@
     "email:templates": "node --experimental-strip-types --no-warnings scripts/email-templates.mjs",
     "ext:preview": "node scripts/extension-preview.mjs",
     "screenshots": "node scripts/screenshots.mjs && python scripts/make-hero.py",
-    "notices": "node scripts/licenses.mjs"
+    "notices": "node scripts/licenses.mjs",
+    "check:mac": "rustup target add aarch64-apple-darwin && cargo check --manifest-path scripts/mac-check/Cargo.toml --target aarch64-apple-darwin --tests --target-dir src-tauri/target/mac-check"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

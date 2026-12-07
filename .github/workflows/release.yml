@@ -1,8 +1,14 @@
 name: Release
 
 # Push a tag like v0.2.0 (matching the version in tauri.conf.json and Cargo.toml) to build the
-# Windows installer and publish it, with latest.json for the in-app updater.
-# The installer is not code-signed (decided 2026-09-30); Windows SmartScreen will warn once.
+# Windows installer and the Mac .dmg and publish them, with latest.json for the in-app updater.
+# Neither is code-signed yet (Windows decided 2026-09-30; Mac ad-hoc until an Apple Developer ID,
+# 2026-12-07): SmartScreen warns once on Windows, and a Mac needs Open Anyway the first time.
+#
+# Mac support Slice 8 (2026-12-07): one draft release, the Windows build and then the Mac build
+# upload into it (each adds its entry to latest.json, so one at a time), and it's published only
+# once both installed copies' updates check out. The Mac runs only here (tags and test runs) and
+# in macos.yml on main, never on branches or pull requests.
 
 on:
   push:
@@ -15,7 +21,50 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  draft:
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.create.outputs.id }}
+      tag: ${{ steps.notes.outputs.tag }}
+      publish: ${{ steps.notes.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # The release notes are this version's CHANGELOG.md section (the site's /releases reads
+      # them); tagging a version without a section stops here.
+      - id: notes
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = push ]; then
+            version="${{ github.ref_name }}"
+            echo "tag=$version" >> "$GITHUB_OUTPUT"
+            echo "name=Sanctum $version" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            version="v$(node -p "require('./package.json').version")"
+            echo "tag=test-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+            echo "name=Sanctum $version (test build ${{ github.run_number }})" >> "$GITHUB_OUTPUT"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+          node scripts/release-notes.mjs "$version" > "$RUNNER_TEMP/notes.md"
+      # A draft until both builds and the update check pass, so a half-built release is never
+      # served to installed copies.
+      - id: create
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          tag: ${{ steps.notes.outputs.tag }}
+          name: ${{ steps.notes.outputs.name }}
+        run: |
+          gh release create "$tag" --draft --title "$name" --notes-file "$RUNNER_TEMP/notes.md" --target "${{ github.sha }}"
+          id=$(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq "map(select(.tag_name == \"$tag\" and .draft)) | .[0].id")
+          [ -n "$id" ] && [ "$id" != null ] || { echo "::error::No draft for $tag"; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: draft
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -34,29 +83,7 @@ jobs:
       # The root tests render the partner site, which needs its own dependencies (supabase-js).
       - run: npm ci --prefix partner
       - run: npm test
-      # The release notes are this version's CHANGELOG.md section (the site's /changelog reads
-      # them); tagging a version without a section stops here.
-      - id: notes
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = push ]; then
-            version="${{ github.ref_name }}"
-            echo "tag=$version" >> "$GITHUB_OUTPUT"
-            echo "name=Sanctum $version" >> "$GITHUB_OUTPUT"
-            echo "draft=false" >> "$GITHUB_OUTPUT"
-          else
-            version="v$(node -p "require('./package.json').version")"
-            echo "tag=test-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
-            echo "name=Sanctum $version (test build ${{ github.run_number }})" >> "$GITHUB_OUTPUT"
-            echo "draft=true" >> "$GITHUB_OUTPUT"
-          fi
-          {
-            echo 'body<<NOTES_EOF'
-            node scripts/release-notes.mjs "$version"
-            echo 'NOTES_EOF'
-          } >> "$GITHUB_OUTPUT"
-      - id: release
-        uses: tauri-apps/tauri-action@v1
+      - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Signs updates so only published builds install (not Windows code signing).
@@ -69,31 +96,81 @@ jobs:
           SANCTUM_SUPABASE_KEY: ${{ vars.SANCTUM_SUPABASE_KEY }}
           SANCTUM_PARTNER_URL: ${{ vars.SANCTUM_PARTNER_URL }}
         with:
-          tagName: ${{ steps.notes.outputs.tag }}
-          releaseName: ${{ steps.notes.outputs.name }}
-          releaseBody: ${{ steps.notes.outputs.body }}
-          releaseCommitish: ${{ github.sha }}
-          # Published as soon as it builds (decided 2026-10-29): installed copies see it within hours.
-          # A test run stays a draft.
-          releaseDraft: ${{ steps.notes.outputs.draft }}
-          prerelease: false
+          releaseId: ${{ needs.draft.outputs.id }}
           # latest.json links to each installer through the GitHub API (tauri-action v1); the
           # updater sends Accept: application/octet-stream, so those links download the file.
           uploadUpdaterJson: true
           # Update artifacts need the private key, so only releases make them.
           args: --config {"bundle":{"createUpdaterArtifacts":true}}
+
+  mac:
+    # After Windows: each build reads latest.json, adds its entry and writes it back.
+    needs: [draft, windows]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            partner/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm ci --prefix partner
+      - run: npm test
+      # Apple silicon (macos-latest), ad-hoc signed: darwin-aarch64 in latest.json.
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          SANCTUM_SUPABASE_URL: ${{ vars.SANCTUM_SUPABASE_URL }}
+          SANCTUM_SUPABASE_KEY: ${{ vars.SANCTUM_SUPABASE_KEY }}
+          SANCTUM_PARTNER_URL: ${{ vars.SANCTUM_PARTNER_URL }}
+        with:
+          releaseId: ${{ needs.draft.outputs.id }}
+          uploadUpdaterJson: true
+          args: --bundles app,dmg --config {"bundle":{"createUpdaterArtifacts":true}}
+
+  publish:
+    needs: [draft, windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       # The release as installed copies will meet it: latest.json names this version, each
       # installer link downloads an installer, and each signature verifies against the app's
-      # key. A published release is also read from the public endpoint, with no token.
+      # key, for Windows and the Mac.
       - name: Check the update
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/verify-update.mjs "${{ steps.notes.outputs.tag }}"
-      # A test run removes its draft once the check passes (a failed one is kept to look at).
-      - name: Remove the test draft
-        if: github.event_name != 'push' && steps.release.outputs.releaseId != ''
+        run: node scripts/verify-update.mjs "${{ needs.draft.outputs.tag }}" --platform windows-x86_64,darwin-aarch64
+      # Published as soon as it checks out (decided 2026-10-29): installed copies see it within hours.
+      - name: Publish the release
+        if: needs.draft.outputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh api -X DELETE "repos/${{ github.repository }}/releases/${{ steps.release.outputs.releaseId }}"
+        run: gh api -X PATCH "repos/${{ github.repository }}/releases/${{ needs.draft.outputs.id }}" -F draft=false -f make_latest=true
+      # Once more from the public endpoint, with no token, as an installed copy reads it.
+      - name: Check the published update
+        if: needs.draft.outputs.publish == 'true'
+        shell: bash
+        run: node scripts/verify-update.mjs "${{ needs.draft.outputs.tag }}" --platform windows-x86_64,darwin-aarch64
+      # A test run removes its draft once the check passes (a failed one is kept to look at).
+      - name: Remove the test draft
+        if: needs.draft.outputs.publish != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X DELETE "repos/${{ github.repository }}/releases/${{ needs.draft.outputs.id }}"

@@ -1,5 +1,6 @@
 import type { Broke } from "../lib/types";
 import type { AppState } from "../state/appState";
+import { platform } from "../lib/platform";
 
 // The words on the moments (design/README.md headline rule). A headline is one plain
 // sentence in Schibsted Grotesk: one weight, one color, no italic payoff, no question. Every
@@ -152,6 +153,8 @@ export const ONBOARDING = {
   welcome: "Distractions get sealed while you do the work.",
   profile: (name: string) => `Define ${name}.`,
   distractions: "Name your distractions.",
+  /** Mac only (Slice 3): the optional Accessibility step. */
+  access: "Window titles need Accessibility.",
   look: "Pick a look you can change any time.",
   goal: "Set the bar.",
   calendar: "Bring your calendar.",
@@ -276,6 +279,8 @@ export const pauseHeadline = (site: string, seed: string | number): string => pi
  *  compassion after a lapse raises the will to improve (Breines & Chen 2012): no scolding. */
 /** The fix for each kind of tamper; also offered on the "seal is broken" notice. */
 export function brokeFix(kind: string): { label: string; tab: "protection" | "browser" } | null {
+  // A Mac has no Protection until signing (decided 2026-12-06): only the extension is a fix.
+  if (platform() === "mac" && kind !== "extension") return null;
   switch (kind) {
     case "guard":
       return { label: "Check Protection", tab: "protection" };
@@ -293,7 +298,7 @@ export function brokeLine(b: Broke): { line: string; fix: { label: string; tab: 
   const at = b.afterMin < 1 ? "in its first minute" : b.afterMin === 1 ? "1 minute in" : `${b.afterMin} minutes in`;
   switch (b.kind) {
     case "shutdown":
-      return { line: `The PC went off ${at}. Restarts fit best between seals.`, fix: null };
+      return { line: `This device went off ${at}. Restarts fit best between seals.`, fix: null };
     case "clock":
       return { line: `The clock changed ${at}.`, fix: null };
     case "guard":
@@ -301,6 +306,7 @@ export function brokeLine(b: Broke): { line: string; fix: { label: string; tab: 
     case "extension":
       return { line: `A browser ran without the extension ${at}.`, fix: brokeFix(b.kind) };
     default:
+      if (platform() === "mac") return { line: `Sanctum was closed ${at}.`, fix: null };
       return { line: `Sanctum was closed ${at}. With Protection on, it reopens itself.`, fix: brokeFix(b.kind) };
   }
 }

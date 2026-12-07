@@ -3,6 +3,7 @@
 //! What to seal comes from the one Distractions list (distractions.rs); the profile only adds
 //! what it opens, which is never closed.
 
+use crate::appid;
 use crate::distractions::Distraction;
 use crate::profiles::Profile;
 use crate::winutil;
@@ -18,10 +19,35 @@ const PROTECTED: &[&str] = &[
     "shellexperiencehost.exe", "textinputhost.exe", "applicationframehost.exe", "lockapp.exe",
     "runtimebroker.exe", "systemsettings.exe", "securityhealthsystray.exe", "dllhost.exe", "narrator.exe",
     "magnify.exe", "osk.exe", "tabtip.exe", "msedgewebview2.exe", "sanctum.exe", "sanctum-bridge.exe",
+    // A Mac, by bundle id (Mac support, Slice 1, 2026-12-07): the desktop, the Dock, the login
+    // and password prompts, settings, Activity Monitor, the menu bar's own parts, Spotlight,
+    // VoiceOver, and Sanctum. Apple's other apps (Music, Messages, TV) can still be flagged.
+    "com.apple.finder", "com.apple.dock", "com.apple.loginwindow", "com.apple.systempreferences", "com.apple.systemsettings",
+    "com.apple.activitymonitor", "com.apple.controlcenter", "com.apple.notificationcenterui", "com.apple.spotlight",
+    "com.apple.securityagent", "com.apple.voiceover", "com.apple.windowmanager", "com.apple.systemuiserver", "app.sanctum.desktop",
 ];
 
+/// WebKit's helper processes draw Sanctum's own windows on a Mac.
+const PROTECTED_PREFIXES: &[&str] = &["com.apple.webkit."];
+
+/// How to refresh processes so each can be named: a Mac reads each one's path to find its app
+/// (Slice 2); Windows needs only the name.
+pub(crate) fn refresh_kind() -> sysinfo::ProcessRefreshKind {
+    let kind = sysinfo::ProcessRefreshKind::nothing();
+    if cfg!(target_os = "macos") {
+        kind.with_exe(sysinfo::UpdateKind::OnlyIfNotSet)
+    } else {
+        kind
+    }
+}
+
+/// A running process's app id (winutil::app_id).
+pub(crate) fn app_id(p: &sysinfo::Process) -> String {
+    winutil::app_id(&p.name().to_string_lossy(), p.exe())
+}
+
 pub fn is_protected(exe: &str) -> bool {
-    PROTECTED.contains(&exe) || own_exe().as_deref() == Some(exe)
+    PROTECTED.contains(&exe) || PROTECTED_PREFIXES.iter().any(|p| exe.starts_with(p)) || own_exe().as_deref() == Some(exe)
 }
 
 fn own_exe() -> Option<String> {
@@ -31,8 +57,10 @@ fn own_exe() -> Option<String> {
 /// What a running session seals.
 #[derive(Clone, Debug, Default)]
 pub struct SealSet {
-    /// Lowercase exe names to close.
+    /// App ids to close: exe names, bundle ids, and each catalog app's names on the other OS.
     pub apps: HashSet<String>,
+    /// How many apps were flagged (each counts once, however many names it has).
+    pub app_count: usize,
     /// Lowercase window-title keywords to minimize.
     pub titles: Vec<String>,
     /// Sites and links, sealed in the browser by the extension.
@@ -46,21 +74,31 @@ impl SealSet {
         fn of<'a>(flags: &'a [Distraction], kind: &'a str) -> impl Iterator<Item = String> + 'a {
             flags.iter().filter(move |d| d.kind == kind).map(|d| d.value.to_lowercase())
         }
+        // A catalog app flagged or opened by one name is sealed or kept open by all of them, so
+        // Discord flagged on Windows is sealed on a Mac (Slice 1).
         let opens = profile
-            .map(|p| p.rules.iter().filter(|r| r.kind == "launch_app").map(|r| r.value.to_lowercase()).collect())
+            .map(|p| p.rules.iter().filter(|r| r.kind == "launch_app").flat_map(|r| appid::aliases(&r.value.to_lowercase())).collect())
             .unwrap_or_default();
-        SealSet { apps: of(flags, "app").collect(), titles: of(flags, "keyword").collect(), sites: of(flags, "site").count(), opens }
+        let flagged: Vec<String> = of(flags, "app").collect();
+        let apps = flagged.iter().flat_map(|a| appid::aliases(a)).collect();
+        SealSet { apps, app_count: flagged.len(), titles: of(flags, "keyword").collect(), sites: of(flags, "site").count(), opens }
     }
 
     /// Everything this seal blocks: apps, keywords, and sites.
     pub fn enforced_count(&self) -> usize {
-        self.apps.len() + self.titles.len() + self.sites
+        self.app_count + self.titles.len() + self.sites
     }
 }
 
-/// "a.exe, B.EXE; notes" -> {"a.exe", "b.exe"}.
+/// "a.exe, B.EXE; notes" -> {"a.exe", "b.exe"}: the app ids this OS can use, plus catalog apps
+/// under every name, so "us.zoom.xos" in a list synced from a Mac matches zoom.exe here. Only
+/// this OS's kind is kept because free text like "notes.txt" is shaped like a bundle id.
 pub fn parse_exes(list: &str) -> HashSet<String> {
-    list.split([',', ';', '\n']).map(|s| s.trim().to_lowercase()).filter(|s| s.ends_with(".exe")).collect()
+    list.split([',', ';', '\n'])
+        .filter_map(appid::normalize)
+        .filter(|id| appid::os_of(id) == Some(appid::this_os()) || appid::aliases(id).len() > 1)
+        .flat_map(|id| appid::aliases(&id))
+        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -145,13 +183,9 @@ impl SystemBlocker {
     }
 
     fn refresh(&mut self) -> Vec<Proc> {
-        use sysinfo::{ProcessRefreshKind, ProcessesToUpdate};
-        self.sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
-        self.sys
-            .processes()
-            .iter()
-            .map(|(pid, p)| Proc { pid: pid.as_u32(), exe: p.name().to_string_lossy().to_lowercase() })
-            .collect()
+        use sysinfo::ProcessesToUpdate;
+        self.sys.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh_kind());
+        self.sys.processes().iter().map(|(pid, p)| Proc { pid: pid.as_u32(), exe: app_id(p) }).collect()
     }
 
     /// Sanctum and what runs it: never touched.
@@ -164,10 +198,10 @@ impl SystemBlocker {
     /// The exe of a running process, read fresh: outside seals and quiet hours nothing else
     /// refreshes the process list, so an app started since would have no name.
     pub fn exe_of(&mut self, pid: u32) -> Option<String> {
-        use sysinfo::{ProcessRefreshKind, ProcessesToUpdate};
+        use sysinfo::ProcessesToUpdate;
         let pid = sysinfo::Pid::from_u32(pid);
-        self.sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, ProcessRefreshKind::nothing());
-        self.sys.process(pid).map(|p| p.name().to_string_lossy().to_lowercase())
+        self.sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, refresh_kind());
+        self.sys.process(pid).map(app_id)
     }
 
     /// What the watcher's latest snapshot found: whether a flagged app is running.
@@ -261,7 +295,7 @@ impl Blocker for SystemBlocker {
         let exe = self
             .sys
             .process(sysinfo::Pid::from_u32(fg.pid))
-            .map(|p| p.name().to_string_lossy().to_lowercase())
+            .map(app_id)
             .unwrap_or_default();
         Some(TitleHit { exe, title: fg.title, keyword })
     }
@@ -355,6 +389,64 @@ mod tests {
         let seal = SealSet::new(&[flag(1, "keyword", "shorts"), flag(2, "site", "youtube.com")], None);
         assert_eq!(title_hit("Funny cats - YouTube SHORTS", &seal.titles), Some("shorts"));
         assert_eq!(title_hit("Graph algorithms - YouTube", &seal.titles), None);
+    }
+
+    // Mac support, Slice 1 (2026-12-07).
+    #[test]
+    fn a_flagged_catalog_app_is_sealed_by_its_name_on_either_os() {
+        // Flagged on Windows, sealed on a Mac too, and the other way round.
+        let seal = SealSet::new(&[flag(1, "app", "discord.exe"), flag(2, "app", "com.valvesoftware.steam")], None);
+        for id in ["discord.exe", "com.hnc.discord", "steam.exe", "com.valvesoftware.steam"] {
+            assert!(seal.apps.contains(id), "{id}");
+        }
+        // Counted as the two things you flagged, not four names.
+        assert_eq!(seal.enforced_count(), 2);
+        let procs = vec![proc_(1, "com.hnc.discord"), proc_(2, "steam.exe"), proc_(3, "com.apple.finder")];
+        let hit: Vec<_> = targets(&procs, &seal, &HashSet::new()).into_iter().map(|p| p.pid).collect();
+        assert_eq!(hit, vec![1, 2]);
+    }
+
+    #[test]
+    fn an_app_the_profile_opens_stays_open_under_its_other_name() {
+        let seal = SealSet::new(&[flag(1, "app", "com.microsoft.vscode"), flag(2, "app", "discord.exe")], Some(&opens(&["code.exe"])));
+        let procs = vec![proc_(1, "com.microsoft.vscode"), proc_(2, "code.exe"), proc_(3, "com.hnc.discord")];
+        let hit: Vec<_> = targets(&procs, &seal, &HashSet::new()).into_iter().map(|p| p.pid).collect();
+        assert_eq!(hit, vec![3]);
+    }
+
+    #[test]
+    fn a_custom_app_matches_only_its_own_name() {
+        let seal = SealSet::new(&[flag(1, "app", "com.example.custom"), flag(2, "app", "custom.exe")], None);
+        assert_eq!(seal.apps, HashSet::from(["com.example.custom".to_string(), "custom.exe".to_string()]));
+    }
+
+    #[test]
+    fn protects_the_mac_and_sanctum_on_it() {
+        for id in [
+            "com.apple.finder", "com.apple.dock", "com.apple.loginwindow", "com.apple.systempreferences", "com.apple.activitymonitor",
+            "com.apple.controlcenter", "com.apple.notificationcenterui", "com.apple.spotlight", "com.apple.securityagent", "com.apple.voiceover",
+            "com.apple.webkit.webcontent", "com.apple.webkit.networking", "app.sanctum.desktop",
+        ] {
+            assert!(is_protected(id), "{id}");
+        }
+        // Apple's own apps can still be flagged.
+        for id in ["com.apple.music", "com.apple.mobilesms", "com.apple.tv", "com.apple.safari"] {
+            assert!(!is_protected(id), "{id}");
+        }
+    }
+
+    // A typed list keeps the names this OS can use, plus catalog apps under both names; "notes.txt"
+    // is shaped like a bundle id, so Windows reads the list exactly as before.
+    #[test]
+    fn app_lists_keep_this_oss_names_and_catalog_apps() {
+        let set = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<HashSet<_>>();
+        let got = parse_exes("Zoom.exe, us.zoom.xos; com.1password.1password\nnotes.txt, C:\\x.exe, custom.exe");
+        #[cfg(not(target_os = "macos"))]
+        assert_eq!(got, set(&["zoom.exe", "us.zoom.xos", "custom.exe"]));
+        #[cfg(target_os = "macos")]
+        assert_eq!(got, set(&["zoom.exe", "us.zoom.xos", "com.1password.1password", "notes.txt"]));
+        // A catalog app named the other OS's way matches under this OS's name.
+        assert!(parse_exes("discord.exe").contains("com.hnc.discord"));
     }
 
     #[test]

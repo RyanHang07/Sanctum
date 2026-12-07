@@ -1,6 +1,6 @@
 [package]
 name = "sanctum"
-version = "0.5.1"
+version = "0.7.0"
 description = "Focus hub and distraction blocker"
 edition = "2021"
 license = "MIT"
@@ -15,7 +15,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
@@ -64,6 +64,20 @@ windows = { version = "0.62", features = [
   "Foundation",
   "Security_Credentials_UI",
 ] }
+
+# The Keychain holds sign-ins and keys on a Mac, as Credential Manager does on Windows.
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
+# The quit Apple event's reason (quit_reason.rs). Tauri already builds objc2-foundation.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventManager", "NSAppleEventDescriptor", "NSBundle", "NSString", "NSArray", "NSEnumerator", "NSDictionary", "NSFileManager", "NSValue", "NSGeometry", "NSURL", "NSData"] }
+# The front app, running apps, hiding and activating them (macapps.rs).
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSWorkspace", "NSRunningApplication", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphicsContext", "objc2-core-graphics"] }
+# Touch ID or the Mac password for the journal lock (Slice 6).
+objc2-local-authentication = { version = "0.3", default-features = false, features = ["std", "LAContext", "block2"] }
+block2 = "0.6"
+# Start at login as a Login Item (Slice 7).
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-global-shortcut = "2"

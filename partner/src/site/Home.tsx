@@ -1,6 +1,7 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { A } from "./nav";
-import { DOWNLOAD, REPO, useReleases } from "./releases";
+import { DOWNLOAD, MAC_FIRST_OPEN, MAC_PERMISSIONS, REPO, useReleases } from "./releases";
+import { visitorPlatform } from "./platform";
 import { useTabTitle } from "../title";
 import { useReveal } from "./motion";
 import { ThemePreview } from "./ThemePreview";
@@ -43,21 +44,79 @@ function Feature({ label, title, children, media, flip = false, id }: { label: s
   );
 }
 
+/**
+ * The download for this visitor (2026-12-06): the Windows installer on Windows, the Mac disk image
+ * on a Mac once a release has one (early from v0.7.0: Apple silicon, macOS 13.3 or later; in testing
+ * until then), and the downloads page for everyone else, and while GitHub hasn't answered for a Mac.
+ */
 function Download({ note = true }: { note?: boolean }) {
   const releases = useReleases();
+  const [os] = useState(visitorPlatform);
   const latest = releases.kind === "ready" ? releases.list[0] : undefined;
+  const windowsNote = latest ? `${latest.tag}, free for Windows 10 and 11.` : "Free for Windows 10 and 11.";
+  let primary: ReactNode;
+  let text = windowsNote;
+  let all = true;
+  if (os === "windows") {
+    primary = (
+      <a className="button primary large" href={latest?.installer ?? DOWNLOAD}>
+        Download for Windows
+      </a>
+    );
+  } else if (os === "mac" && latest?.mac) {
+    primary = (
+      <a className="button primary large" href={latest.mac}>
+        Download for Mac
+      </a>
+    );
+    text = `${latest.tag}, an early build for Macs with Apple silicon on macOS 13.3 or later. ${MAC_FIRST_OPEN}`;
+  } else if (os === "mac" && latest) {
+    primary = (
+      <A className="button primary large" href="/download">
+        All downloads
+      </A>
+    );
+    text = `Sanctum for Mac is in testing. ${latest.tag} is free for Windows 10 and 11.`;
+    all = false;
+  } else {
+    primary = (
+      <A className="button primary large" href="/download">
+        Download Sanctum
+      </A>
+    );
+    if (latest?.mac) text = `${latest.tag}, free for Windows 10 and 11, with an early build for Macs with Apple silicon on macOS 13.3 or later.`;
+    all = false;
+  }
   return (
     <div className="download">
       <div className="row">
-        <a className="button primary large" href={latest?.installer ?? DOWNLOAD}>
-          Download for Windows
-        </a>
+        {primary}
         <A className="button ghost large" href="/docs/install">
           How to install
         </A>
+        {all ? (
+          <A className="button ghost large" href="/download">
+            All downloads
+          </A>
+        ) : null}
       </div>
-      {note ? <span className="small">{latest ? `${latest.tag}, free for Windows 10 and 11.` : "Free for Windows 10 and 11."}</span> : null}
+      {note ? <span className="small">{text}</span> : null}
     </div>
+  );
+}
+
+/** The closing line's warning for this visitor's first open. */
+function FirstOpen() {
+  const releases = useReleases();
+  const [os] = useState(visitorPlatform);
+  if (os === "mac") {
+    const mac = releases.kind === "ready" ? releases.list[0]?.mac : null;
+    return mac ? <>{`${MAC_FIRST_OPEN} ${MAC_PERMISSIONS}`}</> : <>Sanctum for Mac is in testing. The downloads page has it once it's out.</>;
+  }
+  return (
+    <>
+      Sanctum isn't code-signed yet, so if Windows warns you, choose <strong>More info</strong>, then <strong>Run anyway</strong>.
+    </>
   );
 }
 
@@ -255,7 +314,7 @@ export function Home() {
           <Download note={false} />
         </div>
         <p className="small" data-rise="">
-          Sanctum isn't code-signed yet, so if Windows warns you, choose <strong>More info</strong>, then <strong>Run anyway</strong>.
+          <FirstOpen />
         </p>
       </section>
     </div>

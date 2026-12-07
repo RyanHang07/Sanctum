@@ -22,6 +22,7 @@ import { HEADLINE } from "../headlines";
 import { DayDot, dayMarkLabel } from "../week/marks";
 import { JournalSetup, PROTECTION } from "./JournalSetup";
 import { OlderPages, OnThisDay } from "./LookBack";
+import { osCopy } from "../../lib/platformCopy";
 
 // The journal: one page per day. A strip of days to move between (v0.4: each day's kept or
 // missed mark, as in Week, and a neutral dot where you wrote),
@@ -73,7 +74,7 @@ function Locked() {
       <h2 className="headline m-0 text-moment-dialog">{HEADLINE.journalLocked}</h2>
       {hello ? (
         <Button variant="primary" onClick={() => void unlockHello().then(setError)}>
-          Unlock with Windows Hello
+          {osCopy().unlockWithHello}
         </Button>
       ) : (
         <form

@@ -3,9 +3,10 @@
 // updater asks (Accept: application/octet-stream, as GitHub API asset links need since
 // tauri-action v1), and each signature verifies against the updater key in tauri.conf.json.
 //
-// Usage: node scripts/verify-update.mjs v0.4.4
+// Usage: node scripts/verify-update.mjs v0.4.4 [--platform darwin-aarch64[,windows-x86_64]]
 //   Finds the release for that tag (drafts too, with GITHUB_TOKEN) and checks its latest.json.
 //   For a published release it also reads the public endpoint without a token, as the app does.
+//   --platform names the entries latest.json must have, comma-separated (windows-x86_64 unless given).
 
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -72,16 +73,29 @@ export async function download(url, { token, accept = OCTET, fetchImpl = fetch }
   return { bytes: Buffer.from(await res.arrayBuffer()), type: res.headers.get("content-type") ?? "" };
 }
 
+/** What an update file starts with: a Windows installer ("MZ"), or a Mac .app.tar.gz (gzip). */
+export function looksLikeUpdate(platform, bytes) {
+  if (platform.startsWith("darwin")) return bytes[0] === 0x1f && bytes[1] === 0x8b;
+  return bytes.subarray(0, 2).toString("latin1") === "MZ";
+}
+
+/** The entries latest.json must have, from --platform's comma list (Windows alone if none). */
+export function requiredPlatforms(arg) {
+  const names = (arg ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  return names.length ? names : ["windows-x86_64"];
+}
+
 /**
  * Everything wrong with a latest.json, or [] when an installed copy will update from it.
  * `hosts` are where installer links may point (GitHub, or a local server in tests).
+ * `required` are the platform entries it must have.
  */
-export async function checkManifest(manifest, { version, pubkey, token, hosts = ["github.com", "api.github.com"], fetchImpl = fetch }) {
+export async function checkManifest(manifest, { version, pubkey, token, required = ["windows-x86_64"], hosts = ["github.com", "api.github.com"], fetchImpl = fetch }) {
   const problems = [];
   if (manifest?.version !== version) problems.push(`latest.json says ${manifest?.version}, the release is ${version}`);
   if (Number.isNaN(Date.parse(manifest?.pub_date ?? ""))) problems.push("latest.json has no valid pub_date");
   const platforms = manifest?.platforms ?? {};
-  if (!platforms["windows-x86_64"]) problems.push("latest.json has no windows-x86_64 entry");
+  for (const name of required) if (!platforms[name]) problems.push(`latest.json has no ${name} entry`);
   for (const [name, p] of Object.entries(platforms)) {
     let url;
     try {
@@ -104,7 +118,7 @@ export async function checkManifest(manifest, { version, pubkey, token, hosts = 
       continue;
     }
     // GitHub API links answer JSON unless asked for the file; a page or JSON here means the updater gets no installer.
-    if (file.bytes.subarray(0, 2).toString("latin1") !== "MZ") {
+    if (!looksLikeUpdate(name, file.bytes)) {
       problems.push(`${name}: the link gave ${file.type || "something"} (${file.bytes.length} bytes), not an installer`);
       continue;
     }
@@ -121,7 +135,7 @@ export function updaterConfig(conf) {
   return { version: conf?.version, pubkey: u.pubkey, endpoints: u.endpoints ?? [] };
 }
 
-async function main(tag) {
+async function main(tag, required) {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const conf = JSON.parse(readFileSync(`${root}src-tauri/tauri.conf.json`, "utf8"));
   const { version, pubkey, endpoints } = updaterConfig(conf);
@@ -138,7 +152,7 @@ async function main(tag) {
   if (!asset) throw new Error(`${tag} has no latest.json`);
   const manifest = JSON.parse((await download(asset.url, { token })).bytes.toString("utf8"));
 
-  const problems = await checkManifest(manifest, { version, pubkey, token: release.draft ? token : undefined });
+  const problems = await checkManifest(manifest, { version, pubkey, required, token: release.draft ? token : undefined });
   console.log(`${tag}${release.draft ? " (draft)" : ""}: latest.json for ${manifest.version}, ${Object.keys(manifest.platforms ?? {}).length} platform entries`);
 
   // What an installed copy reads: the public endpoint, no token.
@@ -151,7 +165,7 @@ async function main(tag) {
         if (live.version === version) break;
         await new Promise((r) => setTimeout(r, 10_000));
       }
-      for (const p of await checkManifest(live, { version, pubkey })) problems.push(`public ${endpoint}: ${p}`);
+      for (const p of await checkManifest(live, { version, pubkey, required })) problems.push(`public ${endpoint}: ${p}`);
       console.log(`public endpoint serves ${live.version}`);
     }
   }
@@ -163,12 +177,12 @@ async function main(tag) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const tag = process.argv[2];
-  if (!tag) {
-    console.error("Usage: node scripts/verify-update.mjs <tag>");
+  const [tag, flag, platform] = process.argv.slice(2);
+  if (!tag || (flag && (flag !== "--platform" || !platform))) {
+    console.error("Usage: node scripts/verify-update.mjs <tag> [--platform <name>[,<name>]]");
     process.exit(2);
   }
-  main(tag).catch((e) => {
+  main(tag, requiredPlatforms(platform)).catch((e) => {
     console.error(`::error::${e instanceof Error ? e.message : e}`);
     process.exit(1);
   });

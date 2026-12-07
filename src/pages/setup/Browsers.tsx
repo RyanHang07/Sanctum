@@ -4,6 +4,7 @@ import { EVENTS, errorText, native, onNative } from "../../lib/native";
 import { useStore } from "../../state/store";
 import { useTheme } from "../../state/theme";
 import type { BrowserInfo, BrowserStatus } from "../../lib/types";
+import { osCopy } from "../../lib/platformCopy";
 import { Row, Section } from "./parts";
 import { StatusDot, useCascade, type ConnectionTone } from "./status";
 
@@ -41,7 +42,11 @@ export function useBrowserStatus(): ConnectionTone {
   return browserTone(useBrowsers());
 }
 
+/** Safari on a Mac: it can't run the extension, so a seal that needs it hides Safari (2026-12-07). */
+const SAFARI = "com.apple.safari";
+
 export function browserHint(b: BrowserInfo): string {
+  if (b.exe === SAFARI) return `Safari can't run Sanctum's extension yet. ${b.missing ? "Its windows stay hidden." : "During a seal it stays hidden."}`;
   if (b.missing) return "Extension removed. Its windows stay minimized.";
   if (!b.connected) return b.registered ? "Extension not loaded." : "Restart Sanctum to finish setup.";
   const version = b.version ? `v${b.version}` : "Connected";
@@ -50,12 +55,14 @@ export function browserHint(b: BrowserInfo): string {
 
 function BrowserRow({ b }: { b: BrowserInfo }) {
   // Each browser says itself: green connected, red not (2026-11-20). Private windows off shows in the hint.
-  const tone: ConnectionTone = b.connected && !b.missing ? "ok" : "attention";
+  // Safari can't connect, so it reads as unsupported (a ring) until a seal holds it (red).
+  const safari = b.exe === SAFARI;
+  const tone: ConnectionTone = b.connected && !b.missing ? "ok" : safari && !b.missing ? "off" : "attention";
   return (
     <Row label={b.name} hint={browserHint(b)}>
       <span className={`flex shrink-0 items-center gap-[6px] text-body ${tone === "ok" ? "text-ok-text" : "text-text-2"}`}>
         <StatusDot tone={tone} />
-        {b.connected ? "Connected" : "Not connected"}
+        {b.connected ? "Connected" : tone === "off" ? "Not supported" : "Not connected"}
       </span>
     </Row>
   );
@@ -69,7 +76,7 @@ function Steps({ status }: { status: BrowserStatus }) {
       setTimeout(() => setCopied(false), 1500);
     });
   };
-  const steps = ["Open chrome://extensions and turn on Developer mode.", "Choose Load unpacked, then this folder.", "In Details, turn on Allow in Incognito."];
+  const steps = ["Open chrome://extensions and turn on Developer mode.", osCopy().extensionPickFolder, "In Details, turn on Allow in Incognito."];
   return (
     <div className="flex flex-col gap-2 px-[14px] py-3">
       <ol className="m-0 flex list-none flex-col gap-[6px] p-0">
@@ -134,13 +141,14 @@ export function BrowsersSection({ titled = false }: { titled?: boolean } = {}) {
       <ExtensionIntro open={open} onToggle={anyConnected ? toggle : undefined} />
       <div ref={rows}>
         {list.length === 0 ? (
-          <Row label="Comet, Chrome, Edge, and Brave work">
+          <Row label={osCopy().extensionBrowsers}>
             <span />
           </Row>
         ) : (
           list.map((b) => <BrowserRow key={b.exe} b={b} />)
         )}
       </div>
+      {list.some((b) => b.exe === SAFARI) ? <p className="m-0 border-b border-line-soft px-[14px] py-2 text-meta text-muted last:border-b-0">For focus, use Chrome, Edge, Brave, Arc, or Comet.</p> : null}
       {open ? <Steps status={status} /> : null}
     </Section>
   );

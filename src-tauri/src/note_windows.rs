@@ -206,6 +206,8 @@ pub async fn note_window_open(app: AppHandle, id: i64, background: Option<String
         b = b.additional_browser_args(&a);
     }
     let w = b.build().text()?;
+    // A note window keeps the Dock icon on a Mac (Slice 7).
+    crate::window::sync_dock(&app);
     if let Some(r) = saved.and_then(|s| restore(s, &work_areas(&app))) {
         let _ = w.set_position(PhysicalPosition::new(r.x, r.y));
         let _ = w.set_size(PhysicalSize::new(r.w as u32, r.h as u32));
@@ -262,6 +264,7 @@ pub fn on_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         }
         tauri::WindowEvent::Destroyed => {
             write_place(app, id);
+            crate::window::sync_dock(app);
             if app.try_state::<Open>().is_some_and(|o| o.closed(id)) {
                 emit_list(app);
             }

@@ -1,3 +1,4 @@
+import { isCatalogMacId } from "../../lib/appId";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import { Button, buttonClass } from "../../components/Button";
 import { ChevronIcon, GlobeIcon, LockIcon, PlusIcon, TextIcon } from "../../components/icons";
@@ -9,6 +10,8 @@ import { errorText, native } from "../../lib/native";
 import { normalizeDomain } from "../../lib/rules";
 import { gsap, RISE_FROM, RISE_STAGGER, RISE_TO, useGSAP } from "../../lib/gsap";
 import { useMotion } from "../../lib/useMotion";
+import { platform } from "../../lib/platform";
+import { AppPicker } from "./AppPicker";
 import { CATEGORIES, type Category, type ClassRule, type Distraction, type NewDistraction } from "../../lib/types";
 
 // Setup > Activity > How apps and sites count (decided 2026-11-16): three groups, one per
@@ -21,6 +24,8 @@ export function ruleKindOf(input: string): { matchKind: ClassRule["matchKind"]; 
   const s = input.trim();
   if (!s) return null;
   if (/^[^\s\\/]+\.exe$/i.test(s)) return { matchKind: "exe", pattern: s.toLowerCase() };
+  // Reverse-DNS text is also a domain: a Mac app only when the catalog knows it (Slice 1).
+  if (isCatalogMacId(s.toLowerCase())) return { matchKind: "exe", pattern: s.toLowerCase() };
   const domain = !/\s/.test(s) ? normalizeDomain(s) : null;
   return domain ? { matchKind: "domain", pattern: domain } : { matchKind: "title", pattern: s };
 }
@@ -46,7 +51,8 @@ export function KindIcon({ kind }: { kind: ClassRule["matchKind"] }) {
   if (kind === "exe") {
     return (
       <span aria-hidden="true" className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-[4px] border border-line-input px-[3px] font-mono text-micro leading-none text-muted">
-        EXE
+        {/* A Mac app is a bundle, not an exe (Slice 7). */}
+        {platform() === "mac" ? "APP" : "EXE"}
       </span>
     );
   }
@@ -197,6 +203,8 @@ export function ActivityRulesSection() {
   const [dragging, setDragging] = useState<ClassRule | null>(null);
   const [over, setOver] = useState<Category | null>(null);
   const [landed, setLanded] = useState<{ id: number; focus: boolean } | null>(null);
+  /** The group the app picker adds to (a Mac: a typed bundle id outside the catalog reads as a site). */
+  const [picking, setPicking] = useState<Category | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const { run } = useMotion(root);
 
@@ -335,6 +343,11 @@ export function ActivityRulesSection() {
                   {own.map(row)}
                 </ul>
                 <AddField category={c} onAdd={add} />
+                {platform() === "mac" ? (
+                  <Button variant="quiet" size="sm" className="mx-2 mb-1 self-start" onClick={() => setPicking(c)}>
+                    Pick an app
+                  </Button>
+                ) : null}
                 {defaults.length ? (
                   <div className="flex flex-col">
                     <button
@@ -360,6 +373,14 @@ export function ActivityRulesSection() {
           })}
         </div>
       </div>
+      {picking ? (
+        <AppPicker
+          title={`Add a ${CATEGORY[picking].label.toLowerCase()} app`}
+          added={new Set((rules ?? []).filter((r) => r.matchKind === "exe" && r.category === picking).map((r) => r.pattern))}
+          onClose={() => setPicking(null)}
+          onPick={(a) => void guard(() => native.addClassRule({ matchKind: "exe", pattern: a.exe, category: picking }))}
+        />
+      ) : null}
     </Section>
   );
 }

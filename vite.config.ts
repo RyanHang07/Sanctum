@@ -42,7 +42,9 @@ export default defineConfig({
   },
   envPrefix: ["VITE_", "TAURI_ENV_*"],
   build: {
-    target: "chrome105",
+    // WebView2 on Windows, WKWebView on a Mac (macOS 13+, Safari 16+). With Chrome alone the CSS
+    // minifier drops the -webkit- prefixes Safari needs, -webkit-user-select first.
+    target: ["chrome105", "safari16"],
     minify: !process.env.TAURI_ENV_DEBUG,
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
     // The note editor (Tiptap) is one ~520 kB chunk that loads only with Notes, the journal or a

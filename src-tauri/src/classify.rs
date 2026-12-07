@@ -1,6 +1,7 @@
 //! Classifies activity as productive / neutral / distracting, and redacts
 //! private window titles before they're stored.
 
+use crate::appid;
 use crate::cmd::Text;
 use crate::profiles::Profile;
 use rusqlite::{params, Connection};
@@ -33,6 +34,11 @@ fn user_source() -> String {
 pub const BROWSERS: &[&str] = &[
     "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "opera_gx.exe", "vivaldi.exe", "arc.exe",
     "comet.exe", "zen.exe", "librewolf.exe", "waterfox.exe", "iexplore.exe",
+    // A Mac, by bundle id (Slice 1, 2026-12-07). Safari waits on Slice 5: it can't run
+    // Sanctum's extension, so how a seal treats it is still to decide.
+    "com.google.chrome", "com.microsoft.edgemac", "org.mozilla.firefox", "com.brave.browser", "com.operasoftware.opera",
+    "com.operasoftware.operagx", "com.vivaldi.vivaldi", "company.thebrowser.browser", "ai.perplexity.comet", "app.zen-browser.zen",
+    "io.gitlab.librewolf-community", "net.waterfox.waterfox", "org.chromium.chromium",
 ];
 
 pub fn is_browser(exe: &str) -> bool {
@@ -59,7 +65,8 @@ pub fn title_matches_domain(title: &str, domain: &str) -> bool {
 
 fn rule_matches(r: &ClassRule, exe: &str, title: &str) -> bool {
     match r.match_kind.as_str() {
-        "exe" => r.pattern.eq_ignore_ascii_case(exe),
+        // A catalog app's rule matches it under its name on either OS (Slice 1).
+        "exe" => r.pattern.eq_ignore_ascii_case(exe) || appid::same_app(&r.pattern.to_lowercase(), &exe.to_lowercase()),
         "title" => !r.pattern.is_empty() && title.to_lowercase().contains(&r.pattern.to_lowercase()),
         "domain" => is_browser(exe) && title_matches_domain(title, &r.pattern),
         _ => false,
@@ -155,13 +162,7 @@ pub fn add(conn: &Connection, rule: ClassRule) -> Result<ClassRule, String> {
         return Err(format!("Unknown category: {}.", rule.category));
     }
     let pattern = match kind.as_str() {
-        "exe" => {
-            let p = rule.pattern.trim().to_lowercase();
-            if !p.ends_with(".exe") {
-                return Err(format!("{p} is not an app name."));
-            }
-            p
-        }
+        "exe" => appid::normalize(&rule.pattern).ok_or_else(|| format!("{} is not an app name.", rule.pattern.trim().to_lowercase()))?,
         "domain" => crate::profiles::normalize_domain(&rule.pattern).ok_or_else(|| format!("{} is not a site.", rule.pattern.trim()))?,
         _ => rule.pattern.trim().to_string(),
     };
@@ -240,14 +241,19 @@ pub fn catalog_rules() -> Vec<(&'static str, String, &'static str)> {
             let host = url.split("://").nth(1).unwrap_or(url).trim_start_matches("www.").split('/').next().unwrap_or("").to_string();
             push("domain", host, "productive");
         }
-        if let Some(app) = it["app"].as_str() {
-            push("exe", app.to_string(), "productive");
+        // Both names of an app, so a Mac seeds rules it can match (Slice 1).
+        for field in ["app", "macApp"] {
+            if let Some(app) = it[field].as_str() {
+                push("exe", app.to_string(), "productive");
+            }
         }
     }
     for id in seal_ids {
         let it = &items[id.as_str()];
-        for app in it["apps"].as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
-            push("exe", app.to_string(), "distracting");
+        for field in ["apps", "macApps"] {
+            for app in it[field].as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
+                push("exe", app.to_string(), "distracting");
+            }
         }
         for d in it["domains"].as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
             push("domain", d.to_string(), "distracting");
@@ -275,6 +281,45 @@ mod tests {
         // Too short to match as a word; only the full domain counts.
         assert!(!title_matches_domain("Box Office - Google Chrome", "x.com"));
         assert!(title_matches_domain("Home / x.com - Google Chrome", "x.com"));
+    }
+
+    // Mac support, Slice 1 (2026-12-07).
+    #[test]
+    fn a_rule_on_a_catalog_app_matches_it_on_either_os() {
+        let c = Classifier { user: vec![rule("exe", "code.exe", "productive"), rule("exe", "com.example.custom", "distracting")], ..Default::default() };
+        assert_eq!(c.classify("com.microsoft.vscode", "main.rs"), "productive");
+        assert_eq!(c.classify("code.exe", "main.rs"), "productive");
+        assert_eq!(c.classify("com.example.custom", "x"), "distracting");
+        assert_eq!(c.classify("custom.exe", "x"), "neutral");
+    }
+
+    #[test]
+    fn mac_browsers_are_browsers() {
+        for id in ["com.google.chrome", "com.microsoft.edgemac", "org.mozilla.firefox", "com.brave.browser", "company.thebrowser.browser", "com.vivaldi.vivaldi"] {
+            assert!(is_browser(id), "{id}");
+        }
+        // Safari waits on Slice 5: it can't run Sanctum's extension.
+        assert!(!is_browser("com.apple.safari"));
+        let c = Classifier { user: vec![rule("domain", "youtube.com", "distracting")], ..Default::default() };
+        assert_eq!(c.classify("com.google.chrome", "Shorts - YouTube"), "distracting");
+    }
+
+    #[test]
+    fn a_rule_can_name_a_mac_app() {
+        let conn = Connection::open_in_memory().unwrap();
+        let mut conn = conn;
+        db::prepare(&mut conn).unwrap();
+        let r = add(&conn, rule("exe", " com.hnc.Discord ", "distracting")).unwrap();
+        assert_eq!(r.pattern, "com.hnc.discord");
+        assert!(add(&conn, rule("exe", "discord", "distracting")).is_err());
+    }
+
+    #[test]
+    fn the_catalog_seeds_both_names_of_an_app() {
+        let rules = catalog_rules();
+        for id in ["code.exe", "com.microsoft.vscode", "discord.exe", "com.hnc.discord"] {
+            assert!(rules.iter().any(|(k, p, _)| *k == "exe" && p == id), "{id}");
+        }
     }
 
     #[test]

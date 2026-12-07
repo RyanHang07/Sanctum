@@ -10,6 +10,7 @@ import { errorText, native } from "../../lib/native";
 import { durationsMin } from "../../theme/tokens";
 import { useInstalledApps } from "../../lib/installedApps";
 import { distractionLabel, normalizeUrl, opensOf, ruleLabel, ruleMeta } from "../../lib/rules";
+import { foreignAppNote } from "../../lib/foreignApp";
 import type { InstalledApp, Profile, Rule } from "../../lib/types";
 
 const isApp = (r: Rule) => r.kind === "launch_app";
@@ -17,11 +18,14 @@ const isApp = (r: Rule) => r.kind === "launch_app";
 /** "1 keyword", "6 sites". */
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** Where to read an app rule's icon: its saved shortcut, else the installed app with that exe. */
-const appPath = (r: Rule, apps: InstalledApp[] | null) => r.path ?? apps?.find((a) => a.exe === r.value)?.launch ?? null;
+/** Which devices have an app rule's app, when it's a custom app from the other OS. */
+const foreignNote = (r: Rule) => (isApp(r) ? foreignAppNote(r.value) : null);
 
-/** Only knowable once the scan has finished. */
-export const notInstalled = (r: Rule, apps: InstalledApp[] | null) => isApp(r) && apps !== null && appPath(r, apps) === null;
+/** Where to read an app rule's icon: its saved shortcut, else the installed app with that exe. None for an app from the other OS. */
+const appPath = (r: Rule, apps: InstalledApp[] | null) => (foreignNote(r) ? null : (r.path ?? apps?.find((a) => a.exe === r.value)?.launch ?? null));
+
+/** Only knowable once the scan has finished. An app from the other OS is never installed here, and its row says so. */
+export const notInstalled = (r: Rule, apps: InstalledApp[] | null) => isApp(r) && !foreignNote(r) && apps !== null && appPath(r, apps) === null;
 
 function RuleIcon({ rule, apps }: { rule: Rule; apps: InstalledApp[] | null }) {
   if (isApp(rule)) return <AppIcon path={appPath(rule, apps)} label={ruleLabel(rule)} size={16} />;
@@ -78,7 +82,7 @@ function RulePanel({
                   and truncates first (2026-11-20). */}
               <span data-rule-name className="min-w-0 max-w-[55%] shrink-0 truncate text-body text-text">{ruleLabel(r)}</span>
               <span data-rule-meta className="min-w-0 flex-1 basis-0 truncate font-mono text-micro text-muted">
-                {ruleMeta(r)}
+                {foreignNote(r) ?? ruleMeta(r)}
                 {notInstalled(r, apps) ? " · not installed" : ""}
               </span>
               <button type="button" aria-label={`Remove ${ruleLabel(r)}`} onClick={() => onRemove(r)} className={iconButton}>

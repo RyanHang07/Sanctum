@@ -1,6 +1,6 @@
 # Leaving early
 
-Getting out of a seal early is a climb, not a button. Press **End early** on Today (or Break the seal in the tray) and complete each step in order.
+Getting out of a seal early is a climb, not a button. Press **End early** on Today (or **Break the seal** in the tray panel, the menu bar icon's panel on a Mac) and complete each step in order.
 
 1. **Say why.** Write a reason of at least 50 characters, then wait 5 minutes. The wait pauses while Sanctum isn't in front, and moving the clock doesn't shorten it.
 2. **Mean it.** Retype a paragraph of about 300 characters, exactly.
@@ -19,4 +19,4 @@ One a day, back at midnight. Say what the emergency is, and it skips the steps a
 
 ## What counts as broken
 
-Sanctum being gone for more than a minute (closed, killed, or the PC off), changing the clock, or turning off the guard or the extension mid-seal breaks it. Your streak resets, and your partner hears about it.
+Sanctum being gone for more than a minute (closed, killed, or the device off), changing the clock, or turning off the guard (on Windows) or the extension mid-seal breaks it. Your streak resets, and your partner hears about it.

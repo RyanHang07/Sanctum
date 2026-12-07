@@ -59,8 +59,34 @@ pub(crate) fn this_pc(conn: &rusqlite::Connection) -> (String, String) {
     (id, name)
 }
 
+/// A computer's own name as the device's name (Mac support, Slice 0): trimmed, without the
+/// ".local" a Mac's host name ends in; None when nothing is left.
+///
+/// Curly apostrophes, spaces and any script are kept: "Ryan’s MacBook Pro".
+pub(crate) fn clean_host_name(raw: &str) -> Option<String> {
+    let name = raw.trim();
+    let name = match name.len().checked_sub(".local".len()) {
+        Some(cut) if name.is_char_boundary(cut) && name[cut..].eq_ignore_ascii_case(".local") => name[..cut].trim_end(),
+        _ => name,
+    };
+    (!name.is_empty()).then(|| name.to_string())
+}
+
+/// This computer's own name, or "This device". Windows: COMPUTERNAME. A Mac has none, so it
+/// reads the name set in System Settings › General › Sharing, then the host name.
 fn windows_name() -> String {
-    std::env::var("COMPUTERNAME").ok().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "This device".into())
+    #[cfg(target_os = "macos")]
+    let raw = std::process::Command::new("scutil")
+        .args(["--get", "ComputerName"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .and_then(|n| clean_host_name(&n))
+        .or_else(|| std::process::Command::new("hostname").output().ok().and_then(|o| String::from_utf8(o.stdout).ok()));
+    #[cfg(not(target_os = "macos"))]
+    let raw = std::env::var("COMPUTERNAME").ok();
+    raw.and_then(|n| clean_host_name(&n)).unwrap_or_else(|| "This device".into())
 }
 
 fn server(app: &AppHandle) -> Result<Supabase, String> {
@@ -668,6 +694,40 @@ mod tests {
     use super::*;
     use rusqlite::Connection;
     use std::path::Path;
+
+    // Mac support, Slice 0 (2026-12-06): a Mac has no COMPUTERNAME, so every Mac was "This device".
+    #[test]
+    fn a_host_name_becomes_a_device_name() {
+        assert_eq!(clean_host_name("Ryans-MacBook-Pro.local").as_deref(), Some("Ryans-MacBook-Pro"));
+        assert_eq!(clean_host_name("  DESK-PC  ").as_deref(), Some("DESK-PC"));
+        assert_eq!(clean_host_name("studio.local\n").as_deref(), Some("studio"));
+        // Only a trailing ".local", and only the suffix.
+        assert_eq!(clean_host_name("local.lab").as_deref(), Some("local.lab"));
+        assert_eq!(clean_host_name("my.local.box").as_deref(), Some("my.local.box"));
+        assert_eq!(clean_host_name("Studio.LOCAL").as_deref(), Some("Studio"));
+    }
+
+    #[test]
+    fn a_computer_name_keeps_its_apostrophes_spaces_and_script() {
+        assert_eq!(clean_host_name("Ryan\u{2019}s MacBook Pro").as_deref(), Some("Ryan\u{2019}s MacBook Pro"));
+        assert_eq!(clean_host_name("王的 Mac mini").as_deref(), Some("王的 Mac mini"));
+    }
+
+    #[test]
+    fn an_empty_name_is_none() {
+        for raw in ["", "   ", ".local", " .local ", "\n"] {
+            assert_eq!(clean_host_name(raw), None, "{raw:?}");
+        }
+    }
+
+    /// The macOS runner has a computer name, so a Mac is never "This device".
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_mac_names_itself() {
+        let name = windows_name();
+        assert_ne!(name, "This device");
+        assert!(!name.ends_with(".local"), "{name}");
+    }
 
     #[test]
     fn the_join_screen_gets_its_fields_in_camel_case() {

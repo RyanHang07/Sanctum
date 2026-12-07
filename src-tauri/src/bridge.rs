@@ -70,8 +70,23 @@ pub fn run() {
 }
 
 fn token_file() -> Option<PathBuf> {
-    let dir = PathBuf::from(std::env::var_os("APPDATA")?).join("app.sanctum.desktop");
+    let dir = app_data(crate::appid::this_os(), std::env::var_os("APPDATA"), std::env::var_os("HOME"))?;
     Some(crate::browser::token_file(&dir))
+}
+
+/// Sanctum's app data folder as Tauri makes it: `%APPDATA%\<id>` on Windows,
+/// `~/Library/Application Support/<id>` on a Mac (Slice 5).
+pub fn app_data(os: crate::appid::Os, appdata: Option<std::ffi::OsString>, home: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let base = match os {
+        crate::appid::Os::Windows => PathBuf::from(appdata?),
+        crate::appid::Os::Mac => PathBuf::from(home?).join("Library/Application Support"),
+    };
+    Some(base.join("app.sanctum.desktop"))
+}
+
+/// Shells a browser may start the host through, skipped to find the browser itself.
+fn is_shell(name: &str) -> bool {
+    ["cmd.exe", "conhost.exe", "sh", "bash", "zsh"].contains(&name)
 }
 
 fn connect(browser: &str) -> Option<TcpStream> {
@@ -83,19 +98,19 @@ fn connect(browser: &str) -> Option<TcpStream> {
     Some(s)
 }
 
-/// The browser that started us. Chrome on Windows starts hosts through cmd.exe, so walk up
-/// past shells to the first real parent.
+/// The browser that started us, by app id (its bundle id on a Mac). Chrome on Windows starts
+/// hosts through cmd.exe, so walk up past shells to the first real parent.
 fn browser_exe() -> String {
-    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
+    use sysinfo::{ProcessesToUpdate, System};
     let mut sys = System::new();
-    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, crate::blocker::refresh_kind());
     let mut pid = sysinfo::get_current_pid().ok();
     for _ in 0..4 {
         let Some(parent) = pid.and_then(|p| sys.process(p)).and_then(|p| p.parent()) else { break };
         let Some(proc_) = sys.process(parent) else { break };
         let name = proc_.name().to_string_lossy().to_lowercase();
-        if !["cmd.exe", "conhost.exe"].contains(&name.as_str()) {
-            return name;
+        if !is_shell(&name) {
+            return crate::blocker::app_id(proc_);
         }
         pid = Some(parent);
     }
@@ -125,6 +140,20 @@ pub fn write_message(w: &mut impl Write, msg: &Value) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_bridge_finds_sanctum_in_each_oss_app_data() {
+        use crate::appid::Os;
+        let some = |s: &str| Some(std::ffi::OsString::from(s));
+        assert_eq!(app_data(Os::Windows, some("C:/Users/r/AppData/Roaming"), None), Some(PathBuf::from("C:/Users/r/AppData/Roaming").join("app.sanctum.desktop")));
+        assert_eq!(
+            app_data(Os::Mac, some("ignored"), some("/Users/r")),
+            Some(PathBuf::from("/Users/r").join("Library/Application Support").join("app.sanctum.desktop"))
+        );
+        assert_eq!(app_data(Os::Mac, None, None), None);
+        assert_eq!(app_data(Os::Windows, None, some("/Users/r")), None);
+        assert!(is_shell("zsh") && is_shell("cmd.exe") && !is_shell("google chrome"));
+    }
 
     #[test]
     fn frames_native_messages() {

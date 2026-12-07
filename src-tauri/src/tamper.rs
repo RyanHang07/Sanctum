@@ -40,7 +40,14 @@ pub(crate) fn uptime_ms() -> u64 {
     unsafe { windows::Win32::System::SystemInformation::GetTickCount64() }
 }
 
-#[cfg(not(windows))]
+/// On a Mac, mach_continuous_time also counts through sleep and never moves with the wall clock.
+/// sysinfo's uptime is "now minus boot time", which a clock change can move with it.
+#[cfg(target_os = "macos")]
+pub(crate) fn uptime_ms() -> u64 {
+    crate::macapps::continuous_ms().unwrap_or_else(|| sysinfo::System::uptime() * 1000)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(crate) fn uptime_ms() -> u64 {
     sysinfo::System::uptime() * 1000
 }
@@ -115,6 +122,15 @@ pub fn break_seal(app: &AppHandle, kind: &'static str, detail: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_macs_uptime_counts_up() {
+        let a = uptime_ms();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let b = uptime_ms();
+        assert!(a > 0 && b >= a + 15 && b < a + 2_000, "{a} {b}");
+    }
 
     #[test]
     fn jumps_are_measured_against_uptime() {

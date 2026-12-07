@@ -9,6 +9,7 @@ import { syncNeedsYou, useSyncStatus } from "../state/syncStatus";
 import { NARROW, useMedia } from "../lib/useMedia";
 import { DUR, EASE, gsap, useGSAP } from "../lib/gsap";
 import { useMotion } from "../lib/useMotion";
+import { shortcutLabel } from "../lib/shortcuts";
 
 const TAB_ICONS: Record<TabId, ReactNode> = {
   today: <TodayIcon />,
@@ -86,7 +87,7 @@ function CollapseButton({ collapsed, onClick, hidden = false, className = "" }: 
       aria-hidden={hidden || undefined}
       inert={hidden}
       data-unavailable={hidden || undefined}
-      title={`${label} (Ctrl B)`}
+      title={`${label} (${shortcutLabel("sidebar")})`}
       onClick={onClick}
       className={`group flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-faint transition-[color,background-color,opacity,transform] duration-state ease-glide hover:bg-raised hover:text-text-2 focus-visible:text-text-2 motion-reduce:transition-none ${
         // Fades without shrinking, so it stays a 28x28 target at every width.
@@ -150,7 +151,8 @@ function NavList({ collapsed }: { collapsed: boolean }) {
             ? "text-locked cursor-not-allowed"
             : "text-muted hover:bg-raised hover:text-text-2";
         const dot = t.id === "setup" && syncDot && !locked;
-        const tip = locked ? `${t.label} is locked while you're sealed` : `${t.label} (${t.key})`;
+        const key = shortcutLabel(`tab:${t.id}`);
+        const tip = locked ? `${t.label} is locked while you're sealed` : `${t.label} (${key})`;
         return (
           <button
             key={t.id}
@@ -174,7 +176,7 @@ function NavList({ collapsed }: { collapsed: boolean }) {
             {locked ? <LockIcon size={9} className={`absolute bottom-[5px] left-[30px] transition-opacity duration-enter ease-ui ${collapsed ? "opacity-100" : "opacity-0"}`} /> : null}
             <span aria-hidden={collapsed || undefined} className={`flex min-w-0 grow items-center gap-[10px] ${fade(collapsed)}`}>
               <span className="grow whitespace-nowrap">{t.label}</span>
-              {locked ? <LockIcon /> : <span className="font-mono text-micro text-muted">{t.key}</span>}
+              {locked ? <LockIcon /> : <span className="font-mono text-micro text-muted">{key}</span>}
             </span>
           </button>
         );

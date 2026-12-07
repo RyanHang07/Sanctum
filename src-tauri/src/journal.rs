@@ -259,7 +259,14 @@ fn hello_available() -> bool {
         .is_ok_and(|a| a == UserConsentVerifierAvailability::Available)
 }
 
-#[cfg(not(windows))]
+/// On a Mac the "hello" lock is Touch ID or the Mac's password (Slice 6, 2026-12-07), so a lock
+/// synced from Windows opens on a Mac too.
+#[cfg(target_os = "macos")]
+fn hello_available() -> bool {
+    crate::macapps::owner_check_available()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn hello_available() -> bool {
     false
 }
@@ -279,9 +286,19 @@ fn hello_verify(app: &AppHandle) -> Result<bool, String> {
     Ok(result == UserConsentVerificationResult::Verified)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn hello_verify(_app: &AppHandle) -> Result<bool, String> {
+    crate::macapps::owner_check("unlock your journal")
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn hello_verify(_app: &AppHandle) -> Result<bool, String> {
     Err("Windows Hello isn't available here.".into())
+}
+
+/// The device lock's name in messages: Touch ID on a Mac (platformCopy's helloName).
+fn hello_name() -> &'static str {
+    if cfg!(target_os = "macos") { "Touch ID" } else { "Windows Hello" }
 }
 
 /// The lock's state. Reads the lock kind under the DB lock, then asks Windows about Hello
@@ -337,9 +354,9 @@ pub async fn journal_set_lock(app: AppHandle, kind: String, pin: Option<String>)
         let hash = match kind.as_str() {
             "none" => None,
             "hello" if hello_available() => None,
-            "hello" => return Err("Windows Hello isn't set up on this device.".into()),
+            "hello" => return Err(format!("{} isn't set up on this device.", hello_name())),
             "pin" => Some(hash_pin(pin.as_deref().unwrap_or(""))?),
-            _ => return Err("Pick a lock: none, Windows Hello, or a PIN.".into()),
+            _ => return Err(format!("Pick a lock: none, {}, or a PIN.", hello_name())),
         };
         with(&shared, |c| {
             open(&shared, c)?;

@@ -2,6 +2,7 @@
 //! and title keywords. Flagged means blocked while sealed and counted as distracting time.
 //! Sites can keep pages open ("youtube.com/@mitocw").
 
+use crate::appid;
 use crate::cmd::Text;
 use crate::classify::{self, ClassRule};
 use crate::profiles::{normalize_allow, normalize_domain};
@@ -44,9 +45,11 @@ pub struct NewDistraction {
 }
 
 /// What a typed entry is: "discord.exe" an app, anything URL-shaped a site or link, else a keyword.
+/// Reverse-DNS text is also a domain ("notion.id"), so it's a Mac app only when the catalog knows
+/// it; Mac apps are otherwise picked from the app list (Slice 1, 2026-12-07).
 pub fn guess_kind(input: &str) -> &'static str {
     let s = input.trim();
-    if s.to_lowercase().ends_with(".exe") {
+    if s.to_lowercase().ends_with(".exe") || appid::is_catalog_mac_id(&s.to_lowercase()) {
         "app"
     } else if !s.contains(char::is_whitespace) && normalize_domain(s).is_some() {
         "site"
@@ -59,13 +62,8 @@ fn normalize(kind: &str, value: &str) -> Result<(String, String), String> {
     let kind = if kind == "auto" { guess_kind(value) } else { kind };
     let v = value.trim();
     let out = match kind {
-        "app" => {
-            let p = v.to_lowercase();
-            if !p.ends_with(".exe") || p.len() < 5 {
-                return Err(format!("{v} is not an app name."));
-            }
-            p
-        }
+        // Either OS's app id: a Mac's flags reach Windows by sync, and the other way round.
+        "app" => appid::normalize(v).ok_or_else(|| format!("{v} is not an app name."))?,
         "site" => normalize_domain(v).ok_or_else(|| format!("{v} is not a site or link."))?,
         "keyword" => {
             if v.chars().count() < 3 {
@@ -96,6 +94,10 @@ pub fn list(conn: &Connection) -> rusqlite::Result<Vec<Distraction>> {
 /// Flags something. Flagging it again only updates its label.
 pub fn add(conn: &Connection, d: NewDistraction, now: i64) -> Result<Vec<Distraction>, String> {
     let (kind, value) = normalize(&d.kind, &d.value)?;
+    // Discord flagged on Windows is already flagged on a Mac: its other name adds nothing.
+    if kind == "app" && list(conn).text()?.iter().any(|x| x.kind == "app" && x.value != value && appid::same_app(&x.value, &value)) {
+        return list(conn).text();
+    }
     let label = d.label.map(|l| l.trim().to_string()).filter(|l| !l.is_empty());
     conn.execute(
         "INSERT INTO distractions (kind, value, label, path, created_at) VALUES (?1, ?2, ?3, ?4, ?5)
@@ -178,7 +180,8 @@ fn catalog() -> Vec<(String, &'static str, String)> {
         for d in it["domains"].as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
             out.push((label.clone(), "site", d.to_string()));
         }
-        for a in it["apps"].as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
+        let apps = if appid::this_os() == appid::Os::Mac { "macApps" } else { "apps" };
+        for a in it[apps].as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
             out.push((label.clone(), "app", a.to_string()));
         }
     }
@@ -217,7 +220,10 @@ pub fn suggestions(conn: &Connection, since: i64) -> rusqlite::Result<Vec<Sugges
         .into_iter()
         .map(|(v, s)| ("app".to_string(), v, s))
         .chain(sites.into_iter().map(|(v, s)| ("site".to_string(), v, s)))
-        .filter(|(k, v, s)| *s >= 120 && !flagged.contains(&(k.clone(), v.clone())) && !productive.contains(&(k.clone(), v.clone())))
+        .filter(|(k, v, s)| {
+            let flagged_here = flagged.contains(&(k.clone(), v.clone())) || (k == "app" && flagged.iter().any(|(fk, fv)| fk == "app" && appid::same_app(fv, v)));
+            *s >= 120 && !flagged_here && !productive.contains(&(k.clone(), v.clone()))
+        })
         .collect();
     used.sort_by_key(|u| std::cmp::Reverse(u.2));
     let mut out: Vec<Suggestion> = used
@@ -226,21 +232,20 @@ pub fn suggestions(conn: &Connection, since: i64) -> rusqlite::Result<Vec<Sugges
         .map(|(kind, value, secs)| Suggestion { label: pretty(&kind, &value), kind, value, minutes: Some(secs / 60) })
         .collect();
     for (label, kind, value) in catalog() {
-        if !flagged.contains(&(kind.to_string(), value.clone())) && !out.iter().any(|s| s.value == value) {
+        let already = flagged.iter().any(|(k, v)| k == kind && (v == &value || (kind == "app" && appid::same_app(v, &value))));
+        if !already && !out.iter().any(|s| s.value == value) {
             out.push(Suggestion { kind: kind.into(), value, label, minutes: None });
         }
     }
     Ok(out)
 }
 
-/// "discord.exe" -> "Discord"; sites stay as they are.
+/// "discord.exe" or "com.hnc.discord" -> "Discord"; sites stay as they are.
 fn pretty(kind: &str, value: &str) -> String {
     if kind != "app" {
         return value.to_string();
     }
-    let stem = value.trim_end_matches(".exe");
-    let mut c = stem.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+    appid::label(value)
 }
 
 #[cfg(test)]
@@ -261,6 +266,32 @@ mod tests {
         assert_eq!(guess_kind("reddit.com/r/all"), "site");
         assert_eq!(guess_kind("Shorts"), "keyword");
         assert_eq!(guess_kind("league of legends"), "keyword");
+    }
+
+    // Mac support, Slice 1 (2026-12-07): reverse-DNS text is also a domain ("notion.id"), so
+    // typed text is a Mac app only when the catalog knows it.
+    #[test]
+    fn typed_bundle_ids_are_apps_only_when_the_catalog_knows_them() {
+        assert_eq!(guess_kind("com.hnc.Discord"), "app");
+        assert_eq!(guess_kind("us.zoom.xos"), "app");
+        assert_eq!(guess_kind("notion.id"), "app");
+        assert_eq!(guess_kind("com.example.focusapp"), "site");
+        assert_eq!(guess_kind("example.com"), "site");
+    }
+
+    #[test]
+    fn a_mac_app_can_be_flagged_on_any_device_and_counts_once_with_its_windows_name() {
+        let conn = fresh();
+        let add_ = |kind: &str, value: &str| add(&conn, NewDistraction { kind: kind.into(), value: value.into(), ..Default::default() }, 0);
+        // A custom Mac app, as sync or the Mac's app list would add it.
+        let all = add_("app", "com.Example.FocusApp").unwrap();
+        assert_eq!(all.iter().map(|d| d.value.as_str()).collect::<Vec<_>>(), ["com.example.focusapp"]);
+        // Discord flagged on Windows; flagging it from a Mac changes nothing.
+        add_("app", "discord.exe").unwrap();
+        assert_eq!(add_("app", "com.hnc.discord").unwrap().len(), 2);
+        assert_eq!(add_("auto", "com.hnc.discord").unwrap().len(), 2);
+        assert!(add_("app", "not an app").is_err());
+        assert!(add_("app", "com..x").is_err());
     }
 
     #[test]

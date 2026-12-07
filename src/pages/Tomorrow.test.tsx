@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRef } from "react";
-import { isMorning, marked } from "./Tomorrow";
+import { isMorning, marked, useDayTab } from "./Tomorrow";
 import { Home } from "./Home";
 import { useStore } from "../state/store";
 import { usePlanner } from "../state/planner";
 import { resetMockBackend } from "../lib/mockBackend";
 import { native } from "../lib/native";
-import { addDays, todayKey } from "../lib/planner";
+import { EVERY_DAY, addDays, todayKey } from "../lib/planner";
 import { moment, setReducedMotion } from "../test/motion";
 import { useMoreBelow } from "../lib/useMoreBelow";
 import { useItemSelect } from "./itemSelect";
@@ -20,6 +20,7 @@ beforeEach(() => {
   useStore.setState(initial, true);
   usePlanner.setState(initialPlanner, true);
   useItemSelect.setState({ key: null, editing: null });
+  useDayTab.setState({ tab: "today", resets: 0, blank: false });
   setReducedMotion(true);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 10, 20, 10, 0, 0));
@@ -62,6 +63,43 @@ describe("Tomorrow on Today", () => {
     expect(usePlanner.getState().todos.find((t) => t.title === "Dentist")?.done).toBe(true);
     await act(async () => fireEvent.click(day.getByRole("tab", { name: "Today" })));
     expect(screen.getByLabelText("Add a task for today")).toBeInTheDocument();
+  });
+
+  it("lists only tomorrow's own items, not routines; Today keeps its routines", async () => {
+    const { today, tomorrow } = days();
+    const base = { profileId: null, active: true, daysMask: EVERY_DAY, durationMin: null };
+    await native.saveRoutine({ ...base, title: "LeetCode practice", time: "08:00" });
+    await native.saveRoutine({ ...base, title: "Read 20 pages", time: null });
+    await native.saveTodo({ title: "Dentist", dueDate: tomorrow, dueTime: "09:30", durationMin: null, profileId: null });
+    act(() => useStore.getState().setTomorrowTab(true));
+    await act(async () => void render(<Home />));
+    await act(() => usePlanner.getState().ensure(today, tomorrow));
+    const day = within(screen.getByRole("tablist", { name: "Day" }));
+    // The dot counts only what the tab shows.
+    expect(day.getByRole("tab", { name: /Tomorrow, 1 planned/ })).toBeInTheDocument();
+    await act(async () => fireEvent.click(day.getByRole("tab", { name: /Tomorrow/ })));
+    const rows = screen.getAllByTestId("tomorrow-row");
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("Dentist")]);
+    expect(within(screen.getByTestId("day-swap")).queryByText("LeetCode practice")).toBeNull();
+    expect(screen.getByRole("tablist", { name: "Day" }).parentElement).toHaveTextContent("0/1");
+    // Today's routines stay where they are.
+    const routines = within(screen.getByTestId("routines-column"));
+    expect(routines.getByText("LeetCode practice")).toBeInTheDocument();
+    expect(routines.getByText("Read 20 pages")).toBeInTheDocument();
+  });
+
+  it("shows the empty state when tomorrow has only routines", async () => {
+    const { today, tomorrow } = days();
+    await native.saveRoutine({ profileId: null, active: true, daysMask: EVERY_DAY, durationMin: null, title: "Read 20 pages", time: null });
+    act(() => useStore.getState().setTomorrowTab(true));
+    await act(async () => void render(<Home />));
+    await act(() => usePlanner.getState().ensure(today, tomorrow));
+    const day = within(screen.getByRole("tablist", { name: "Day" }));
+    expect(day.getByRole("tab", { name: "Tomorrow" })).toBeInTheDocument();
+    expect(document.querySelector("[data-tomorrow-dot]")).toBeNull();
+    await act(async () => fireEvent.click(day.getByRole("tab", { name: /Tomorrow/ })));
+    expect(screen.queryAllByTestId("tomorrow-row")).toHaveLength(0);
+    expect(screen.getByText("Nothing planned yet.")).toBeInTheDocument();
   });
 
   it("moves an item dropped on the other day's tab", async () => {

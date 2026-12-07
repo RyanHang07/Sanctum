@@ -132,13 +132,8 @@ fn normalize_rule(rule: NewRule) -> Result<NewRule> {
         return Err(Error::Invalid("A rule needs a value.".into()));
     }
     let value = match kind.as_str() {
-        "launch_app" => {
-            let exe = raw.to_lowercase();
-            if !exe.ends_with(".exe") || exe.contains(['/', '\\']) {
-                return Err(Error::Invalid(format!("{raw} is not an app name.")));
-            }
-            exe
-        }
+        // Either OS's app id: profiles sync, and each device opens the ones it has (Slice 1).
+        "launch_app" => crate::appid::normalize(raw).ok_or_else(|| Error::Invalid(format!("{raw} is not an app name.")))?,
         "launch_url" => {
             let lower = raw.to_lowercase();
             if !(lower.starts_with("https://") || lower.starts_with("http://")) || !raw.contains('.') {
@@ -386,6 +381,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!((p.default_minutes, p.name.as_str()), (120, "Deep Study"));
+    }
+
+    // Mac support, Slice 1 (2026-12-07): a profile synced from a Mac opens Mac apps.
+    #[test]
+    fn a_profile_can_open_a_mac_app() {
+        let mut conn = fresh();
+        let p = create(&mut conn, ProfileDraft { name: "Mac".into(), rules: vec![rule("launch_app", "com.Microsoft.VSCode"), rule("launch_app", "com.example.custom")], ..Default::default() }).unwrap();
+        let values: Vec<_> = p.rules.iter().map(|r| r.value.as_str()).collect();
+        assert_eq!(values, ["com.microsoft.vscode", "com.example.custom"]);
+        assert!(add_rule(&conn, p.id, rule("launch_app", "/Applications/Code.app")).is_err());
     }
 
     #[test]

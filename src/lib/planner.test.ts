@@ -4,6 +4,7 @@ import {
   addDays,
   agendaFor,
   daysLabel,
+  daysTitle,
   dayOf,
   longTime,
   moveId,
@@ -70,7 +71,54 @@ describe("dates", () => {
     expect(daysLabel(EVERY_DAY)).toBe("Every day");
     expect(daysLabel(WEEKDAYS_MASK)).toBe("Weekdays");
     expect(daysLabel(0b1000001)).toBe("Weekends");
-    expect(daysLabel(0b0101010)).toBe("Mon Wed Fri");
+    expect(daysLabel(0b0101010)).toBe("Mon, Wed, Fri");
+  });
+
+  // Bits: Sun 0, Mon 1, ... Sat 6. Labels read Monday first.
+  const mask = (...days: number[]) => days.reduce((m, d) => m | (1 << d), 0);
+
+  it("names the one day missing from a six-day routine", () => {
+    // Weekdays plus one weekend day read as that, not as the missing day.
+    expect(daysLabel(mask(1, 2, 3, 4, 5, 6))).toBe("Weekdays and Sat");
+    expect(daysLabel(mask(0, 1, 2, 3, 4, 5))).toBe("Weekdays and Sun");
+    expect(daysLabel(mask(0, 2, 3, 4, 5, 6))).toBe("Every day but Mon");
+    expect(daysLabel(mask(0, 1, 3, 4, 5, 6))).toBe("Every day but Tue");
+    expect(daysLabel(mask(0, 1, 2, 4, 5, 6))).toBe("Every day but Wed");
+    expect(daysLabel(mask(0, 1, 2, 3, 5, 6))).toBe("Every day but Thu");
+    expect(daysLabel(mask(0, 1, 2, 3, 4, 6))).toBe("Every day but Fri");
+  });
+
+  it("collapses three or more days in a row into a range", () => {
+    expect(daysLabel(mask(1, 2, 3, 4))).toBe("Mon–Thu");
+    expect(daysLabel(mask(3, 4, 5, 6, 0))).toBe("Wed–Sun");
+    expect(daysLabel(mask(1, 3, 4, 5))).toBe("Mon, Wed–Fri");
+    expect(daysLabel(mask(1, 2, 4, 5, 6))).toBe("Mon, Tue, Thu–Sat");
+    // No wrap from Sunday back to Monday.
+    expect(daysLabel(mask(0, 1, 2))).toBe("Mon, Tue, Sun");
+  });
+
+  it("lists one or two days by name", () => {
+    expect(daysLabel(mask(1))).toBe("Mon");
+    expect(daysLabel(mask(0))).toBe("Sun");
+    expect(daysLabel(mask(1, 2))).toBe("Mon, Tue");
+    expect(daysLabel(mask(2, 4))).toBe("Tue, Thu");
+    expect(daysLabel(mask(1, 3, 5, 0))).toBe("Mon, Wed, Fri, Sun");
+    expect(daysLabel(0)).toBe("");
+  });
+
+  it("keeps every label short enough for the days column", () => {
+    // Up to 18 characters measures about 102px in Geist at the 12px meta size, well inside 120px.
+    // Only three five-day splits run longer (about 120px); the column truncates those.
+    const long = Array.from({ length: 128 }, (_, m) => daysLabel(m))
+      .filter((l) => l.length > 18)
+      .sort();
+    expect(long).toEqual(["Mon, Tue, Thu, Fri, Sun", "Mon, Tue, Thu, Sat, Sun", "Mon, Wed, Thu, Sat, Sun"]);
+  });
+
+  it("spells out the days for a tooltip", () => {
+    expect(daysTitle(mask(1, 3, 5))).toBe("Monday, Wednesday, Friday");
+    expect(daysTitle(EVERY_DAY)).toBe("Every day");
+    expect(daysTitle(WEEKDAYS_MASK)).toBe("Weekdays");
   });
 });
 

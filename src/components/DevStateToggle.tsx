@@ -8,6 +8,9 @@ import { PauseCard, ParkCard, QuietCard, SealedAppCard, TitleNudge, WelcomeCard 
 import { ErrorBoundary, type BoundaryKind } from "./ErrorBoundary";
 import { useStore } from "../state/store";
 import { useRecap } from "../state/recap";
+import { useAccess } from "../state/accessibility";
+import { useTranslocated } from "./TranslocationNotice";
+import { platform } from "../lib/platform";
 import { useTrackers } from "../state/trackers";
 import { useTheme } from "../state/theme";
 import { inTauri, native } from "../lib/native";
@@ -210,13 +213,14 @@ function ExtFrame({ title, src, w, h, onHeight }: { title: string; src: string; 
 }
 
 /** Kept outside the component: the panel remounts as the held page or onboarding takes over. */
-const useDev = create<{ open: boolean; shown: Surface[]; extState: ExtState; popupH: number; creator: boolean; icAt: number }>()(() => ({
+const useDev = create<{ open: boolean; shown: Surface[]; extState: ExtState; popupH: number; creator: boolean; icAt: number; loginApproval: boolean }>()(() => ({
   open: false,
   shown: [],
   extState: "sealed",
   popupH: 230,
   creator: false,
   icAt: 0,
+  loginApproval: false,
 }));
 const closeCreator = () => {
   closeThemeCreator();
@@ -243,6 +247,9 @@ export function DevStateToggle() {
   const lockedTab = useStore((s) => s.lockedToast);
   const blockPrompt = useStore((s) => s.blockPrompt);
   const update = useUpdate((s) => (s.ready && s.later !== s.ready.version ? s.ready : null));
+  const accessLost = useAccess((s) => !!s.status?.lost);
+  const translocated = useTranslocated((s) => s.on);
+  const loginApproval = useDev((s) => s.loginApproval);
   const setOpen = (open: boolean) => useDev.setState({ open });
   const setExtState = (extState: ExtState) => useDev.setState({ extState });
   // The popup has no Pause mode of its own: during one, nothing is sealed.
@@ -443,6 +450,41 @@ export function DevStateToggle() {
             >
               Update ready
             </Act>
+            <Act
+              on={accessLost}
+              title="The Mac notice after an update takes Accessibility away"
+              onClick={() => {
+                if (accessLost) return void useAccess.getState().dismissLost();
+                // A Mac preview loses it in the mock, so the live re-read agrees; Windows only shows it.
+                if (platform() !== "mac") return useAccess.setState({ status: { supported: false, trusted: true, lost: true } });
+                mockControls.access({ trusted: false, lost: true });
+                void useAccess.getState().refresh();
+              }}
+            >
+              Accessibility lost
+            </Act>
+            <Act
+              on={translocated}
+              title="The Mac notice while Sanctum runs from Downloads"
+              onClick={() => {
+                if (mock) mockControls.translocated(!translocated);
+                useTranslocated.setState({ on: !translocated });
+              }}
+            >
+              Running from Downloads
+            </Act>
+            {mock && platform() === "mac" ? (
+              <Act
+                on={loginApproval}
+                title="The hint under Open at login in Setup › Behavior; reopen Behavior to see it"
+                onClick={() => {
+                  mockControls.loginApproval(!loginApproval);
+                  useDev.setState({ loginApproval: !loginApproval });
+                }}
+              >
+                Login Item approval
+              </Act>
+            ) : null}
             <Act
               on={!!blockPrompt}
               onClick={() => {

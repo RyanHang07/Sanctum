@@ -2,11 +2,14 @@
 //! Tauri, the background threads and the windows.
 
 mod activity;
+mod access;
+mod appid;
 mod apps;
 mod backup;
 mod blocker;
 pub mod bridge;
 mod browser;
+mod chime;
 mod classify;
 mod cloud;
 mod cmd;
@@ -22,6 +25,7 @@ mod ladder;
 mod unlock;
 mod updates;
 mod launcher;
+mod macapps;
 mod live;
 mod live_run;
 mod live_seal;
@@ -37,6 +41,7 @@ mod note_share;
 mod planner;
 mod profiles;
 mod quiet;
+mod quit_reason;
 mod session;
 mod startup;
 mod stats;
@@ -116,7 +121,7 @@ impl Shared {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    mac_menu(tauri::Builder::default())
         // Must be registered first: a second launch focuses the existing window instead.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main_window(app)))
         // Images in notes, from the database (src/note_images.rs).
@@ -148,11 +153,22 @@ pub fn run() {
             // Start with Windows is on by default (SPEC 4.11 step 6). The startup entry is
             // rewritten on every launch, so an update or reinstall can't lose it; the
             // on/off switch is Windows' own (src/startup.rs).
-            startup::ensure(app.handle());
+            startup::ensure(app.handle(), Some(&conn));
             // Images no note uses any more (a day old or older).
             let _ = note_images::sweep(&conn, session::now_ms());
-            let start_in_tray = std::env::args().any(|a| a == AUTOSTART_ARG)
-                && db::get_setting(&conn, "on_login")?.as_deref() == Some("tray");
+            // A Mac's Login Item passes no flag (Slice 7): a launch soon after startup with the
+            // item on counts as logging in.
+            #[cfg(target_os = "macos")]
+            let login_item_on = startup::mac_status(crate::macapps::login_item_status()).enabled;
+            #[cfg(not(target_os = "macos"))]
+            let login_item_on = false;
+            let login = startup::login_launch(
+                std::env::args().any(|a| a == AUTOSTART_ARG),
+                cfg!(target_os = "macos"),
+                sysinfo::System::uptime(),
+                login_item_on,
+            );
+            let start_in_tray = login && db::get_setting(&conn, "on_login")?.as_deref() == Some("tray");
 
             app.manage(Shared {
                 db: Mutex::new(conn),
@@ -230,6 +246,7 @@ pub fn run() {
                 match window::resolve_close(shared.sealed(), saved.as_deref()) {
                     CloseAction::Tray => {
                         let _ = window.hide();
+                        window::sync_dock(app);
                     }
                     CloseAction::Quit => window::quit_via_window(app),
                     CloseAction::Ask => {
@@ -265,6 +282,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             db::commands::db_status,
+            access::accessibility_status,
+            access::accessibility_open,
+            access::accessibility_dismiss_lost,
             db::commands::get_setting,
             db::commands::set_setting,
             window::commands::set_app_state,
@@ -298,6 +318,8 @@ pub fn run() {
             note_windows::note_window_list,
             updates::update_check,
             startup::startup_status,
+            startup::app_translocated,
+            chime::play_sound,
             startup::set_startup,
             note_images::save_note_image,
             note_share::share_note,
@@ -459,8 +481,92 @@ pub fn run() {
             gcal::commands::gcal_delete_event,
             gcal::commands::gcal_open
         ])
-        .run(tauri::generate_context!())
-        .unwrap_or_else(|e| fatal(&format!("Sanctum couldn't start: {e}"), None));
+        .build(tauri::generate_context!())
+        .unwrap_or_else(|e| fatal(&format!("Sanctum couldn't start: {e}"), None))
+        .run(|app, event| match event {
+            // Mac support, Slice 0 (2026-12-06): Dock › Quit can't end a seal, but log out,
+            // restart, shutdown and Sanctum's own exits always go through. Windows is unchanged:
+            // its close and quit paths already hold a seal (window::resolve_close).
+            tauri::RunEvent::ExitRequested { code, api, .. } => {
+                let sealed = app.try_state::<Shared>().is_some_and(|s| s.sealed());
+                if cfg!(target_os = "macos") {
+                    let reason = quit_reason::current();
+                    if window::should_block_exit(sealed, code, reason) {
+                        api.prevent_exit();
+                    } else if window::quit_saves_first(code, reason) {
+                        // Dock › Quit with no seal: save typing and pending deletes first, as
+                        // every quit on Windows does (window::quit_via_window exits after).
+                        api.prevent_exit();
+                        window::quit_via_window(app);
+                    }
+                }
+            }
+            // A Dock click with no window showing brings one back.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { has_visible_windows, .. } => {
+                let sealed = app.try_state::<Shared>().is_some_and(|s| s.sealed());
+                match window::reopen_target(has_visible_windows, sealed, window::compact_was_last()) {
+                    Some(window::Reopen::Compact) => window::show_compact_window(app),
+                    Some(window::Reopen::Main) => show_main_window(app),
+                    None => {}
+                }
+            }
+            _ => {}
+        });
+}
+
+/// The app menu's Quit, Sanctum's own item rather than the Mac's, so Cmd+Q asks
+/// window::quit_via_window, which a seal holds.
+const APP_MENU_QUIT: &str = "app-quit";
+
+/// A Mac gets Sanctum's app menu; Windows has none.
+fn mac_menu(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    #[cfg(target_os = "macos")]
+    return builder.menu(app_menu).on_menu_event(|app, event| {
+        if event.id() == APP_MENU_QUIT {
+            window::quit_via_window(app);
+        }
+    });
+    #[cfg(not(target_os = "macos"))]
+    builder
+}
+
+/// The Mac's menu bar (Mac support, Slice 0): Sanctum (About, Hide, Quit), Edit so Cmd+C, V, X,
+/// Z and A work in fields, and Window with Minimize (Cmd+M) and Close (Cmd+W, which follows the
+/// saved close choice). No Full screen item: Ctrl+Cmd+F is the window's own shortcut.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn app_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+    let sanctum = Submenu::with_items(
+        app,
+        "Sanctum",
+        true,
+        &[
+            &PredefinedMenuItem::about(app, Some("About Sanctum"), None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::show_all(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, APP_MENU_QUIT, "Quit Sanctum", true, Some("CmdOrCtrl+Q"))?,
+        ],
+    )?;
+    let edit = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, None)?,
+            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )?;
+    let window = Submenu::with_items(app, "Window", true, &[&PredefinedMenuItem::minimize(app, None)?, &PredefinedMenuItem::close_window(app, None)?])?;
+    Menu::with_items(app, &[&sanctum, &edit, &window])
 }
 
 /// A start that can't go on (2026-11-17: these used to panic with no word to the user). Says why
@@ -479,9 +585,24 @@ fn fatal(message: &str, app_data: Option<&std::path::Path>) -> ! {
         let (text, title) = (wide(message), wide("Sanctum"));
         unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(title.as_ptr()), MB_OK | MB_ICONERROR) };
     }
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("osascript").args(mac_alert_args(message)).status();
     #[cfg(not(windows))]
     eprintln!("{message}");
     std::process::exit(1)
+}
+
+/// The `osascript` arguments that show `message` in an alert on a Mac (Mac support, Slice 0).
+/// The message goes in as an argument the script reads, never into the script's text, so quotes
+/// and backslashes in an error can't break the alert or run as script.
+/// "--" ends osascript's options, so a message starting with "-" isn't read as one.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn mac_alert_args(message: &str) -> Vec<String> {
+    let script = ["on run argv", r#"display alert "Sanctum" message (item 1 of argv) as critical"#, "end run"];
+    let mut args: Vec<String> = script.iter().flat_map(|l| ["-e".to_string(), l.to_string()]).collect();
+    args.push("--".into());
+    args.push(message.into());
+    args
 }
 
 #[cfg(test)]
@@ -503,6 +624,48 @@ mod tests {
         let mut out = Vec::new();
         walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut out);
         out
+    }
+
+    // Mac support, Slice 0 (2026-12-06): a start that fails on a Mac says why in an alert.
+    #[test]
+    fn the_mac_alert_carries_the_message_as_an_argument_not_as_script() {
+        let message = "Sanctum couldn't start: \"db\" at C:\\path\nend tell\ndo shell script \"rm -rf ~\"";
+        let args = mac_alert_args(message);
+        assert!(args.len() >= 3, "{args:?}");
+        assert_eq!(args.last().map(String::as_str), Some(message), "the message is the last argument, unchanged");
+        let script: Vec<&String> = args[..args.len() - 1].iter().collect();
+        // Every -e is followed by script; none of the script holds the message or a piece of it.
+        assert!(script.iter().any(|a| a.contains("on run argv")), "{script:?}");
+        assert!(script.iter().any(|a| a.contains("display alert")), "{script:?}");
+        for a in &script {
+            assert!(!a.contains("rm -rf"), "{a}");
+            assert!(!a.contains("couldn't start"), "{a}");
+        }
+    }
+
+    #[test]
+    fn the_mac_alert_shows_an_empty_or_unicode_message_as_is() {
+        for message in ["", "Sanctum couldn\u{2019}t start: 数据库"] {
+            assert_eq!(mac_alert_args(message).last().map(String::as_str), Some(message));
+        }
+    }
+
+    // Mac support, Slice 0: the Mac's Quit and Dock clicks reach Sanctum. Without a RunEvent
+    // handler, Cmd+Q ends a seal and a Dock click with no window open does nothing.
+    #[test]
+    fn the_app_handles_quit_requests_and_dock_reopens() {
+        let src = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs")).unwrap().replace("\r\n", "\n");
+        // Only the app's code: from the build to the end of run(), not these tests' own text.
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or_default();
+        let run = code.split("generate_context!()").nth(1).unwrap_or_default().split("fn fatal(").next().unwrap_or_default();
+        assert!(run.contains("RunEvent::ExitRequested"), "lib.rs handles ExitRequested");
+        assert!(run.contains("should_block_exit"), "and asks window::should_block_exit");
+        assert!(run.contains("prevent_exit"), "and can refuse");
+        assert!(run.contains("RunEvent::Reopen"), "lib.rs handles a Dock click");
+        assert!(run.contains("reopen_target"), "through window::reopen_target");
+        // The startup failure shows an alert on a Mac, not only a line on stderr.
+        let fatal = code.split("fn fatal(").nth(1).unwrap_or_default().split("\n}\n").next().unwrap_or_default();
+        assert!(fatal.contains("mac_alert_args"), "fatal shows the Mac alert");
     }
 
     /// Commands that stay on the main thread: they show, hide or open windows and pages, read

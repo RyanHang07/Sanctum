@@ -145,7 +145,7 @@ export function DayTab({ date, onDate }: { date: string; onDate: (key: string) =
           {v.top.map((u) => (
             <div key={`${u.kind}:${u.key}`} className="flex h-row items-center gap-3 border-b border-line-soft px-[14px] last:border-b-0">
               <span className={`h-[6px] w-[6px] rounded-full ${CATEGORY[u.category].dot}`} aria-hidden="true" />
-              <span className="min-w-0 grow truncate text-body">{u.kind === "exe" ? appLabel(u.key) : u.key}</span>
+              <span className="min-w-0 grow truncate text-body">{u.kind === "exe" ? appLabel(u.key, true) : u.key}</span>
               <span className="font-mono text-meta text-text-2">{duration(u.seconds)}</span>
               <span className="w-[86px] text-right text-meta text-muted">{CATEGORY[u.category].label}</span>
             </div>

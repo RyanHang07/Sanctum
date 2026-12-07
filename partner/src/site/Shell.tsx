@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { A, usePath } from "./nav";
-import { DOWNLOAD, REPO, starCount, useStars } from "./releases";
+import { REPO, starCount, useStars } from "./releases";
 import { useTheme } from "./theme";
 import { useGrow, useSlidingIndicator, useSwap } from "./motion";
 
-// The site's frame: a top bar (Docs, Changelog, Partners, Download, light/dark) over
+// The site's frame: a top bar (Docs, Releases, Partners, Download, light/dark) over
 // every page, and a footer with the legal links. On a phone the links fold into a menu.
 // When the page follows a Sanctum theme (site/theme.ts), the light/dark
 // switch steps aside. The partner pages (narrow) keep the footer to Privacy and GitHub: one
@@ -13,7 +13,7 @@ import { useGrow, useSlidingIndicator, useSwap } from "./motion";
 
 const LINKS = [
   { href: "/docs", label: "Docs" },
-  { href: "/changelog", label: "Changelog" },
+  { href: "/releases", label: "Releases" },
   { href: "/partner", label: "Partners" },
 ];
 
@@ -95,9 +95,9 @@ export function Shell({ children, wide = true, page = "" }: { children: ReactNod
           <span className="grow" />
           {app ? null : <ThemeToggle dark={dark} toggle={toggle} />}
           <Stars />
-          <a className="button primary site-download" href={DOWNLOAD}>
+          <A className="button primary site-download" href="/download">
             Download
-          </a>
+          </A>
           <button type="button" className="icon-button site-menu" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
             <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
               {menu ? <path d="M4 4l8 8M12 4l-8 8" /> : <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />}
@@ -119,7 +119,7 @@ export function Shell({ children, wide = true, page = "" }: { children: ReactNod
           {view.wide ? (
             <>
               <A href="/docs">Docs</A>
-              <A href="/changelog">Changelog</A>
+              <A href="/releases">Releases</A>
             </>
           ) : null}
           <A href="/privacy">Privacy</A>

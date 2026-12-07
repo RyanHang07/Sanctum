@@ -9,10 +9,12 @@ import { Button } from "../../components/Button";
 import { Segmented } from "../../components/controls";
 import { LockIcon, PlusIcon, XIcon } from "../../components/icons";
 import { AppPicker } from "./AppPicker";
+import { NeedsAccess } from "./NeedsAccess";
 import { native } from "../../lib/native";
 import { gsap, RISE_FROM, RISE_STAGGER, RISE_TO, useGSAP } from "../../lib/gsap";
 import { useMotion } from "../../lib/useMotion";
 import { distractionLabel, guessDistraction } from "../../lib/rules";
+import { foreignAppNote } from "../../lib/foreignApp";
 import { minutes } from "../../lib/time";
 import type { Distraction, DistractionKind, DistractionSuggestion } from "../../lib/types";
 import { useStore } from "../../state/store";
@@ -37,9 +39,11 @@ const fadeButton = `${fade} hover:text-text`;
 /** Removing a distraction deletes it: the danger color on hover (2026-11-20). */
 const fadeDelete = `${fade} hover:text-danger-text focus-visible:text-danger-text`;
 
-/** The second line of a row: the exe, the domain, or where a keyword matches. */
+/** The second line of a row: the exe, the domain, where a keyword matches, or which devices have an app from the other OS. */
 function detail(d: Distraction, label: string): string {
   if (d.kind === "keyword") return "in any title";
+  const note = d.kind === "app" ? foreignAppNote(d.value) : null;
+  if (note) return note;
   return label === d.value ? "" : d.value;
 }
 
@@ -235,6 +239,7 @@ function BlockList() {
         </div>
         <Suggested refreshKey={distractions.length} />
       </div>
+      {filter === "keyword" || distractions.some((d) => d.kind === "keyword") ? <NeedsAccess top hint="Keywords match browser tabs now. App window titles need it." /> : null}
       <div className="flex items-center border-t border-line px-[14px] py-[10px]">
         <Segmented
           label="Show"

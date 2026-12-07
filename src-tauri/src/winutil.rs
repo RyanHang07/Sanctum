@@ -1,5 +1,5 @@
 //! Small Win32 helpers for the launcher and blocker. Window handles cross threads as isize.
-//! Non-Windows builds get inert stubs (design for macOS, don't build it).
+//! A Mac gets the same through macapps.rs (Slice 2); other builds get inert stubs.
 
 use std::collections::HashSet;
 
@@ -141,7 +141,51 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
+/// A Mac (Mac support, Slices 2 and 3, 2026-12-07): `Foreground.hwnd` holds the front app's pid,
+/// so focus and cooldowns are per app. With Accessibility the title is the app's front window's
+/// and minimize takes that one window; without it the title is empty and minimize hides the
+/// whole app, as Cmd+H does. Focusing brings the app forward.
+#[cfg(target_os = "macos")]
+mod imp {
+    use super::*;
+    use crate::macapps;
+
+    pub fn windowed_pids() -> HashSet<u32> {
+        macapps::regular_app_pids().into_iter().collect()
+    }
+    pub fn foreground() -> Option<Foreground> {
+        let pid = macapps::frontmost_pid()?;
+        let title = if macapps::ax_trusted() { macapps::front_window_title(pid).unwrap_or_default() } else { String::new() };
+        Some(Foreground { hwnd: pid as isize, pid, title })
+    }
+    pub fn idle_ms() -> i64 {
+        macapps::idle_ms()
+    }
+    pub fn minimize(hwnd: isize) {
+        let pid = hwnd as u32;
+        if hwnd > 0 && pid != std::process::id() && !(macapps::ax_trusted() && macapps::minimize_front_window(pid)) {
+            macapps::hide(pid);
+        }
+    }
+    /// Helper processes aren't apps, so only the app's own process hides (and hides them all).
+    pub fn minimize_windows_of(pids: &[u32]) {
+        for &pid in pids.iter().filter(|&&p| p != std::process::id()) {
+            macapps::hide(pid);
+        }
+    }
+    pub fn focus(hwnd: isize) -> bool {
+        hwnd > 0 && macapps::activate(hwnd as u32)
+    }
+    pub fn focus_process_window(pids: &[u32]) -> bool {
+        let open = windowed_pids();
+        pids.iter().filter(|p| open.contains(p)).any(|&p| macapps::activate(p))
+    }
+    pub fn process_snapshot() -> Vec<(u32, String)> {
+        macapps::processes()
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 mod imp {
     use super::*;
     pub fn windowed_pids() -> HashSet<u32> {
@@ -167,3 +211,50 @@ mod imp {
 }
 
 pub use imp::*;
+
+/// What names a running process for the blocker and activity (Slice 2): its lowercase exe name
+/// on Windows, its app's bundle id on a Mac (from the path, so helpers count as their app).
+pub fn app_id(name: &str, exe: Option<&std::path::Path>) -> String {
+    #[cfg(target_os = "macos")]
+    return crate::macapps::app_id(name, exe.and_then(|p| p.to_str()), crate::macapps::bundle_id_at);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = exe;
+        name.to_lowercase()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn a_process_is_named_by_its_app_on_each_os() {
+        #[cfg(not(target_os = "macos"))]
+        assert_eq!(app_id("Discord.exe", Some(Path::new("C:\\Users\\r\\Discord\\Discord.exe"))), "discord.exe");
+        #[cfg(target_os = "macos")]
+        {
+            let calc = "/System/Applications/Calculator.app/Contents/MacOS/Calculator";
+            assert_eq!(app_id("Calculator", Some(Path::new(calc))), "com.apple.calculator");
+            assert_eq!(app_id("cfprefsd", Some(Path::new("/usr/sbin/cfprefsd"))), "cfprefsd");
+            assert_eq!(app_id("WindowServer", None), "windowserver");
+        }
+    }
+
+    /// On a Mac the front "window" is the front app; its title needs Accessibility.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_macs_foreground_is_its_front_app() {
+        if let Some(f) = foreground() {
+            assert_eq!(f.hwnd, f.pid as isize);
+            if !crate::macapps::ax_trusted() {
+                assert!(f.title.is_empty(), "no title without Accessibility");
+            }
+        }
+        assert!(idle_ms() >= 0);
+        // Sanctum never hides itself.
+        minimize(std::process::id() as isize);
+        minimize_windows_of(&[std::process::id()]);
+    }
+}

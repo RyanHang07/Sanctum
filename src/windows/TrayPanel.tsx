@@ -11,6 +11,7 @@ import { useStore } from "../state/store";
 import { remoteSealLine, useLiveRemoteSeals } from "../state/remoteSeals";
 import { clock, countdown } from "../lib/time";
 import { durationsMin } from "../theme/tokens";
+import { shortcutLabel } from "../lib/shortcuts";
 import type { NextCheckin, Profile, Routine, RoutineCheck, SessionView, Todo } from "../lib/types";
 
 // The tray panel (design/screens/Tray.dc.html): a 340px frameless window above the
@@ -289,7 +290,7 @@ export function TrayPanel() {
           </div>
           <div className="flex gap-[6px]">
             <button type="button" onClick={() => void native.showCompact()} className="flex h-8 flex-1 items-center justify-center gap-2 rounded-control border border-line-input bg-raised text-meta text-text transition-colors duration-ui ease-ui hover:border-check-line hover:bg-line">
-              Compact timer<span className="font-mono text-micro text-muted">Ctrl M</span>
+              Compact timer<span className="font-mono text-micro text-muted">{shortcutLabel("compact")}</span>
             </button>
             <button type="button" onClick={() => void native.showMain()} className="flex h-8 flex-1 items-center justify-center rounded-control border border-line-input bg-raised text-meta text-text transition-colors duration-ui ease-ui hover:border-check-line hover:bg-line">
               Open Sanctum
@@ -320,7 +321,7 @@ export function TrayPanel() {
             className="flex h-8 items-center justify-center gap-2 rounded-control bg-sealed text-body font-semibold text-sealed-on transition-[filter] duration-ui ease-ui enabled:hover:brightness-110 disabled:opacity-50"
           >
             Enter focus
-            <Kbd onFill>Ctrl ↵</Kbd>
+            <Kbd onFill>{shortcutLabel("enterFocus")}</Kbd>
           </button>
         </div>
       )}

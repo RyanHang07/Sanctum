@@ -18,8 +18,8 @@ import { SoundsSection } from "./setup/Sounds";
 import { DndQuietRow, DndRow } from "./setup/Dnd";
 import { WeekTargetRow, WeeklyRecapRow } from "./setup/WeekTarget";
 import { MyAccountTab } from "./setup/MyAccount";
-import { isFolded, SETUP_TABS, tabFor, type Tab } from "./setup/tabs";
-import { ProtectionSection, useProtectionStatus } from "./setup/Protection";
+import { blurbOf, isFolded, SETUP_TABS, tabFor, type Tab } from "./setup/tabs";
+import { hasProtection, ProtectionSection, useProtectionStatus } from "./setup/Protection";
 import { useStore, type SetupTab } from "../state/store";
 import { opensOf, ruleLabel } from "../lib/rules";
 import { minutes } from "../lib/time";
@@ -29,6 +29,8 @@ import { useSwap } from "../lib/useSwap";
 import { useTrackers } from "../state/trackers";
 import { GOAL_MINUTES } from "./setup/options";
 import { RestDays } from "./setup/RestDays";
+import { osCopy } from "../lib/platformCopy";
+import { platform } from "../lib/platform";
 
 function ProfilesSection() {
   const profiles = useStore((s) => s.profiles);
@@ -97,14 +99,15 @@ const TOMORROW_MARKS: { value: string; label: string }[] = [
   { value: "12:00", label: "Before noon" },
 ];
 
-const ON_LOGIN: { value: OnLogin; label: string }[] = [
+// Read when Behavior shows, so a Mac says menu bar where Windows says tray (Slice 7).
+const onLoginOptions = (): { value: OnLogin; label: string }[] => [
   { value: "home", label: "Open Today" },
-  { value: "tray", label: "Start in tray" },
+  { value: "tray", label: osCopy().trayStart },
 ];
 
-const CLOSE: { value: CloseAction; label: string }[] = [
+const closeOptions = (): { value: CloseAction; label: string }[] => [
   { value: "ask", label: "Ask every time" },
-  { value: "tray", label: "Minimize to tray" },
+  { value: "tray", label: osCopy().trayKeep },
   { value: "quit", label: "Quit Sanctum" },
 ];
 
@@ -178,8 +181,10 @@ function TomorrowRows() {
   );
 }
 
-/** Windows' Do not disturb while sealed and in quiet hours, in Behavior. */
+/** Windows' Do not disturb while sealed and in quiet hours, in Behavior. Hidden on a Mac for
+ *  the first release (decided 2026-12-06): Focus needs a Shortcut and Automation permission. */
 function DndSection() {
+  if (platform() === "mac") return null;
   return (
     <Section title="Do not disturb">
       <DndRow />
@@ -206,10 +211,10 @@ function BehaviorSection() {
       >
         <StartupRow />
         <Row label="On login">
-          <MiniSelect label="On login" value={settings.onLogin} options={ON_LOGIN} onChange={setOnLogin} />
+          <MiniSelect label="On login" value={settings.onLogin} options={onLoginOptions()} onChange={setOnLogin} />
         </Row>
         <Row label="Close button">
-          <MiniSelect label="Close button" value={settings.closeAction} options={CLOSE} onChange={setCloseAction} />
+          <MiniSelect label="Close button" value={settings.closeAction} options={closeOptions()} onChange={setCloseAction} />
         </Row>
         <Row label="Go compact when focus starts">
           <Switch label="Go compact when focus starts" checked={settings.compactOnFocus} onChange={setCompactOnFocus} />
@@ -233,10 +238,11 @@ function StartupRow() {
     window.addEventListener("focus", load);
     return () => window.removeEventListener("focus", load);
   }, []);
+  // A Mac's Login Item can wait for approval in System Settings (Slice 7); Windows never does.
   return (
-    <Row label="Start with Windows">
+    <Row label={osCopy().startAtLogin} hint={status?.needsApproval ? osCopy().loginApproval : undefined}>
       <Switch
-        label="Start with Windows"
+        label={osCopy().startAtLogin}
         checked={status?.enabled ?? false}
         onChange={(on) => void native.setStartup(on).then(setStatus).catch((e) => useStore.getState().showNotice({ lead: errorText(e) }))}
       />
@@ -397,7 +403,7 @@ export function Setup() {
           {shownProfile ? <ProfileDetail profile={shownProfile} /> : (<>
           <div className="flex shrink-0 flex-col gap-[2px]">
             <h2 className="m-0 text-[16px] font-semibold tracking-[-0.01em]">{current.label}</h2>
-            <p className="m-0 text-body text-muted">{current.blurb}</p>
+            <p className="m-0 text-body text-muted">{blurbOf(current)}</p>
           </div>
           {current.id === "profiles" ? (
             <div className="flex flex-col gap-4">
@@ -416,7 +422,7 @@ export function Setup() {
           ) : null}
           {current.id === "protection" ? (
             <div className="flex flex-col gap-4">
-              <ProtectionSection />
+              {hasProtection() ? <ProtectionSection /> : null}
               <div data-setup-section="browser" className="flex scroll-mt-2 flex-col gap-4">
                 <BrowsersSection titled />
               </div>

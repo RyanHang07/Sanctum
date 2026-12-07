@@ -1,4 +1,11 @@
 {
+  "redirects": [
+    {
+      "source": "/changelog",
+      "destination": "/releases",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",

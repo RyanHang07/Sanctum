@@ -222,7 +222,7 @@ export function PendingBox({ week, onOpen }: { week: string; onOpen: (i: AgendaI
     <section
       {...park.props}
       aria-label="Pending"
-      className={`flex min-h-0 min-w-0 flex-col gap-[2px] overflow-y-auto rounded-panel border p-[6px] [scrollbar-width:none] transition-colors duration-ui ease-ui ${
+      className={`flex min-h-0 min-w-0 flex-col gap-[2px] overflow-y-auto rounded-panel border p-[6px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-colors duration-ui ease-ui ${
         park.over ? "border-sealed bg-sealed-tint" : "border-line bg-panel"
       }`}
     >

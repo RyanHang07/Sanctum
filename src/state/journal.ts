@@ -3,6 +3,7 @@ import { errorText, native } from "../lib/native";
 import { DEFAULT_SETUP, type JournalSetup } from "../lib/journalPrompts";
 import type { JournalLock } from "../lib/types";
 import { useStore } from "./store";
+import { osCopy } from "../lib/platformCopy";
 
 // The journal's setup (prompts, daily count) and its lock state. Pages themselves load
 // per day in JournalPage; the backend refuses them while the journal is locked.
@@ -120,7 +121,7 @@ export const useJournal = create<JournalStore>()((set, get) => ({
       const lock = await native.journalUnlockHello();
       if (lock.unlocked) await saveHeld();
       set({ lock });
-      return lock.unlocked ? null : "Windows Hello didn't confirm it was you.";
+      return lock.unlocked ? null : osCopy().helloFailed;
     } catch (e) {
       return errorText(e);
     }

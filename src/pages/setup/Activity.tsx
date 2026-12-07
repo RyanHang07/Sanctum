@@ -3,10 +3,12 @@ import { AWAY_MINUTES } from "./options";
 import { MiniSelect } from "../../components/controls";
 import { AppListField, Row, Section } from "./parts";
 import { ActivityRulesSection } from "./ActivityRules";
+import { NeedsAccess } from "./NeedsAccess";
 import { CATEGORY } from "../stats/parts";
 import { startOfToday, useStore } from "../../state/store";
 import { native } from "../../lib/native";
 import { minutes } from "../../lib/time";
+import { osCopy } from "../../lib/platformCopy";
 import type { ActivitySummary } from "../../lib/types";
 
 export { ActivityRulesSection, ruleKindOf } from "./ActivityRules";
@@ -65,11 +67,12 @@ export function ActivitySection() {
         <MiniSelect label="Count you as away after" value={settings.idleThresholdMin} options={IDLE} onChange={(v) => set("idleThresholdMin", v)} />
       </Row>
       <Row label="Never away while these are open" hint="Calls and video">
-        <AppListField label="Never away while these are open" saved={settings.passiveApps} placeholder="zoom.exe, teams.exe" onSave={(v) => set("passiveApps", v)} />
+        <AppListField label="Never away while these are open" saved={settings.passiveApps} placeholder={osCopy().passiveAppsExample} onSave={(v) => set("passiveApps", v)} />
       </Row>
       <Row label="Hide window titles for" hint="Their titles are kept as (private)">
-        <AppListField label="Hide window titles for" saved={settings.privateApps} placeholder="1password.exe" onSave={(v) => set("privateApps", v)} />
+        <AppListField label="Hide window titles for" saved={settings.privateApps} placeholder={osCopy().privateAppsExample} onSave={(v) => set("privateApps", v)} />
       </Row>
+      <NeedsAccess hint="Window titles on this Mac need it. Without it, apps still count by name." />
       <Row label="Keep history for">
         <MiniSelect label="Keep history for" value={settings.retentionDays} options={RETENTION} onChange={(v) => set("retentionDays", v)} />
       </Row>

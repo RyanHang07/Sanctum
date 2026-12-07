@@ -4,6 +4,7 @@ import { guessDistraction, normalizeAllow, normalizeDomain } from "../rules";
 import { catalogDistractions } from "../catalog";
 import type { Distraction, DistractionSuggestion, NewDistraction } from "../types";
 import { state, clone } from "./state";
+import { platform } from "../platform";
 
 export const DURATIONS = [15, 30, 45, 60, 75, 90, 105, 120];
 
@@ -15,6 +16,12 @@ const SAMPLE_APPS: InstalledApp[] = [
   { name: "Steam", exe: "steam.exe", launch: "C:\\Mock\\Steam.lnk", running: false },
   { name: "Visual Studio Code", exe: "code.exe", launch: "C:\\Mock\\Visual Studio Code.lnk", running: true },
   { name: "Zoom", exe: "zoom.exe", launch: "C:\\Mock\\Zoom.lnk", running: false },
+];
+/** A Mac lists bundle ids (Slice 7's app picker in Activity). */
+const MAC_SAMPLE_APPS: InstalledApp[] = [
+  { name: "Discord", exe: "com.hnc.discord", launch: "/Applications/Discord.app", running: true },
+  { name: "Obsidian", exe: "md.obsidian", launch: "/Applications/Obsidian.app", running: false },
+  { name: "Visual Studio Code", exe: "com.microsoft.vscode", launch: "/Applications/Visual Studio Code.app", running: true },
 ];
 
 export function find(id: number): Profile {
@@ -150,7 +157,7 @@ export const profileHandlers: Record<string, (a: any) => unknown> = {
     );
     return [...used, ...common].filter((s) => !flagged.has(`${s.kind}:${s.value}`));
   },
-  list_installed_apps: () => clone(SAMPLE_APPS),
+  list_installed_apps: () => clone(platform() === "mac" ? MAC_SAMPLE_APPS : SAMPLE_APPS),
   app_icon: () => null,
   launch_profile: ({ id }): LaunchReport => {
     const report: LaunchReport = { opened: [], focused: [], missing: [], failed: [] };

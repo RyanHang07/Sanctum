@@ -19,7 +19,7 @@ const SPANS = [
 const CATS: Category[] = ["productive", "neutral", "distracting"];
 
 function Row({ u, total, scope, onSet }: { u: Usage; total: number; scope: number; onSet: (u: Usage, c: Category) => void }) {
-  const name = u.kind === "exe" ? appLabel(u.key) : u.key;
+  const name = u.kind === "exe" ? appLabel(u.key, true) : u.key;
   return (
     <div className="relative flex h-row items-center gap-3 border-b border-line-soft px-[14px] last:border-b-0">
       <span className={`h-[6px] w-[6px] shrink-0 rounded-full ${CATEGORY[u.category].dot}`} aria-hidden="true" />
@@ -74,7 +74,7 @@ export function ActivityTab() {
     try {
       const changed = await native.statsReclassify(u.kind, u.key, c, scope || null);
       const where = scope ? `in ${profiles.find((p) => p.id === scope)?.name ?? "that profile"}` : "everywhere";
-      showNotice({ lead: `${u.kind === "exe" ? appLabel(u.key) : u.key} is ${CATEGORY[c].label.toLowerCase()} ${where}.`, rest: changed ? `${changed} past entries recounted.` : undefined });
+      showNotice({ lead: `${u.kind === "exe" ? appLabel(u.key, true) : u.key} is ${CATEGORY[c].label.toLowerCase()} ${where}.`, rest: changed ? `${changed} past entries recounted.` : undefined });
       load();
     } catch (e) {
       showNotice({ lead: errorText(e) });

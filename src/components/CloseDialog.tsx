@@ -7,14 +7,16 @@ import { errorText, native } from "../lib/native";
 import { quitSaved } from "../state/quit";
 import { clock, countdown } from "../lib/time";
 import { ExitFade } from "../lib/exitFade";
+import { osCopy } from "../lib/platformCopy";
 
 type Choice = "tray" | "quit";
 
 /** While sealed, what the dialog says about quitting: when it opens, if a session knows its end. */
 export function quitOpens(endsAt: number | null | undefined): { subtitle: string; quit: string } {
-  if (!endsAt) return { subtitle: "You’re sealed. Sanctum will keep running in the tray.", quit: "Not while sealed. Quitting now counts as breaking the seal." };
+  const where = osCopy().trayWhere;
+  if (!endsAt) return { subtitle: `You’re sealed. Sanctum will keep running ${where}.`, quit: "Not while sealed. Quitting now counts as breaking the seal." };
   const at = clock(endsAt);
-  return { subtitle: `Quit opens at ${at}. Until then, Sanctum keeps running in the tray.`, quit: `Opens at ${at}. Quitting before then breaks the seal.` };
+  return { subtitle: `Quit opens at ${at}. Until then, Sanctum keeps running ${where}.`, quit: `Opens at ${at}. Quitting before then breaks the seal.` };
 }
 
 /** Close dialog (design/gate-canvas/project/CloseDialog.dc.html). */
@@ -55,8 +57,8 @@ export function CloseDialog() {
   const options = [
     {
       id: "tray" as const,
-      title: "Minimize to tray",
-      desc: "Keeps blocking, check-ins, and calendar sync running. Click the tray icon to reopen.",
+      title: osCopy().trayKeep,
+      desc: osCopy().trayKeepDesc,
     },
     {
       id: "quit" as const,
@@ -135,7 +137,7 @@ export function CloseDialog() {
               Cancel
             </Button>
             <Button variant="primary" className="gap-[10px] px-[14px]" onClick={confirm}>
-              {choice === "quit" ? "Quit" : "Minimize"}
+              {choice === "quit" ? "Quit" : osCopy().trayKeepButton}
               <Kbd onFill>↵</Kbd>
             </Button>
           </div>

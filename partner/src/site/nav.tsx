@@ -7,15 +7,26 @@ import { landAt } from "./motion";
 export function go(href: string) {
   const [path, hash] = href.split("#");
   history.pushState(null, "", `${path || location.pathname}${hash ? `#${hash}` : ""}`);
+  canonicalPath();
   dispatchEvent(new PopStateEvent("popstate"));
   landAt(hash || null);
 }
 
+/** Old addresses and where they live now: the changelog became Releases in v0.7.0. */
+const MOVED: Record<string, string> = { "/changelog": "/releases" };
+
+/** The current path, with an old address moved in place (query and #anchor kept). */
+export function canonicalPath(): string {
+  const moved = MOVED[location.pathname.replace(/\/$/, "")];
+  if (moved) history.replaceState(history.state, "", `${moved}${location.search}${location.hash}`);
+  return location.pathname;
+}
+
 /** The current path, updated on every move (and the browser's back and forward). */
 export function usePath(): string {
-  const [path, setPath] = useState(location.pathname);
+  const [path, setPath] = useState(canonicalPath);
   useEffect(() => {
-    const on = () => setPath(location.pathname);
+    const on = () => setPath(canonicalPath());
     addEventListener("popstate", on);
     return () => removeEventListener("popstate", on);
   }, []);

@@ -1,3 +1,4 @@
+import { appName, isCatalogMacId, osOfApp } from "../../lib/appId";
 import type { Category, SessionOutcome } from "../../lib/types";
 
 // Shared by the Stats tabs: the category colors (as Overview's "Where time went") and
@@ -23,5 +24,9 @@ export function duration(seconds: number): string {
   return h ? `${h}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`;
 }
 
-/** A sealed app or site's name for people: "discord.exe" → "discord". */
-export const appLabel = (key: string) => key.replace(/\.exe$/i, "");
+/**
+ * A sealed app or site's name for people: "discord.exe" → "discord". Sites and Mac bundle ids
+ * look alike ("youtube.com", "com.example.app"), so a Mac id reads as a name only when the catalog
+ * knows it, or when the caller knows it's an app.
+ */
+export const appLabel = (key: string, isApp = false) => (isCatalogMacId(key) || (isApp && osOfApp(key) === "mac") ? appName(key) : key.replace(/\.exe$/i, ""));

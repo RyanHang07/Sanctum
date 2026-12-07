@@ -11,6 +11,7 @@ import { SAMPLE_EVENT } from "../placeholders";
 import { countdown } from "../../lib/time";
 import { at, SLOT, CHIP, ROW, Field, Track } from "./card";
 import { RemoteSealLine } from "./FocusPanel";
+import { shortcutLabel } from "../../lib/shortcuts";
 
 export function SessionBar() {
   const session = useStore((s) => s.session);
@@ -69,7 +70,7 @@ export function SessionBar() {
             <Button size="cell" onClick={() => void native.showCompact()} className="@container w-full text-text-2!">
               Compact
               <span data-testid="compact-kbd" className="hidden @[150px]:inline">
-                <Kbd>Ctrl M</Kbd>
+                <Kbd>{shortcutLabel("compact")}</Kbd>
               </span>
             </Button>
           </div>

@@ -1,10 +1,17 @@
 import { useEffect, useState } from "react";
 
 // Sanctum's releases, read live from GitHub (v0.2 site). The release workflow writes each
-// version's CHANGELOG.md section into its notes, so this is the changelog. Read once per visit.
+// version's CHANGELOG.md section into its notes, so this is the changelog (the Releases page).
+// Read once per visit.
 
 export const REPO = "https://github.com/ryanhang07/sanctum";
 export const DOWNLOAD = `${REPO}/releases/latest`;
+/** The Mac build's first open, until Apple signs it (2026-12-06). */
+export const MAC_FIRST_OPEN = "It isn't signed by Apple yet, so the first open needs System Settings › Privacy & Security › Open Anyway.";
+/** The Mac build is early (v0.7.0, the first public one): who it runs on. */
+export const MAC_EARLY = "An early build for Apple silicon (M1 and later) on macOS 13.3 or later.";
+/** Until Apple signs it, an update is a new app to macOS, so its permissions are asked again. */
+export const MAC_PERMISSIONS = "Until Apple signs it, macOS asks for its permissions again after each update.";
 const API = "https://api.github.com/repos/ryanhang07/sanctum/releases?per_page=30";
 
 export interface Release {
@@ -15,6 +22,16 @@ export interface Release {
   url: string;
   /** The Windows installer, when the release has one. */
   installer: string | null;
+  /** The Mac disk image (Apple silicon), when the release has one. */
+  mac: string | null;
+}
+
+type Asset = { name: string; browser_download_url: string };
+
+/** The release's Mac .dmg: the Apple silicon one when there are several. */
+export function macAsset(assets: Asset[]): string | null {
+  const dmgs = assets.filter((a) => a.name.toLowerCase().endsWith(".dmg"));
+  return (dmgs.find((a) => a.name.includes("aarch64")) ?? dmgs[0])?.browser_download_url ?? null;
 }
 
 interface GitHubRelease {
@@ -25,7 +42,7 @@ interface GitHubRelease {
   html_url: string;
   draft: boolean;
   prerelease: boolean;
-  assets: { name: string; browser_download_url: string }[];
+  assets: Asset[];
 }
 
 let once: Promise<Release[]> | null = null;
@@ -43,6 +60,7 @@ export function fetchReleases(): Promise<Release[]> {
           notes: r.body ?? "",
           url: r.html_url,
           installer: r.assets.find((a) => a.name.endsWith("-setup.exe"))?.browser_download_url ?? null,
+          mac: macAsset(r.assets),
         })),
     )
     .catch((e: unknown) => {

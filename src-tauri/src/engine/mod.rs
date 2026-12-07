@@ -291,6 +291,10 @@ fn app_name(shared: &Shared, exe: &str) -> String {
     if let Some(a) = shared.apps.locked().as_ref().and_then(|list| list.iter().find(|a| a.exe == exe).cloned()) {
         return a.name;
     }
+    // A Mac bundle id reads by its catalog name or last part ("Discord" for com.hnc.discord).
+    if crate::appid::os_of(exe) == Some(crate::appid::Os::Mac) {
+        return crate::appid::label(exe);
+    }
     let stem = exe.trim_end_matches(".exe");
     let mut c = stem.chars();
     c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()

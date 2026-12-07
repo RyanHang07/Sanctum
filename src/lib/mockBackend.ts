@@ -6,7 +6,7 @@
 import { resetMockTrackers, trackerControls, trackerHandlers } from "./mockTrackers";
 import { insightControls, insightHandlers, resetMockInsights } from "./mockInsights";
 import { state, setState, freshState, resetHooks } from "./mock/state";
-import { mockUpdates, mockExtension, systemHandlers, systemControls } from "./mock/system";
+import { mockUpdates, mockExtension, mockAccess, mockMacSystem, systemHandlers, systemControls } from "./mock/system";
 import { profileHandlers } from "./mock/profiles";
 import { mockShares, resetNoteWindows, noteHandlers } from "./mock/notes";
 import { mockJournal, mockJournalExport, journalHandlers } from "./mock/journal";
@@ -18,7 +18,7 @@ import { statsHandlers, statsControls } from "./mock/stats";
 import { plannerHandlers } from "./mock/planner";
 import { gcalHandlers, gcalControls } from "./mock/gcal";
 export { mockJournal, mockJournalExport } from "./mock/journal";
-export { mockUpdates, mockExtension } from "./mock/system";
+export { mockUpdates, mockExtension, mockAccess } from "./mock/system";
 export { mockShares, mockNoteImageUrl, MOCK_NOTES_CHANNEL } from "./mock/notes";
 export { onMockReset } from "./mock/state";
 export type { MockAccount } from "./mock/state";
@@ -32,6 +32,8 @@ export function resetMockBackend() {
   mockShares.clear();
   mockExtension.theme = null;
   Object.assign(mockUpdates, { available: null, applied: false });
+  Object.assign(mockAccess, { trusted: false, lost: false });
+  Object.assign(mockMacSystem, { translocated: false, needsApproval: false });
   Object.assign(mockJournal, { days: new Map(), lock: "none", pin: null, unlocked: false });
   Object.assign(mockJournalExport, { name: null, text: null });
   setState(freshState());

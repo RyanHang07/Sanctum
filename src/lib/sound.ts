@@ -3,6 +3,9 @@
 // Synthesized with Web Audio so nothing is bundled: bell partials for chimes, filtered noise
 // for latches and knocks, filtered saws for deep swells, all through a short synthetic room.
 
+import { inTauri, native } from "./native";
+import { platform, type OS } from "./platform";
+
 export type Cue = "enter" | "blocked" | "held" | "broken" | "exit" | "checkin";
 export type Style = "chime" | "latch" | "deep";
 
@@ -53,7 +56,7 @@ export function parseStyles(raw: string | null): Styles {
   }
 }
 
-type Ctx = AudioContext;
+type Ctx = BaseAudioContext;
 
 /** A short room: a convolver fed with decaying noise, mixed under the dry signal. */
 function room(ctx: Ctx, out: AudioNode, seconds = 1.6, wet = 0.28): AudioNode {
@@ -75,19 +78,77 @@ function room(ctx: Ctx, out: AudioNode, seconds = 1.6, wet = 0.28): AudioNode {
   return input;
 }
 
-function withContext(ms: number, play: (ctx: Ctx, out: AudioNode, t: number) => void, delay = 0, force = false) {
-  const Ctor = typeof window !== "undefined" ? window.AudioContext : undefined;
-  if ((!enabled && !force) || !Ctor || volume <= 0) return;
-  const ctx = new Ctor();
-  void ctx.resume();
-  const master = ctx.createGain();
-  master.gain.value = 0.32 * volume;
-  // A gentle limiter so stacked partials never clip.
+/** Where a cue plays: in the Mac app, through macOS; anywhere else, through Web Audio. */
+export function soundRoute(os: OS, tauri: boolean): "native" | "web" {
+  return os === "mac" && tauri ? "native" : "web";
+}
+
+/** Rendered channels as a 16-bit PCM WAV file, for the Mac app to play. */
+export function encodeWav(channels: Float32Array[], rate: number): Uint8Array {
+  const n = channels[0]?.length ?? 0;
+  const ch = channels.length;
+  const bytes = new Uint8Array(44 + n * ch * 2);
+  const v = new DataView(bytes.buffer);
+  const text = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  v.setUint32(4, bytes.length - 8, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, ch, true);
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * ch * 2, true);
+  v.setUint16(32, ch * 2, true);
+  v.setUint16(34, 16, true);
+  text(36, "data");
+  v.setUint32(40, n * ch * 2, true);
+  for (let i = 0; i < n; i++) {
+    for (let c = 0; c < ch; c++) {
+      const x = Math.max(-1, Math.min(1, channels[c]![i]!));
+      v.setInt16(44 + (i * ch + c) * 2, Math.round(x * 32767), true);
+    }
+  }
+  return bytes;
+}
+
+/** The output chain every cue goes through: volume, then a gentle limiter so partials never clip. */
+function master(ctx: Ctx): GainNode {
+  const m = ctx.createGain();
+  m.gain.value = 0.32 * volume;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -10;
   comp.ratio.value = 6;
-  master.connect(comp).connect(ctx.destination);
-  play(ctx, master, ctx.currentTime + delay);
+  m.connect(comp).connect(ctx.destination);
+  return m;
+}
+
+/**
+ * On a Mac (Slice 8, 2026-12-07): rendered offline, which no autoplay rule stops, and played by
+ * the app, so a cue sounds even when no Sanctum window has been clicked or one is showing.
+ */
+async function playNative(ms: number, play: (ctx: Ctx, out: AudioNode, t: number) => void, delay: number) {
+  const rate = 44100;
+  const ctx = new OfflineAudioContext(2, Math.ceil((rate * ms) / 1000), rate);
+  play(ctx, master(ctx), 0);
+  const buf = await ctx.startRendering();
+  const wav = encodeWav([buf.getChannelData(0), buf.getChannelData(1)], rate);
+  let bin = "";
+  for (let i = 0; i < wav.length; i += 0x8000) bin += String.fromCharCode(...wav.subarray(i, i + 0x8000));
+  setTimeout(() => void native.playSound(btoa(bin)).catch(() => undefined), delay * 1000);
+}
+
+function withContext(ms: number, play: (ctx: Ctx, out: AudioNode, t: number) => void, delay = 0, force = false) {
+  if ((!enabled && !force) || volume <= 0) return;
+  if (soundRoute(platform(), inTauri())) {
+    if (typeof OfflineAudioContext !== "undefined") void playNative(ms, play, delay).catch(() => undefined);
+    return;
+  }
+  const Ctor = typeof window !== "undefined" ? window.AudioContext : undefined;
+  if (!Ctor) return;
+  const ctx = new Ctor();
+  void ctx.resume();
+  play(ctx, master(ctx), ctx.currentTime + delay);
   setTimeout(() => void ctx.close(), delay * 1000 + ms);
 }
 

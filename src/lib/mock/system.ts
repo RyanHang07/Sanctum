@@ -1,13 +1,25 @@
 /** The app and the machine: settings, version and updates, startup, the guard, Do not disturb, the browser extension's status, exports and backups. */
 import type { GuardStatus, BrowserStatus } from "../types";
+import type { AccessStatus } from "../../state/accessibility";
+import { platform } from "../platform";
 import { bus } from "../bus";
 import pkg from "../../../package.json";
 import { EV, state, clone } from "./state";
 
 /** The browser preview's updates: what a check finds, and whether one was applied. */
 export const mockUpdates: { available: { version: string; notes: string | null } | null; applied: boolean } = { available: null, applied: false };
+/** Accessibility in the preview (Slice 3): a Mac starts without it. Opening the pane turns it on. */
+export const mockAccess: { trusted: boolean; lost: boolean } = { trusted: false, lost: false };
+/** Windows needs no permission, so it answers as access.rs does there. */
+const accessStatus = (): AccessStatus =>
+  platform() === "mac" ? { supported: true, trusted: mockAccess.trusted, lost: mockAccess.lost && !mockAccess.trusted } : { supported: false, trusted: true, lost: false };
+/** Slice 7 on a Mac: running from the temporary copy, and the Login Item waiting for approval. */
+export const mockMacSystem: { translocated: boolean; needsApproval: boolean } = { translocated: false, needsApproval: false };
 /** The theme last sent to the extension. */
 export const mockExtension: { theme: { id: string; scheme: string } | null } = { theme: null };
+
+/** The browser list for this window's OS: a Mac's lists bundle ids and Safari (Slice 5). */
+const platformBrowsers = (): BrowserStatus => (platform() === "mac" ? state.macBrowsers : state.browsers);
 
 function guardStatus(): GuardStatus {
   const g = state.guard;
@@ -21,7 +33,15 @@ export const systemHandlers: Record<string, (a: any) => unknown> = {
   set_setting: ({ key, value }) => void state.settings.set(key, value),
   db_status: () => ({ ready: true, schemaVersion: 2, tables: [], path: "(mock)" }),
 
-  browser_status: (): BrowserStatus => clone(state.browsers),
+  browser_status: (): BrowserStatus => clone(platformBrowsers()),
+  accessibility_status: (): AccessStatus => accessStatus(),
+  // The real pane is a switch the person turns on; the preview turns it on as it opens.
+  accessibility_open: () => {
+    if (platform() === "mac") mockAccess.trusted = true;
+  },
+  accessibility_dismiss_lost: () => {
+    mockAccess.lost = false;
+  },
   // The About version matches the sidebar's: both read package.json.
   app_version: () => pkg.version,
   // The app opens the site's page in your browser; the preview opens it in a new tab (same pages
@@ -41,11 +61,14 @@ export const systemHandlers: Record<string, (a: any) => unknown> = {
   browser_set_theme: ({ id, scheme }: { id: string; scheme: string }) => {
     mockExtension.theme = { id, scheme };
   },
-  startup_status: () => ({ enabled: state.settings.get("mock_startup") !== "0", registered: true }),
+  startup_status: () => ({ enabled: state.settings.get("mock_startup") !== "0", registered: true, needsApproval: platform() === "mac" && mockMacSystem.needsApproval }),
   set_startup: ({ on }: { on: boolean }) => {
     state.settings.set("mock_startup", on ? "1" : "0");
-    return { enabled: on, registered: true };
+    return { enabled: on, registered: true, needsApproval: on && platform() === "mac" && mockMacSystem.needsApproval };
   },
+  // Always false on Windows, as the Rust command is.
+  app_translocated: () => platform() === "mac" && mockMacSystem.translocated,
+  play_sound: () => undefined,
   update_install: () => {
     throw "Sanctum is up to date.";
   },
@@ -95,6 +118,18 @@ export const systemHandlers: Record<string, (a: any) => unknown> = {
 };
 
 export const systemControls = {
+  /** Accessibility on a Mac: turned on or off in System Settings, or lost after an update. */
+  access(patch: { trusted?: boolean; lost?: boolean }) {
+    Object.assign(mockAccess, patch);
+  },
+  /** A Mac running from Downloads (read once at launch, so set it before the window loads). */
+  translocated(on: boolean) {
+    mockMacSystem.translocated = on;
+  },
+  /** A Mac's Login Item waits for approval in System Settings. */
+  loginApproval(on: boolean) {
+    mockMacSystem.needsApproval = on;
+  },
   /** Protection: the next install is declined at the UAC prompt, or the guard brought Sanctum back. */
   guard(patch: { decline?: boolean; restartedAt?: number; outdated?: boolean; lastError?: string | null }) {
     if (patch.decline !== undefined) state.guard.decline = patch.decline;
@@ -104,7 +139,7 @@ export const systemControls = {
   },
   /** The extension connects (or drops) in a browser. */
   extension(exe: string, patch: { connected?: boolean; incognito?: boolean | null; missing?: boolean }) {
-    const b = state.browsers.browsers.find((x) => x.exe === exe);
+    const b = platformBrowsers().browsers.find((x) => x.exe === exe);
     if (!b) return;
     Object.assign(b, patch, patch.connected ? { version: "0.1.0" } : patch.connected === false ? { version: null, incognito: null } : {});
     bus.emit(EV.browser, null);

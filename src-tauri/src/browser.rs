@@ -9,7 +9,7 @@
 use crate::cmd::Text;
 use crate::engine::Locked;
 use crate::distractions::{self, Distraction};
-use crate::{db, engine, session, winutil, Shared};
+use crate::{appid, db, engine, session, winutil, Shared};
 use rand::RngCore;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -44,9 +44,86 @@ pub const BROWSERS: &[(&str, &str, &str)] = &[
     ("Brave", "brave.exe", "BraveSoftware\\Brave-Browser"),
 ];
 
-/// "Comet" for comet.exe.
+/// Chromium browsers on a Mac (Slice 5, 2026-12-07): name, bundle id, and the folder under
+/// ~/Library/Application Support where each reads its NativeMessagingHosts. Comet's folder and
+/// Arc's are unverified on hardware.
+pub const MAC_BROWSERS: &[(&str, &str, &str)] = &[
+    ("Comet", "ai.perplexity.comet", "Comet"),
+    ("Chrome", "com.google.chrome", "Google/Chrome"),
+    ("Edge", "com.microsoft.edgemac", "Microsoft Edge"),
+    ("Brave", "com.brave.browser", "BraveSoftware/Brave-Browser"),
+    ("Arc", "company.thebrowser.browser", "Arc/User Data"),
+    ("Chromium", "org.chromium.chromium", "Chromium"),
+];
+
+/// Safari can't run the extension until a signed build ships a Safari Web Extension, so a seal
+/// that needs the extension holds it (decided 2026-12-07).
+pub const SAFARI: &str = "com.apple.safari";
+
+/// The browsers Sanctum registers with on `os`: name, app id, and where its host goes (registry
+/// key on Windows, support folder on a Mac).
+pub fn browsers_for(os: appid::Os) -> &'static [(&'static str, &'static str, &'static str)] {
+    match os {
+        appid::Os::Windows => BROWSERS,
+        appid::Os::Mac => MAC_BROWSERS,
+    }
+}
+
+/// "Comet" for comet.exe or ai.perplexity.comet.
 fn browser_label(exe: &str) -> &str {
-    BROWSERS.iter().find(|b| b.1 == exe).map_or(exe, |b| b.0)
+    if exe == SAFARI {
+        return "Safari";
+    }
+    BROWSERS.iter().chain(MAC_BROWSERS).find(|b| b.1 == exe).map_or(exe, |b| b.0)
+}
+
+/// The browsers held to the extension while a seal needs it: ones whose extension has
+/// connected before and isn't connected now, plus Safari on a Mac, which never can.
+pub fn held_browsers(os: appid::Os, seen: Vec<String>, connected: &[&str]) -> Vec<String> {
+    let mut held: Vec<String> = seen.into_iter().filter(|e| !connected.contains(&e.as_str())).collect();
+    if os == appid::Os::Mac && !held.iter().any(|e| e == SAFARI) {
+        held.push(SAFARI.to_string());
+    }
+    held
+}
+
+/// Where a Chromium browser on a Mac reads Sanctum's host manifest.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn mac_host_file(home: &Path, folder: &str) -> PathBuf {
+    home.join("Library/Application Support").join(folder).join("NativeMessagingHosts").join(format!("{HOST_NAME}.json"))
+}
+
+/// Whether the host manifest at `file` names the same binary as `ours`.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn manifest_matches(file: &Path, ours: &Path) -> bool {
+    let read = |p: &Path| std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v["path"].as_str().map(str::to_string));
+    matches!((read(file), read(ours)), (Some(a), Some(b)) if a == b)
+}
+
+/// Copies the bundled extension out of the .app (Chrome's folder picker can't open a bundle)
+/// when the copy is missing or its manifest differs.
+pub fn copy_extension(from: &Path, to: &Path) -> std::io::Result<()> {
+    let manifest = |d: &Path| std::fs::read(d.join("manifest.json")).ok();
+    if manifest(from).is_none() || manifest(from) == manifest(to) {
+        return Ok(());
+    }
+    if to.exists() {
+        std::fs::remove_dir_all(to)?;
+    }
+    fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(to)?;
+        for e in std::fs::read_dir(from)? {
+            let e = e?;
+            let dest = to.join(e.file_name());
+            if e.file_type()?.is_dir() {
+                copy(&e.path(), &dest)?;
+            } else {
+                std::fs::copy(e.path(), dest)?;
+            }
+        }
+        Ok(())
+    }
+    copy(from, to)
 }
 
 /// Where the bridge finds this Sanctum: `%APPDATA%\<identifier>\bridge(-dev).json`.
@@ -59,7 +136,8 @@ struct Conn {
     stream: TcpStream,
     version: Option<String>,
     incognito: Option<bool>,
-    domain: Option<(String, Instant)>,
+    /// The active tab's domain, when it was reported, and whether the tab is incognito.
+    domain: Option<(String, Instant, bool)>,
 }
 
 #[derive(Default)]
@@ -94,17 +172,18 @@ impl State {
         State { inner: Mutex::new(Inner { rules: json!({ "type": "rules", "sealed": false, "sites": [], "keywords": [] }), ..Default::default() }), token }
     }
 
-    /// The active tab's domain in `exe`, when a fresh report says that browser is in front.
-    pub fn active_domain(&self, exe: &str) -> Option<String> {
+    /// The active tab's domain in `exe` and whether it's incognito, when a fresh report says
+    /// that browser is in front.
+    pub fn active_domain(&self, exe: &str) -> Option<(String, bool)> {
         let inner = self.inner.locked();
         inner
             .conns
             .values()
             .filter(|c| c.exe == exe)
             .filter_map(|c| c.domain.as_ref())
-            .filter(|(_, at)| at.elapsed() < DOMAIN_FRESH)
-            .max_by_key(|(_, at)| *at)
-            .map(|(d, _)| d.clone())
+            .filter(|(_, at, _)| at.elapsed() < DOMAIN_FRESH)
+            .max_by_key(|(_, at, _)| *at)
+            .map(|(d, _, private)| (d.clone(), *private))
     }
 }
 
@@ -341,7 +420,8 @@ fn handle(app: &AppHandle, shared: &Shared, id: u64, msg: &Value) {
         }
         Some("active") => {
             if let Some(c) = shared.browser.inner.locked().conns.get_mut(&id) {
-                c.domain = msg["domain"].as_str().map(|d| (d.to_lowercase(), Instant::now()));
+                let private = msg["incognito"].as_bool().unwrap_or(false);
+                c.domain = msg["domain"].as_str().map(|d| (d.to_lowercase(), Instant::now(), private));
             }
         }
         Some("blocked") => {
@@ -405,7 +485,7 @@ pub fn spawn_watch(app: AppHandle) {
 }
 
 fn watch(app: &AppHandle, sys: &mut sysinfo::System) {
-    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate};
+    use sysinfo::ProcessesToUpdate;
     let shared = app.state::<Shared>();
     let held: Vec<String> = {
         let inner = shared.browser.inner.locked();
@@ -414,17 +494,17 @@ fn watch(app: &AppHandle, sys: &mut sysinfo::System) {
         }
         let connected: Vec<&str> = inner.conns.values().map(|c| c.exe.as_str()).collect();
         let conn = shared.db.locked();
-        seen(&conn).into_iter().filter(|e| !connected.contains(&e.as_str())).collect()
+        held_browsers(appid::this_os(), seen(&conn), &connected)
     };
     if held.is_empty() {
         return;
     }
-    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, crate::blocker::refresh_kind());
     for exe in held {
         let pids: Vec<u32> = sys
             .processes()
             .iter()
-            .filter(|(_, p)| p.name().to_string_lossy().eq_ignore_ascii_case(&exe))
+            .filter(|(_, p)| crate::blocker::app_id(p).eq_ignore_ascii_case(&exe))
             .map(|(pid, _)| pid.as_u32())
             .collect();
         let mut inner = shared.browser.inner.locked();
@@ -462,13 +542,14 @@ fn watch(app: &AppHandle, sys: &mut sysinfo::System) {
 pub fn register(app_data: &Path) -> std::io::Result<()> {
     let dir = app_data.join("bridge");
     std::fs::create_dir_all(&dir)?;
-    let exe = dir.join(BRIDGE_EXE);
     let current = std::env::current_exe()?;
+    // A Mac doesn't lock a running binary, so the host is the one inside the .app (Slice 5).
+    let exe = if cfg!(target_os = "macos") { current.clone() } else { dir.join(BRIDGE_EXE) };
     let stale = match (std::fs::metadata(&current), std::fs::metadata(&exe)) {
         (Ok(a), Ok(b)) => a.len() != b.len() || a.modified().ok() > b.modified().ok(),
         _ => true,
     };
-    if stale {
+    if stale && exe != current {
         // In use by a running bridge: keep the old copy until next start.
         let _ = std::fs::copy(&current, &exe);
     }
@@ -481,7 +562,7 @@ pub fn register(app_data: &Path) -> std::io::Result<()> {
         "allowed_origins": [format!("chrome-extension://{EXTENSION_ID}/")],
     });
     std::fs::write(&manifest, serde_json::to_string_pretty(&body)?)?;
-    for (_, _, key) in BROWSERS {
+    for (_, _, key) in browsers_for(appid::this_os()) {
         if reg::installed(key) {
             let _ = reg::set_host(key, &manifest);
         }
@@ -519,7 +600,31 @@ mod reg {
     }
 }
 
-#[cfg(not(windows))]
+/// A Mac (Slice 5): `key` is the browser's support folder; a folder means it has run here.
+#[cfg(target_os = "macos")]
+mod reg {
+    use std::path::{Path, PathBuf};
+
+    fn home() -> Option<PathBuf> {
+        std::env::var_os("HOME").map(PathBuf::from)
+    }
+
+    pub fn installed(folder: &str) -> bool {
+        home().is_some_and(|h| h.join("Library/Application Support").join(folder).is_dir())
+    }
+
+    pub fn set_host(folder: &str, manifest: &Path) -> std::io::Result<()> {
+        let file = super::mac_host_file(&home().ok_or(std::io::ErrorKind::NotFound)?, folder);
+        std::fs::create_dir_all(file.parent().ok_or(std::io::ErrorKind::NotFound)?)?;
+        std::fs::copy(manifest, file).map(|_| ())
+    }
+
+    pub fn registered(folder: &str, manifest: &Path) -> bool {
+        home().is_some_and(|h| super::manifest_matches(&super::mac_host_file(&h, folder), manifest))
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 mod reg {
     use std::path::Path;
     pub fn installed(_key: &str) -> bool {
@@ -564,6 +669,18 @@ fn extension_dir(app: &AppHandle) -> PathBuf {
     } else {
         app.path().resource_dir().map(|r| r.join("extension")).unwrap_or_default()
     };
+    // On a Mac the bundled copy is inside the .app, out of the folder picker's reach (Slice 5).
+    let dir = match app.path().app_data_dir() {
+        Ok(data) if cfg!(target_os = "macos") && !cfg!(debug_assertions) => {
+            let out = data.join("extension");
+            if copy_extension(&dir, &out).is_ok() && out.join("manifest.json").exists() {
+                out
+            } else {
+                dir
+            }
+        }
+        _ => dir,
+    };
     let dir = dir.canonicalize().unwrap_or(dir);
     // canonicalize() adds a \\?\ prefix that people shouldn't have to paste.
     PathBuf::from(dir.display().to_string().trim_start_matches(r"\\?\"))
@@ -573,7 +690,7 @@ fn extension_dir(app: &AppHandle) -> PathBuf {
 pub fn browser_status(app: AppHandle, shared: TauriState<Shared>) -> Result<BrowserStatus, String> {
     let manifest = app.path().app_data_dir().text()?.join("bridge").join(format!("{HOST_NAME}.json"));
     let inner = shared.browser.inner.locked();
-    let browsers = BROWSERS
+    let browsers = browsers_for(appid::this_os())
         .iter()
         .map(|(name, exe, key)| {
             let conn = inner.conns.values().filter(|c| c.exe == *exe).max_by_key(|c| c.version.is_some());
@@ -588,8 +705,27 @@ pub fn browser_status(app: AppHandle, shared: TauriState<Shared>) -> Result<Brow
                 missing: inner.logged.iter().any(|e| e == exe),
             }
         })
-        .collect();
+        .collect::<Vec<_>>();
+    let browsers = with_safari(browsers, appid::this_os(), inner.logged.iter().any(|e| e == SAFARI));
     Ok(BrowserStatus { extension_dir: extension_dir(&app).display().to_string(), extension_id: EXTENSION_ID.into(), browsers })
+}
+
+/// On a Mac, Safari joins the list as a browser the extension can't reach (never registered or
+/// connected), so Setup can say it's held during seals.
+pub fn with_safari(mut list: Vec<BrowserInfo>, os: appid::Os, missing: bool) -> Vec<BrowserInfo> {
+    if os == appid::Os::Mac {
+        list.push(BrowserInfo {
+            name: "Safari".into(),
+            exe: SAFARI.into(),
+            installed: true,
+            registered: false,
+            connected: false,
+            version: None,
+            incognito: None,
+            missing,
+        });
+    }
+    list
 }
 
 /// The theme message for the extension: only plain `#RRGGBB` colours under simple
@@ -629,6 +765,80 @@ pub fn browser_open_extension_dir(app: AppHandle) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::distractions::Allow;
+
+    #[test]
+    fn a_mac_holds_safari_and_windows_holds_only_seen_browsers() {
+        let seen = || vec!["com.google.chrome".to_string(), "com.brave.browser".to_string()];
+        assert_eq!(held_browsers(appid::Os::Mac, seen(), &["com.google.chrome"]), ["com.brave.browser", SAFARI]);
+        assert_eq!(held_browsers(appid::Os::Mac, vec![SAFARI.to_string()], &[]), [SAFARI]);
+        let win = vec!["chrome.exe".to_string(), "msedge.exe".to_string()];
+        assert_eq!(held_browsers(appid::Os::Windows, win, &["msedge.exe"]), ["chrome.exe"]);
+        assert_eq!(browser_label(SAFARI), "Safari");
+        assert_eq!(browser_label("com.microsoft.edgemac"), "Edge");
+        assert_eq!(browser_label("brave.exe"), "Brave");
+    }
+
+    #[test]
+    fn each_os_registers_its_own_browsers() {
+        assert!(browsers_for(appid::Os::Windows).iter().all(|b| b.1.ends_with(".exe")));
+        assert!(browsers_for(appid::Os::Mac).iter().all(|b| appid::os_of(b.1) == Some(appid::Os::Mac)));
+        // Every Mac browser Sanctum registers with is one classify.rs counts as a browser.
+        for b in MAC_BROWSERS.iter().filter(|b| b.0 != "Chromium") {
+            assert!(crate::classify::BROWSERS.contains(&b.1), "{}", b.1);
+        }
+        let home = Path::new("/Users/r");
+        assert_eq!(
+            mac_host_file(home, "Google/Chrome"),
+            home.join("Library/Application Support").join("Google/Chrome").join("NativeMessagingHosts").join("app.sanctum.bridge.json")
+        );
+    }
+
+    #[test]
+    fn safari_is_listed_only_on_a_mac() {
+        assert!(with_safari(Vec::new(), appid::Os::Windows, false).is_empty());
+        let mac = with_safari(Vec::new(), appid::Os::Mac, true);
+        assert_eq!((mac[0].name.as_str(), mac[0].registered, mac[0].missing), ("Safari", false, true));
+    }
+
+    #[test]
+    fn a_host_manifest_is_registered_only_when_it_names_this_binary() {
+        let dir = std::env::temp_dir().join(format!("sanctum-host-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let ours = dir.join("ours.json");
+        let theirs = dir.join("theirs.json");
+        std::fs::write(&ours, r#"{"path": "/Applications/Sanctum.app/Contents/MacOS/sanctum"}"#).unwrap();
+        std::fs::write(&theirs, r#"{"path": "/private/var/folders/x/AppTranslocation/Sanctum.app/Contents/MacOS/sanctum"}"#).unwrap();
+        assert!(manifest_matches(&ours, &ours));
+        assert!(!manifest_matches(&theirs, &ours), "a moved app's old manifest is stale");
+        assert!(!manifest_matches(&dir.join("missing.json"), &ours));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_extension_is_copied_out_once_per_version() {
+        let dir = std::env::temp_dir().join(format!("sanctum-ext-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (from, to) = (dir.join("bundle/extension"), dir.join("support/extension"));
+        std::fs::create_dir_all(from.join("icons")).unwrap();
+        std::fs::write(from.join("manifest.json"), r#"{"version":"0.5.1"}"#).unwrap();
+        std::fs::write(from.join("icons/16.png"), "png").unwrap();
+        copy_extension(&from, &to).unwrap();
+        assert_eq!(std::fs::read_to_string(to.join("icons/16.png")).unwrap(), "png");
+        // Same version: left alone (a file added there stays).
+        std::fs::write(to.join("left.txt"), "x").unwrap();
+        copy_extension(&from, &to).unwrap();
+        assert!(to.join("left.txt").exists());
+        // New version: replaced whole.
+        std::fs::write(from.join("manifest.json"), r#"{"version":"0.6.0"}"#).unwrap();
+        copy_extension(&from, &to).unwrap();
+        assert!(!to.join("left.txt").exists());
+        assert_eq!(std::fs::read_to_string(to.join("manifest.json")).unwrap(), r#"{"version":"0.6.0"}"#);
+        // Nothing bundled: nothing touched.
+        copy_extension(&dir.join("nowhere"), &to).unwrap();
+        assert!(to.join("manifest.json").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn only_eight_connections_wait_on_their_handshake_at_once() {

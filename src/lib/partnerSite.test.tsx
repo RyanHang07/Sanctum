@@ -135,7 +135,7 @@ describe("the site's design language", () => {
   });
 
   it("writes every headline as one plain sentence, with no italic payoff or question", () => {
-    for (const f of ["partner/src/site/Home.tsx", "partner/src/site/Docs.tsx", "partner/src/site/Changelog.tsx", "partner/src/site/LegalPage.tsx", "partner/src/App.tsx"]) {
+    for (const f of ["partner/src/site/Home.tsx", "partner/src/site/Docs.tsx", "partner/src/site/ReleasesPage.tsx", "partner/src/site/Downloads.tsx", "partner/src/site/LegalPage.tsx", "partner/src/App.tsx"]) {
       const src = readFileSync(f, "utf8");
       expect(src).not.toMatch(/<em>/);
       for (const [, text] of src.matchAll(/className="headline"[^>]*>\s*([^<{]+?)\s*</g)) {
@@ -219,5 +219,85 @@ describe("the GitHub star button beside Download", () => {
     expect(within(star).getByTestId("star-count")).toHaveTextContent("1.2k");
     // It sits beside Download in the top bar.
     expect(star.nextElementSibling).toHaveTextContent("Download");
+  });
+});
+
+// v0.7.0, the first public Mac build (2026-12-07): the changelog is Releases now, each release
+// offers its Windows installer and, when it has one, its Mac disk image, and the downloads page's
+// Mac card is live and marked early.
+describe("the releases page and the early Mac build", () => {
+  const asset = (tag: string, name: string) => ({ name, browser_download_url: `https://github.com/ryanhang07/sanctum/releases/download/${tag}/${name}` });
+  const EXE7 = asset("v0.7.0", "Sanctum_0.7.0_x64-setup.exe");
+  const DMG7 = asset("v0.7.0", "Sanctum_0.7.0_aarch64.dmg");
+  const EXE6 = asset("v0.6.0", "Sanctum_0.6.0_x64-setup.exe");
+  const release = (tag: string, date: string, assets: { name: string; browser_download_url: string }[]) => ({
+    tag_name: tag,
+    name: tag,
+    published_at: date,
+    body: "",
+    html_url: `https://github.com/ryanhang07/sanctum/releases/tag/${tag}`,
+    draft: false,
+    prerelease: false,
+    assets,
+  });
+
+  /** A fresh site at `path`, with GitHub answering v0.7.0 (installer and .dmg) and v0.6.0 (installer only). */
+  async function visit(path: string) {
+    vi.resetModules();
+    vi.stubGlobal("fetch", (url: string) =>
+      Promise.resolve(
+        url.endsWith("/sanctum")
+          ? new Response(JSON.stringify({ stargazers_count: 1 }))
+          : new Response(JSON.stringify([release("v0.7.0", "2026-12-07T00:00:00Z", [EXE7, DMG7]), release("v0.6.0", "2026-12-01T00:00:00Z", [EXE6])])),
+      ),
+    );
+    const { App: Fresh } = await import("../../partner/src/App");
+    history.replaceState(null, "", path);
+    return render(<Fresh />);
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("lives at /releases, named Releases in the bar, the footer, and the tab", async () => {
+    await visit("/releases");
+    expect(await screen.findByRole("heading", { level: 1, name: "What changed, release by release." }, { timeout: 5000 })).toBeInTheDocument();
+    expect(document.title).toBe("Releases · Sanctum");
+    const bar = document.querySelector<HTMLElement>(".site-bar")!;
+    expect(within(bar).getByRole("link", { name: "Releases" })).toHaveAttribute("href", "/releases");
+    expect(within(bar).getByRole("link", { name: "Releases" })).toHaveAttribute("aria-current", "page");
+    expect(within(screen.getByRole("contentinfo")).getByRole("link", { name: "Releases" })).toHaveAttribute("href", "/releases");
+    expect(screen.queryByRole("link", { name: "Changelog" })).toBeNull();
+  });
+
+  it("still answers at /changelog, moved to /releases with its anchor", async () => {
+    await visit("/changelog#v0.6.0");
+    expect(await screen.findByRole("heading", { level: 1, name: "What changed, release by release." }, { timeout: 5000 })).toBeInTheDocument();
+    expect(location.pathname).toBe("/releases");
+    expect(location.hash).toBe("#v0.6.0");
+    expect(within(document.querySelector<HTMLElement>(".site-bar")!).getByRole("link", { name: "Releases" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("offers Windows and Mac for a release with both, and Windows alone for one without a .dmg", async () => {
+    await visit("/releases");
+    const v7 = await screen.findByRole("region", { name: "v0.7.0" }, { timeout: 5000 });
+    expect(within(v7).getByRole("link", { name: "Download for Windows" })).toHaveAttribute("href", EXE7.browser_download_url);
+    expect(within(v7).getByRole("link", { name: "Download for Mac" })).toHaveAttribute("href", DMG7.browser_download_url);
+    const v6 = screen.getByRole("region", { name: "v0.6.0" });
+    expect(within(v6).getByRole("link", { name: "Download for Windows" })).toHaveAttribute("href", EXE6.browser_download_url);
+    expect(within(v6).queryByRole("link", { name: "Download for Mac" })).toBeNull();
+  });
+
+  it("puts the Mac card live and early when the latest release has a .dmg", async () => {
+    await visit("/download");
+    const mac = await screen.findByRole("region", { name: "Mac" }, { timeout: 5000 });
+    expect(await within(mac).findByRole("link", { name: "Download for Mac" })).toHaveAttribute("href", DMG7.browser_download_url);
+    expect(within(mac).getByText("Early")).toBeInTheDocument();
+    expect(within(mac).getByText("macOS 13.3 or later on Apple silicon, M1 and later.")).toBeInTheDocument();
+    expect(within(mac).getByText("An early build for Apple silicon (M1 and later) on macOS 13.3 or later.")).toBeInTheDocument();
+    expect(within(mac).getByText(/System Settings › Privacy & Security › Open Anyway/)).toBeInTheDocument();
+    expect(within(mac).getByText("Until Apple signs it, macOS asks for its permissions again after each update.")).toBeInTheDocument();
+    expect(within(mac).queryByText("In testing")).toBeNull();
   });
 });

@@ -15,7 +15,7 @@ import { QuickAddField, QuickAddPanel } from "../../components/QuickAdd";
 import { usePlanner } from "../../state/planner";
 import { useAgenda, useCalendar } from "../../state/calendar";
 import { useStore, type WeekView } from "../../state/store";
-import { addDays, addMonths, daysLabel, fromKey, monthGrid, moveId, shortTime, todayKey, weekKeys, weekStart, type AgendaItem } from "../../lib/planner";
+import { addDays, addMonths, daysLabel, daysTitle, fromKey, monthGrid, moveId, shortTime, todayKey, weekKeys, weekStart, type AgendaItem } from "../../lib/planner";
 import type { CalEvent, Routine, Todo } from "../../lib/types";
 
 // Week tab (design/screens/Week.dc.html): 7 day columns of one-time items plus routine cards,
@@ -212,7 +212,7 @@ function DayColumn({ date, items, today, stat, onOpen, fixed = false }: { date: 
       aria-label={d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
       data-when={when}
       {...drop}
-      className={`group/day ${over ? "outline-2 -outline-offset-2 outline-dashed outline-sealed" : ""} flex min-h-0 min-w-0 flex-col gap-[10px] overflow-y-auto overflow-x-hidden rounded-panel border px-[10px] py-[14px] [scrollbar-width:none] transition-[flex-grow,opacity] duration-enter ease-ui ${fixed ? "" : "flex-[1_1_0%] hover:flex-[2.6_1_0%] focus-within:flex-[2.6_1_0%] group-hover/week:opacity-60 hover:opacity-100! focus-within:opacity-100!"} ${
+      className={`group/day ${over ? "outline-2 -outline-offset-2 outline-dashed outline-sealed" : ""} flex min-h-0 min-w-0 flex-col gap-[10px] overflow-y-auto overflow-x-hidden rounded-panel border px-[10px] py-[14px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[flex-grow,opacity] duration-enter ease-ui ${fixed ? "" : "flex-[1_1_0%] hover:flex-[2.6_1_0%] focus-within:flex-[2.6_1_0%] group-hover/week:opacity-60 hover:opacity-100! focus-within:opacity-100!"} ${
         when === "today" ? "border-sealed bg-panel" : when === "future" ? "border-line bg-app" : "border-line bg-panel"
       }`}
     >
@@ -384,7 +384,9 @@ function RoutinesView({ onOpen }: { onOpen: (r: Routine) => void }) {
               <RepeatGlyph className={profile ? "text-sealed-text" : "text-muted"} />
               <button type="button" onClick={() => onOpen(r)} className="flex min-w-0 grow items-center gap-3 text-left">
                 <span className="min-w-0 grow truncate text-body font-medium text-text">{r.title}</span>
-                <span className="w-[120px] shrink-0 text-meta text-text-2">{daysLabel(r.daysMask)}</span>
+                <span data-testid="routine-days" title={daysTitle(r.daysMask)} className="w-[120px] shrink-0 truncate text-meta text-text-2">
+                  {daysLabel(r.daysMask)}
+                </span>
                 <span className="w-[56px] shrink-0 font-mono text-meta text-muted">{r.time ? shortTime(r.time) : "anytime"}</span>
                 <span className="w-[52px] shrink-0 font-mono text-meta text-muted">{r.durationMin ? `${r.durationMin}m` : ""}</span>
                 <span className="w-[72px] shrink-0 font-mono text-meta text-muted">{!r.trackerId && r.sessionsPerDay > 1 ? `${r.sessionsPerDay}/day` : ""}</span>

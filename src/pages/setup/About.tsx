@@ -8,6 +8,7 @@ import type { UpdateInfo } from "../../lib/types";
 import { saveEverything } from "../../state/quit";
 import { useUpdate } from "../../state/update";
 import { useTheme } from "../../state/theme";
+import { hasProtection } from "./Protection";
 
 // Setup > Behavior > About: the version, updates from GitHub Releases, and a diagnostics
 // summary to paste into a bug report. Nothing is sent anywhere automatically.
@@ -183,7 +184,7 @@ export function StartOverRows({ reload = () => window.location.reload() }: { rel
             <dt className="text-danger-text">Erases</dt>
             <dd className="m-0 text-text-2">Profiles, history, notes, settings, Sanctum’s Google calendar</dd>
             <dt className="text-muted">Keeps</dt>
-            <dd className="m-0 text-text-2">Your account, partner, Protection</dd>
+            <dd className="m-0 text-text-2">{hasProtection() ? "Your account, partner, Protection" : "Your account, partner"}</dd>
           </dl>
           <span className="text-meta text-muted">
             Can’t be undone. Type <span className="font-mono text-text">{CONFIRM}</span> to confirm.

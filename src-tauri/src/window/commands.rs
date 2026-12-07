@@ -21,6 +21,7 @@ pub fn hide_to_tray(app: AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.hide();
     }
+    crate::window::sync_dock(&app);
 }
 
 #[tauri::command(async)]

@@ -103,7 +103,7 @@ describe("Setup > Trackers", () => {
     const row = section.getByRole("button", { name: "Edit Morning weigh-in" });
     expect(row).toHaveTextContent("8:00 AM");
     expect(row).toHaveTextContent("Weight");
-    expect(row).toHaveTextContent("Mon Thu");
+    expect(row).toHaveTextContent("Mon, Thu");
 
     await click(section.getByRole("button", { name: "New check-in" }));
     fireEvent.change(section.getByLabelText("Check-in name"), { target: { value: "Evening wrap-up" } });

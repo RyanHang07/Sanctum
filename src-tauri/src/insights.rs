@@ -270,11 +270,8 @@ pub fn reclassify(conn: &mut Connection, kind: &str, pattern: &str, category: &s
     }
     let pattern = match kind {
         "exe" => {
-            let p = pattern.trim().to_lowercase();
-            if !p.ends_with(".exe") {
-                return Err(format!("{p} is not an app name."));
-            }
-            p
+            // An exe name or a Mac bundle id, as classify::add takes (Slice 1).
+            crate::appid::normalize(pattern).ok_or_else(|| format!("{} is not an app name.", pattern.trim().to_lowercase()))?
         }
         "domain" => crate::profiles::normalize_domain(pattern).ok_or_else(|| format!("{} is not a site.", pattern.trim()))?,
         _ => return Err(format!("Unknown kind: {kind}.")),

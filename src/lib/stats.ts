@@ -1,5 +1,6 @@
 // Stats and streaks. The rules mirror src-tauri/src/stats.rs, which is the
 // source of truth; the mock backend and the tests use these.
+import { appName, isCatalogMacId } from "./appId";
 import type { DayStatus, StatsOverview } from "./types";
 import { addDays, addMonths, fromKey, monthGrid, weekStart } from "./planner";
 import { minutes } from "./time";
@@ -75,13 +76,13 @@ export function shade(focusMin: number, goalMin: number): 1 | 2 | 3 {
   return 1;
 }
 
-/** "discord.exe" -> "Discord"; sites and “keywords” stay as they are. */
+/** "discord.exe" or "com.hnc.discord" -> "Discord"; sites and “keywords” stay as they are. */
 export function temptedLabel(what: string, apps: readonly { exe: string; name: string }[] | null = null): string {
-  if (!what.endsWith(".exe")) return what;
+  // A bundle id looks like a domain, so only a catalog Mac app reads as an app here.
+  if (!what.endsWith(".exe") && !isCatalogMacId(what)) return what;
   const known = apps?.find((a) => a.exe === what);
   if (known) return known.name;
-  const stem = what.slice(0, -4);
-  return stem.charAt(0).toUpperCase() + stem.slice(1);
+  return appName(what);
 }
 
 export const TEMPTED_KIND: Record<string, string> = {

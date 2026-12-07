@@ -1,5 +1,5 @@
 // Release notes from CHANGELOG.md (v0.2 site): the release workflow puts the tagged version's
-// section into the GitHub release, and the site's /changelog reads releases from GitHub.
+// section into the GitHub release, and the site's /releases reads releases from GitHub.
 // Usage: node scripts/release-notes.mjs v0.2.0   (prints the notes; fails if there's no section)
 
 import { readFileSync } from "node:fs";
@@ -7,9 +7,17 @@ import { fileURLToPath } from "node:url";
 
 const INSTALL = `## Install
 
+### On Windows
+
 Download the \`-setup.exe\` below and run it. It installs for your user only, no admin needed.
 
 Sanctum isn't code-signed, so Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+### On a Mac
+
+The Mac build is early: for Apple silicon (M1 and later) on macOS 13.3 or later. Download the \`.dmg\` below, open it, and drag Sanctum to Applications.
+
+Sanctum isn't signed by Apple yet, so the first open needs System Settings › Privacy & Security › **Open Anyway**. Until it is, macOS asks for its permissions again after each update.
 
 See the [docs](https://sanctum-desktop.vercel.app/docs/install) for the browser extension and Protection.`;
 

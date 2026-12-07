@@ -8,6 +8,8 @@ import { shortDate } from "../../lib/trackers";
 import type { GuardStatus } from "../../lib/types";
 import { useStore } from "../../state/store";
 import { StatusLine, useCascade, type ConnectionTone } from "./status";
+import { osCopy } from "../../lib/platformCopy";
+import { platform } from "../../lib/platform";
 
 // The guard service: blocks flagged sites in every browser through the
 // hosts file, and reopens Sanctum if it's closed mid-seal. One admin prompt to install.
@@ -82,14 +84,19 @@ function useGuard() {
   return [status, setGuardNow, error] as const;
 }
 
+/** App Guard on this OS: hidden on a Mac until signing (decided 2026-12-06), so nothing polls it. */
+export const hasProtection = (): boolean => platform() !== "mac";
+const noSubscribe = () => () => {};
+
 export function protectionTone(s: GuardStatus | null): ConnectionTone {
   if (!s?.installed) return "off";
   return s.running && !s.outdated && !s.lastError ? "ok" : "attention";
 }
 
-/** For the side list's dot: on and running, installed but stopped, or off. */
+/** For the side list's dot: on and running, installed but stopped, or off. Off on a Mac. */
 export function useProtectionStatus(): ConnectionTone {
-  return protectionTone(useGuard()[0]);
+  const on = hasProtection();
+  return protectionTone(useSyncExternalStore(on ? subscribeGuard : noSubscribe, () => (on ? guard.status : null)));
 }
 
 /**
@@ -160,7 +167,7 @@ export function ProtectionSection() {
   const on = !!status?.installed;
   const install = (label: string) => (
     <Button variant="primary" size="sm" disabled={busy || (!status && !readError)} onClick={() => void run(native.guardInstall)}>
-      {busy ? "Waiting for Windows…" : label}
+      {busy ? osCopy().protectionWaiting : label}
     </Button>
   );
   let line;
@@ -227,7 +234,7 @@ export function ProtectionSection() {
             </Row>
           </>
         ) : status ? (
-          <Row label="Blocks sites in every browser" hint="Asks Windows for approval once.">
+          <Row label="Blocks sites in every browser" hint={osCopy().protectionApproval}>
             <span />
           </Row>
         ) : null}

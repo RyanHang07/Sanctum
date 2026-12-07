@@ -2,6 +2,8 @@
 
 ## Protection
 
+### On Windows
+
 Protection is an optional Windows service, **Sanctum Guard**. Turn it on in **Setup › App Guard** with one admin approval. It:
 
 - Blocks flagged sites in the hosts file while sealed, so every browser is covered, extension or not.
@@ -14,12 +16,16 @@ The guard is careful with your PC. It only adds and removes its own block in the
 
 After an update, App Guard may say **From an older Sanctum. Update it.** Choose **Update** (one admin approval) to put this version's guard in place. If the guard couldn't do something, its last error shows under the status line, and **Repair** reinstalls it.
 
+### On a Mac
+
+Protection isn't on a Mac yet: it waits until Sanctum is signed by Apple, and Setup doesn't show App Guard there. Until then, sites are blocked by the [browser extension](/docs/extension) only, and a Sanctum that's quit or force-quit doesn't come back by itself; gone for more than a minute, the seal breaks. ⌘Q and the Dock's **Quit** don't quit Sanctum while you're sealed.
+
 ## Tamper
 
 These break a seal and reset your streak; your partner is told. The seal itself stays on until its planned end, so tampering never lets you out early:
 
-- Changing the Windows clock by more than 2 minutes. Sleep and waking a laptop never count, and a clock set forward can't end a seal early.
-- Stopping the guard for 20 seconds, or a browser running without the extension for 90 seconds.
-- Sanctum being gone for more than a minute: the PC shutting down, or Sanctum being closed or crashing.
+- Changing the clock by more than 2 minutes. Sleep and waking a laptop never count, and a clock set forward can't end a seal early.
+- Stopping the guard for 20 seconds (on Windows), or a browser running without the extension for 90 seconds.
+- Sanctum being gone for more than a minute: the device shutting down, or Sanctum being closed or crashing.
 
 Open a session in **Stats › Sessions** to see what happened and when.

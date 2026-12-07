@@ -5,9 +5,11 @@ import { useTabTitle } from "../title";
 import { useRef } from "react";
 import { useCascade } from "./motion";
 
-// The changelog (v0.2 site): every published release, newest first, from GitHub. Each release's
+// The releases page (v0.2 site; Releases, not Changelog, since v0.7.0): every published release,
+// newest first, from GitHub. Each release's
 // notes are its CHANGELOG.md section (the release workflow writes them), then an "## Install"
 // part for GitHub's page, which this page leaves out. The releases cascade in once they load.
+// Each release offers its Windows installer, and its Mac disk image when it has one (v0.7.0 on).
 
 /** A release's changes: its notes up to the install part (or nothing, for install-only notes). */
 export function changesOf(notes: string): string {
@@ -57,7 +59,12 @@ function Entry({ r, latest }: { r: Release; latest: boolean }) {
         <div className="row">
           {r.installer ? (
             <a className="button ghost" href={r.installer}>
-              Download {r.tag}
+              Download for Windows
+            </a>
+          ) : null}
+          {r.mac ? (
+            <a className="button ghost" href={r.mac}>
+              Download for Mac
             </a>
           ) : null}
           <a className="more" href={r.url}>
@@ -69,8 +76,8 @@ function Entry({ r, latest }: { r: Release; latest: boolean }) {
   );
 }
 
-export function Changelog() {
-  useTabTitle("Changelog");
+export function ReleasesPage() {
+  useTabTitle("Releases");
   const releases = useReleases();
   const root = useRef<HTMLDivElement>(null);
   useCascade(root, "[data-rise]", [releases.kind], releases.kind === "ready");

@@ -8,6 +8,7 @@ import { errorText, native } from "../../lib/native";
 import { DEFAULT_QUIET, quietError, quietSummary } from "../../lib/quiet";
 import { WEEKDAYS, longTime } from "../../lib/planner";
 import { clock } from "../../lib/time";
+import { osCopy } from "../../lib/platformCopy";
 import { useStore } from "../../state/store";
 import type { QuietConfig } from "../../lib/types";
 
@@ -147,7 +148,7 @@ export function QuietHoursSection() {
       }
     >
       <p className="m-0 text-meta leading-normal text-muted">
-        Your Distractions list stays blocked on a schedule, outside focus sessions. Pause it for 15 minutes from the tray with a reason. Streaks don't change.
+        Your Distractions list stays blocked on a schedule, outside focus sessions. Pause it for 15 minutes {osCopy().trayWhere}, with a reason. Streaks don't change.
       </p>
       {/* Off, the schedule still edits, but reads as set aside. */}
       <div data-testid="quiet-schedule" className={`flex flex-col gap-3 transition-opacity duration-ui ease-ui ${c.enabled ? "" : "opacity-50"}`}>

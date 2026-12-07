@@ -95,13 +95,13 @@ export function longTime(hhmm: string): string {
 
 // Days are ordered Monday first in the UI.
 export const WEEKDAYS = [
-  { bit: 1, short: "M", name: "Mon" },
-  { bit: 2, short: "T", name: "Tue" },
-  { bit: 3, short: "W", name: "Wed" },
-  { bit: 4, short: "T", name: "Thu" },
-  { bit: 5, short: "F", name: "Fri" },
-  { bit: 6, short: "S", name: "Sat" },
-  { bit: 0, short: "S", name: "Sun" },
+  { bit: 1, short: "M", name: "Mon", full: "Monday" },
+  { bit: 2, short: "T", name: "Tue", full: "Tuesday" },
+  { bit: 3, short: "W", name: "Wed", full: "Wednesday" },
+  { bit: 4, short: "T", name: "Thu", full: "Thursday" },
+  { bit: 5, short: "F", name: "Fri", full: "Friday" },
+  { bit: 6, short: "S", name: "Sat", full: "Saturday" },
+  { bit: 0, short: "S", name: "Sun", full: "Sunday" },
 ] as const;
 
 export const EVERY_DAY = 127;
@@ -110,14 +110,37 @@ export const WEEKENDS_MASK = 0b1000001;
 
 export const hasDay = (mask: number, day: number) => (mask & (1 << day)) !== 0;
 
-/** "Every day", "Weekdays", "Weekends", or "Mon Wed Fri". */
+/**
+ * A short label that fits a narrow column: "Every day", "Weekdays", "Weekends",
+ * "Weekdays and Sat", "Every day but Wed", or runs read Monday first like
+ * "Mon, Wed–Fri" (three or more days in a row collapse to a range).
+ */
 export function daysLabel(mask: number): string {
+  mask &= EVERY_DAY;
   if (mask === EVERY_DAY) return "Every day";
   if (mask === WEEKDAYS_MASK) return "Weekdays";
   if (mask === WEEKENDS_MASK) return "Weekends";
+  // Weekdays plus one weekend day (both would be every day).
+  if ((mask & WEEKDAYS_MASK) === WEEKDAYS_MASK) return `Weekdays and ${hasDay(mask, 6) ? "Sat" : "Sun"}`;
+  const on = WEEKDAYS.filter((d) => hasDay(mask, d.bit));
+  if (on.length === 6) return `Every day but ${WEEKDAYS.find((d) => !hasDay(mask, d.bit))!.name}`;
+  const runs: (typeof WEEKDAYS)[number][][] = [];
+  WEEKDAYS.forEach((d, i) => {
+    if (!hasDay(mask, d.bit)) return;
+    const last = runs[runs.length - 1];
+    if (last && i > 0 && last[last.length - 1] === WEEKDAYS[i - 1]) last.push(d);
+    else runs.push([d]);
+  });
+  return runs.map((r) => (r.length >= 3 ? `${r[0].name}–${r[r.length - 1].name}` : r.map((d) => d.name).join(", "))).join(", ");
+}
+
+/** The full day names behind a label, for a tooltip: "Monday, Wednesday, Friday". */
+export function daysTitle(mask: number): string {
+  mask &= EVERY_DAY;
+  if (mask === EVERY_DAY || mask === WEEKDAYS_MASK || mask === WEEKENDS_MASK) return daysLabel(mask);
   return WEEKDAYS.filter((d) => hasDay(mask, d.bit))
-    .map((d) => d.name)
-    .join(" ");
+    .map((d) => d.full)
+    .join(", ");
 }
 
 export interface AgendaItem {

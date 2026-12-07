@@ -28,7 +28,7 @@ Everything is encrypted on your device before it's sent, with a key only your de
 
 Sync never loosens a seal. A change from another device that would let you out (a distraction removed, quiet hours moved) waits until the seal ends.
 
-A seal on one device shows on your others within a minute: on Home ("Sealed on Laptop · Deep Work · 24 min left"), in the sidebar, the tray and Devices. Its focus counts toward today's total as it runs, once even when two devices are sealed at the same time. It's shown only: your other devices stay open, and nothing there ends or resumes it. With History and stats off, seals aren't shared.
+A seal on one device shows on your others within a minute: on Home ("Sealed on Laptop · Deep Work · 24 min left"), in the sidebar, the tray (the menu bar on a Mac) and Devices. Its focus counts toward today's total as it runs, once even when two devices are sealed at the same time. It's shown only: your other devices stay open, and nothing there ends or resumes it. With History and stats off, seals aren't shared.
 
 ## Google Calendar
 

@@ -1,0 +1,78 @@
+name: Mac test build
+
+# The Mac installer, test-only (decided 2026-12-06): an Apple Silicon .dmg, ad-hoc signed (no
+# Apple Developer account, so the first open needs Open Anyway), built as a draft release under
+# a "mac-test-" tag that nothing installed ever reads. A throwaway macOS runner stands in for a
+# Mac to test on, the way Windows Sandbox stands in for a second device: it checks the update
+# the way a Mac copy would read it, installs the .dmg, opens Sanctum and keeps a screenshot.
+# The draft is removed at the end, pass or fail.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - id: tag
+        shell: bash
+        run: |
+          echo "tag=mac-test-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "name=Sanctum v$(node -p "require('./package.json').version") (Mac test build ${{ github.run_number }})" >> "$GITHUB_OUTPUT"
+      - id: release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          SANCTUM_SUPABASE_URL: ${{ vars.SANCTUM_SUPABASE_URL }}
+          SANCTUM_SUPABASE_KEY: ${{ vars.SANCTUM_SUPABASE_KEY }}
+          SANCTUM_PARTNER_URL: ${{ vars.SANCTUM_PARTNER_URL }}
+        with:
+          tagName: ${{ steps.tag.outputs.tag }}
+          releaseName: ${{ steps.tag.outputs.name }}
+          releaseBody: Mac test build. Not for installing; removed when the run ends.
+          releaseCommitish: ${{ github.sha }}
+          releaseDraft: true
+          prerelease: false
+          uploadUpdaterJson: true
+          args: --bundles app,dmg --config {"bundle":{"createUpdaterArtifacts":true}}
+      - name: Check the update
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/verify-update.mjs "${{ steps.tag.outputs.tag }}" --platform darwin-aarch64
+      - name: Install and open
+        shell: bash
+        run: bash scripts/mac-smoke.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Sanctum-mac-test
+          path: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+            mac-smoke/
+          if-no-files-found: warn
+      - name: Remove the test draft
+        if: always() && steps.release.outputs.releaseId != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X DELETE "repos/${{ github.repository }}/releases/${{ steps.release.outputs.releaseId }}"
+          gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/${{ steps.tag.outputs.tag }}" || true

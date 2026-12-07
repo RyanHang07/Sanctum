@@ -13,7 +13,7 @@ import { useCalendar } from "../../state/calendar";
 import { RestDays } from "../setup/RestDays";
 import { AWAY_MINUTES, GOAL_MINUTES } from "../setup/options";
 import { BrowsersSection } from "../setup/Browsers";
-import { ProtectionSection } from "../setup/Protection";
+import { hasProtection, ProtectionSection } from "../setup/Protection";
 import { ThemeGrid } from "../setup/Appearance";
 import { CheckMark, Segmented, Switch, TabPanel } from "../../components/controls";
 import { useTheme } from "../../state/theme";
@@ -23,11 +23,22 @@ import { JoinDialog } from "../setup/JoinDialog";
 import { DUR, EASE, gsap, useGSAP } from "../../lib/gsap";
 import { useMotion } from "../../lib/useMotion";
 import { CARD_META, CARD_TITLE, cardBox, EventMark } from "../week/marks";
+import { osCopy } from "../../lib/platformCopy";
+import { platform } from "../../lib/platform";
+import { useAccessibility } from "../../state/accessibility";
+import { OpenAccessButton } from "../setup/NeedsAccess";
+import { StatusDot } from "../setup/status";
 
 // First run (design/screens/Onboarding.dc.html): welcome, profiles, distractions,
-// goals, calendar, browser, done. The partner and the watchdog join later.
+// goals, calendar, browser, done. The partner and the watchdog join later. A Mac adds an optional
+// Accessibility step after distractions (Mac support, Slice 3); Windows has no such step.
 
 const STEPS = ["Welcome", "Profiles", "Distractions", "Goals", "Look", "Calendar", "Browser", "Ready"] as const;
+type Step = (typeof STEPS)[number] | "Accessibility";
+/** This device's steps, in order. */
+const stepsFor = (os: ReturnType<typeof platform>): Step[] => (os === "mac" ? [...STEPS.slice(0, 3), "Accessibility", ...STEPS.slice(3)] : [...STEPS]);
+/** Steps that can be skipped. */
+const SKIPPABLE: Step[] = ["Accessibility", "Calendar", "Browser"];
 /** Picked by default: the catalog's always-sealed four. */
 const STARTER = ["Discord", "YouTube", "Instagram", "TikTok"];
 
@@ -189,6 +200,28 @@ function DistractionsStep({ flags, setFlags }: { flags: Flags; setFlags: (f: Fla
   );
 }
 
+/** Mac only: Accessibility, for window titles and single windows. Optional; the status turns on
+ *  live once the switch is on in System Settings. */
+function AccessStep() {
+  const status = useAccessibility();
+  return (
+    <>
+      <Headline
+        title={ONBOARDING.access}
+        sub="With Accessibility, Sanctum reads window titles, for title keywords and private titles, and minimizes a single window. Without it, blocking by app still works. Optional."
+      />
+      {status?.trusted ? (
+        <span data-testid="access-on" className="flex items-center gap-[6px] self-start text-body text-ok-text">
+          <StatusDot tone="ok" />
+          Accessibility is on
+        </span>
+      ) : (
+        <OpenAccessButton size="md" className="self-start" />
+      )}
+    </>
+  );
+}
+
 /** Pick a look: following Windows, the theme for the mode Windows is in now. */
 function LookStep() {
   const { prefs, theme, setFollow } = useTheme();
@@ -197,9 +230,9 @@ function LookStep() {
     <>
       <Headline title={ONBOARDING.look} sub="Colors only: Sanctum stays Sanctum. Hover a theme to see it." />
       <label className="flex items-center gap-3 text-body">
-        <Switch checked={prefs.follow} onChange={(v) => void setFollow(v)} label="Follow Windows" />
+        <Switch checked={prefs.follow} onChange={(v) => void setFollow(v)} label={osCopy().followSystem} />
         <span>
-          Follow Windows{" "}
+          {osCopy().followSystem}{" "}
           <span className="text-muted">{prefs.follow ? `(it's in ${mode} mode; pick the other in Setup › Appearance)` : "(one theme, always)"}</span>
         </span>
       </label>
@@ -282,12 +315,14 @@ function CalendarStep({ profile }: { profile: string }) {
 }
 
 function BrowserStep() {
+  // A Mac has no Protection until signing (decided 2026-12-06).
+  const sub = `The extension blocks your distracting sites, links, and keyword tabs.${hasProtection() ? " Protection blocks sites in every browser and keeps Sanctum open while you're sealed." : ""}`;
   return (
     <>
-      <Headline title={ONBOARDING.browser} sub="The extension blocks your distracting sites, links, and keyword tabs. Protection blocks sites in every browser and keeps Sanctum open while you're sealed." />
+      <Headline title={ONBOARDING.browser} sub={sub} />
       <div className="flex max-h-[300px] flex-col gap-3 overflow-y-auto pr-1 [&>*]:shrink-0">
         <BrowsersSection titled />
-        <ProtectionSection />
+        {hasProtection() ? <ProtectionSection /> : null}
       </div>
     </>
   );
@@ -299,7 +334,7 @@ function ReadyStep({ picks, flags }: { picks: Picks; flags: Flags }) {
   const sealed = [...flags.common, ...flags.extra.map((e) => e.label ?? e.value)];
   return (
     <>
-      <Headline title={ONBOARDING.done} sub="Sanctum starts with Windows and opens Today. Change anything in Setup." />
+      <Headline title={ONBOARDING.done} sub={osCopy().onboardingDoneSub} />
       <ul className="m-0 flex list-none flex-col gap-2 p-0 text-body">
         <li className="flex justify-between border-b border-line-soft pb-2">
           <span className="text-muted">Profiles</span>
@@ -372,7 +407,9 @@ export function Onboarding() {
   const [joining, setJoining] = useState(false);
   // Enter and the button can both fire: one finish at a time, or profiles are made twice.
   const finishing = useRef(false);
-  const last = step === STEPS.length - 1;
+  const [steps] = useState(() => stepsFor(platform()));
+  const at = steps[step]!;
+  const last = step === steps.length - 1;
   const body = useStepIn(step);
 
   const next = async () => {
@@ -413,18 +450,18 @@ export function Onboarding() {
               <span className="text-body font-semibold">Sanctum setup</span>
             </span>
             <span className="text-meta text-muted">
-              Step {step + 1} of {STEPS.length} · {STEPS[step]}
+              Step {step + 1} of {steps.length} · {at}
             </span>
           </div>
           <div className="flex gap-1" aria-hidden="true">
-            {STEPS.map((s, i) => (
+            {steps.map((s, i) => (
               <span key={s} className={`h-[3px] flex-1 rounded-[2px] ${i <= step ? "bg-sealed" : "bg-line"}`} />
             ))}
           </div>
         </div>
 
         <div ref={body} data-step-body className="flex min-h-[380px] flex-col gap-[18px] px-6 py-[22px]">
-          {step === 0 ? (
+          {at === "Welcome" ? (
             <>
               <Headline title={ONBOARDING.welcome} sub="Two minutes: pick your profiles, name your distractions, set a goal, and connect what you use." />
               <label className="flex flex-col gap-2">
@@ -446,13 +483,14 @@ export function Onboarding() {
               </div>
             </>
           ) : null}
-          {step === 1 ? <ProfilesStep picks={picks} setPicks={setPicks} /> : null}
-          {step === 2 ? <DistractionsStep flags={flags} setFlags={setFlags} /> : null}
-          {step === 3 ? <GoalsStep /> : null}
-          {step === 4 ? <LookStep /> : null}
-          {step === 5 ? <CalendarStep profile={Object.entries(picks).find(([, t]) => t.length)?.[0] ?? "Deep Work"} /> : null}
-          {step === 6 ? <BrowserStep /> : null}
-          {step === 7 ? <ReadyStep picks={picks} flags={flags} /> : null}
+          {at === "Profiles" ? <ProfilesStep picks={picks} setPicks={setPicks} /> : null}
+          {at === "Distractions" ? <DistractionsStep flags={flags} setFlags={setFlags} /> : null}
+          {at === "Accessibility" ? <AccessStep /> : null}
+          {at === "Goals" ? <GoalsStep /> : null}
+          {at === "Look" ? <LookStep /> : null}
+          {at === "Calendar" ? <CalendarStep profile={Object.entries(picks).find(([, t]) => t.length)?.[0] ?? "Deep Work"} /> : null}
+          {at === "Browser" ? <BrowserStep /> : null}
+          {at === "Ready" ? <ReadyStep picks={picks} flags={flags} /> : null}
         </div>
 
         <div className="flex items-center gap-2 border-t border-line bg-panel-footer px-6 py-3">
@@ -466,7 +504,7 @@ export function Onboarding() {
               Back
             </Button>
           ) : null}
-          {step === 5 || step === 6 ? (
+          {SKIPPABLE.includes(at) ? (
             <Button variant="quiet" onClick={() => setStep(step + 1)}>
               Skip
             </Button>

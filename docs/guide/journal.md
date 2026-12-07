@@ -1,6 +1,6 @@
 # Journal
 
-The Journal (Ctrl 6) is one page per day. It's never shared, reaches your other devices only with [sync](/docs/sync) on (end-to-end encrypted), and you can write in it while sealed.
+The Journal (Ctrl 6, or ⌘6 on a Mac) is one page per day. It's never shared, reaches your other devices only with [sync](/docs/sync) on (end-to-end encrypted), and you can write in it while sealed.
 
 ## The first time
 
@@ -24,9 +24,15 @@ One dialog holds the prompts and the lock, saved together.
 
 ## The lock
 
-Choose **No lock**, **Windows Hello** (face, fingerprint, or your Windows PIN), or **A journal PIN** of 4 to 8 digits. It locks again when you leave the Journal, hide Sanctum, or step away for 5 minutes.
+Choose **No lock**, your device's own lock, or **A journal PIN** of 4 to 8 digits. It locks again when you leave the Journal, hide Sanctum, or step away for 5 minutes. The lock keeps out people at this device; pages aren't encrypted on disk.
 
-The lock keeps out people at this PC. Pages aren't encrypted on disk.
+### On Windows
+
+The device lock is **Windows Hello**: face, fingerprint, or your Windows PIN.
+
+### On a Mac
+
+The device lock is **Touch ID** or your Mac's password. A Windows Hello lock synced from a Windows device opens the same way here.
 
 ## Export
 

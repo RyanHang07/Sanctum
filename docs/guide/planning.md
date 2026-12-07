@@ -2,7 +2,7 @@
 
 ## Today
 
-Today (Ctrl 1) is the focus card and the day's list together. Under the headline, a ruler runs your focused minutes along the day, with your goal as one tall tick. The card's top slot shows the next focus block, the task you linked, or a hint when nothing is scheduled; once your goal is kept, it suggests a break or another block.
+Today (Ctrl 1, or ⌘1 on a Mac) is the focus card and the day's list together. Under the headline, a ruler runs your focused minutes along the day, with your goal as one tall tick. The card's top slot shows the next focus block, the task you linked, or a hint when nothing is scheduled; once your goal is kept, it suggests a break or another block.
 
 The list holds routines, one-time tasks, and calendar events. Add a task with Enter, check it off, and link it to a session. **Next up**, at the foot of the list, counts down to the next timed item. Items with no day yet, and undone ones from earlier days, wait in **Pending**, here and in Week. **Customize** hides or shows the list, Next up, the streak, and the empty-schedule hint.
 
@@ -14,7 +14,7 @@ Click a one-time task or event to select it; a selected item drags, to reorder i
 
 ## Week
 
-Week (Ctrl 2) shows seven days of tasks and events, with each day's routines folded under a **Routines** row at the top. Click a day's row to open it. Open days stay open as you switch tabs, and going to a different week starts them all closed. Drag items between days, in the grid or in **List**, where each day's routines fold the same way. Routines have their own view, and **Month** shows the whole month with each day's progress. Kept days carry a dot in the theme's second color, missed days a hollow ring.
+Week (Ctrl 2, or ⌘2 on a Mac) shows seven days of tasks and events, with each day's routines folded under a **Routines** row at the top. Click a day's row to open it. Open days stay open as you switch tabs, and going to a different week starts them all closed. Drag items between days, in the grid or in **List**, where each day's routines fold the same way. Routines have their own view, and **Month** shows the whole month with each day's progress. Kept days carry a dot in the theme's second color, missed days a hollow ring.
 
 ## Google Calendar
 

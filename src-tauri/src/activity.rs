@@ -52,6 +52,19 @@ pub fn load_config(conn: &Connection) -> Config {
 pub struct Sample {
     pub exe: String,
     pub title: String,
+    /// An incognito tab the extension reported: stored as private whatever the title says.
+    pub private: bool,
+}
+
+/// The title with the extension's domain added (titles only hint at it), and whether it's an
+/// incognito tab. With no title (a Mac without Accessibility) it's just the domain.
+pub fn with_domain(title: String, report: Option<(String, bool)>) -> (String, bool) {
+    match report {
+        Some((domain, private)) if title.trim().is_empty() => (domain, private),
+        Some((domain, private)) if !title.to_lowercase().contains(&domain) => (format!("{title} — {domain}"), private),
+        Some((_, private)) => (title, private),
+        None => (title, false),
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -118,7 +131,8 @@ impl Tracker {
                 } else {
                     conn.execute("UPDATE activity SET duration_s = ?1 WHERE id = ?2", params![keep / 1000, row.id])?;
                 }
-                self.before_idle = Some(Sample { exe: row.exe, title: row.title });
+                // The stored title is already redacted.
+                self.before_idle = Some(Sample { exe: row.exe, title: row.title, private: false });
             }
             conn.execute("INSERT INTO idle_periods (started_at, session_id) VALUES (?1, ?2)", params![since, session_id])?;
             self.idle_row = Some(conn.last_insert_rowid());
@@ -140,7 +154,7 @@ impl Tracker {
         };
         // Classify on the real title in memory; store the redacted one.
         let category = classifier.classify(&fg.exe, &fg.title);
-        let title = classify::redact(&fg.exe, &fg.title, &cfg.private);
+        let title = if fg.private { classify::PRIVATE_TITLE.to_string() } else { classify::redact(&fg.exe, &fg.title, &cfg.private) };
         let add = if (0..=MAX_STEP_MS).contains(&step) && event.is_none() { step } else { SAMPLE_MS };
 
         match self.row.as_mut() {
@@ -276,16 +290,13 @@ pub fn spawn(app: AppHandle) {
                     }
 
                     let fg = winutil::foreground().and_then(|f| {
-                        use sysinfo::{ProcessRefreshKind, ProcessesToUpdate};
+                        use sysinfo::ProcessesToUpdate;
                         let pid = sysinfo::Pid::from_u32(f.pid);
-                        sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, ProcessRefreshKind::nothing());
-                        let exe = sys.process(pid)?.name().to_string_lossy().to_lowercase();
+                        sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, blocker::refresh_kind());
+                        let exe = blocker::app_id(sys.process(pid)?);
                         // The extension knows the tab's real domain; titles only hint at it.
-                        let title = match shared.browser.active_domain(&exe) {
-                            Some(domain) if !f.title.to_lowercase().contains(&domain) => format!("{} — {domain}", f.title),
-                            _ => f.title,
-                        };
-                        Some(Sample { exe, title })
+                        let (title, private) = with_domain(f.title, shared.browser.active_domain(&exe));
+                        Some(Sample { exe, title, private })
                     });
                     let idle_ms = winutil::idle_ms();
                     let event = {
@@ -328,7 +339,18 @@ mod tests {
     }
 
     fn fg(exe: &str, title: &str) -> Option<Sample> {
-        Some(Sample { exe: exe.into(), title: title.into() })
+        Some(Sample { exe: exe.into(), title: title.into(), private: false })
+    }
+
+    #[test]
+    fn the_extensions_domain_joins_the_title_and_incognito_stays_private() {
+        let d = |s: &str, p: bool| Some((s.to_string(), p));
+        assert_eq!(with_domain("Home - YouTube".into(), d("youtube.com", false)), ("Home - YouTube — youtube.com".into(), false));
+        assert_eq!(with_domain("youtube.com - Chrome".into(), d("youtube.com", false)), ("youtube.com - Chrome".into(), false));
+        // A Mac without Accessibility has no title: just the domain, no leading separator.
+        assert_eq!(with_domain(String::new(), d("youtube.com", false)), ("youtube.com".into(), false));
+        assert_eq!(with_domain(String::new(), d("youtube.com", true)), ("youtube.com".into(), true));
+        assert_eq!(with_domain("Notes".into(), None), ("Notes".into(), false));
     }
 
     fn cfg() -> Config {

@@ -236,7 +236,7 @@ pub fn diagnostics(app: AppHandle, shared: State<Shared>) -> Result<String, Stri
     let app_data = app.path().app_data_dir().text()?;
     let mut out = vec![
         format!("Sanctum {}{}", env!("CARGO_PKG_VERSION"), if cfg!(debug_assertions) { " (dev build)" } else { "" }),
-        format!("Windows: {}", sysinfo::System::long_os_version().unwrap_or_default()),
+        format!("{}: {}", if cfg!(target_os = "macos") { "macOS" } else { "Windows" }, sysinfo::System::long_os_version().unwrap_or_default()),
     ];
     {
         let conn = shared.db.locked();

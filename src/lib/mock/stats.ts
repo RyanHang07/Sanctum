@@ -1,5 +1,6 @@
 /** Stats and activity: the overview and streaks, the weekly review and suggestions, classification rules and the activity summary. */
 import { normalizeDomain } from "../rules";
+import { normalizeApp } from "../appId";
 import type { DayStatus, StatsOverview, Category, ClassRule } from "../types";
 import { addDays, fromKey, todayKey, weekStart } from "../planner";
 import { dayStatus, streakAtRisk, streaks } from "../stats";
@@ -103,8 +104,10 @@ export const statsHandlers: Record<string, (a: any) => unknown> = {
   add_class_rule: ({ rule }: { rule: Pick<ClassRule, "matchKind" | "pattern" | "category"> }) => {
     let pattern = rule.pattern.trim();
     if (rule.matchKind === "exe") {
-      pattern = pattern.toLowerCase();
-      if (!pattern.endsWith(".exe")) throw `${pattern} is not an app name.`;
+      // An exe name or a Mac bundle id, as appid::normalize takes them.
+      const app = normalizeApp(pattern);
+      if (!app) throw `${pattern.toLowerCase()} is not an app name.`;
+      pattern = app;
     } else if (rule.matchKind === "domain") {
       const d = normalizeDomain(pattern);
       if (!d) throw `${pattern} is not a site.`;

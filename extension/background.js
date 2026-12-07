@@ -171,9 +171,13 @@ async function reportActive() {
     const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
     domain = tab?.url && !tab.url.startsWith(BLOCKED_PAGE) ? hostOf(tab.url) : null;
   }
-  if (domain !== lastDomain) {
-    lastDomain = domain;
-    send({ type: "active", domain });
+  // Incognito says so, so Sanctum keeps the visit private even where the window title doesn't
+  // mark it (a Mac).
+  const incognito = Boolean(domain && win?.incognito);
+  const key = domain && `${domain}${incognito ? " incognito" : ""}`;
+  if (key !== lastDomain) {
+    lastDomain = key;
+    send({ type: "active", domain, incognito });
   }
 }
 

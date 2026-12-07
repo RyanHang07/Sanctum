@@ -4,6 +4,7 @@ import { Toast } from "../components/Toast";
 import { launchNotice, useStore } from "../state/store";
 import { mockControls, resetMockBackend } from "../lib/mockBackend";
 import { native } from "../lib/native";
+import { state as mockState } from "../lib/mock/state";
 import { sampleProfiles } from "../lib/catalog";
 import { GOAL_MINUTES } from "./setup/options";
 import { minutes } from "../lib/time";
@@ -284,6 +285,16 @@ describe("Distractions", () => {
       "site:reddit.com/r/all",
       "site:twitch.tv",
     ]);
+  });
+
+  it("says which devices have a custom app from the other OS, and still removes it", async () => {
+    // Synced from a Mac: the mock's add only takes exe names, so it goes straight into its state.
+    mockState.distractions.push({ id: mockState.nextId++, kind: "app", value: "com.example.custom", label: "Custom", path: null, allow: [] });
+    await act(() => useStore.getState().loadDistractions());
+    await openDistractions();
+    expect(rows()).toEqual(["AppCustomOn your Mac devices"]);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove Custom" })));
+    expect(rows()).toEqual([]);
   });
 
   it("filters the list by kind, with counts", async () => {

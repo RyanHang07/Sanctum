@@ -1,3 +1,5 @@
+import { appName, appOnOs, isCatalogMacId, normalizeApp, osOfApp } from "./appId";
+import { platform, type OS } from "./platform";
 import type { Distraction, DistractionKind, Profile, Rule } from "./types";
 
 /** Everything a profile has is what it opens; seals are the one Distractions list. */
@@ -15,12 +17,17 @@ export function normalizeDomain(input: string): string | null {
   return ok ? s : null;
 }
 
-/** "a.exe, B.EXE; notes" -> ["a.exe", "b.exe"]. Mirrors blocker::parse_always. */
-export function exeList(text: string): string[] {
+/**
+ * "a.exe, B.EXE; notes" -> ["a.exe", "b.exe"]: the app ids this OS can use, plus catalog apps.
+ * Only this OS's kind, because free text like "notes.txt" is shaped like a bundle id. Mirrors
+ * blocker::parse_exes (which also adds each catalog app's other name for matching).
+ */
+export function exeList(text: string, os: OS = platform()): string[] {
   const out: string[] = [];
   for (const s of text.split(/[,;\n]/)) {
-    const e = s.trim().toLowerCase();
-    if (e.endsWith(".exe") && !out.includes(e)) out.push(e);
+    const e = normalizeApp(s);
+    const usable = e && (osOfApp(e) === os || appOnOs(e, os) !== null);
+    if (e && usable && !out.includes(e)) out.push(e);
   }
   return out;
 }
@@ -55,7 +62,8 @@ export function normalizeUrl(input: string): string | null {
 export function guessDistraction(input: string): DistractionKind | null {
   const s = input.trim();
   if (!s) return null;
-  if (s.toLowerCase().endsWith(".exe")) return "app";
+  // Reverse-DNS text is also a domain ("notion.id"): a Mac app only when the catalog knows it.
+  if (s.toLowerCase().endsWith(".exe") || isCatalogMacId(s.toLowerCase())) return "app";
   if (!/\s/.test(s) && normalizeDomain(s)) return "site";
   return "keyword";
 }
@@ -63,7 +71,7 @@ export function guessDistraction(input: string): DistractionKind | null {
 /** Display name for a distraction. */
 export function distractionLabel(d: Pick<Distraction, "kind" | "value" | "label">): string {
   if (d.label) return d.label;
-  if (d.kind === "app") return d.value.replace(/\.exe$/, "").replace(/^./, (c) => c.toUpperCase());
+  if (d.kind === "app") return appName(d.value);
   return d.value;
 }
 
@@ -79,7 +87,7 @@ export function hostOf(url: string): string {
 export function ruleLabel(r: Rule): string {
   if (r.label) return r.label;
   if (r.kind === "launch_url") return hostOf(r.value);
-  if (r.kind === "launch_app") return r.value.replace(/\.exe$/, "");
+  if (r.kind === "launch_app") return osOfApp(r.value) === "mac" ? appName(r.value) : r.value.replace(/\.exe$/, "");
   return r.value;
 }
 

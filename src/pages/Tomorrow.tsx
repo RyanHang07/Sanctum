@@ -8,11 +8,11 @@ import { EventMark } from "./week/marks";
 import { Check } from "../components/controls";
 import { usePlanner } from "../state/planner";
 import { canMove, dragProps } from "./week/drag";
-import { RepeatGlyph } from "./week/editors";
 import { selectProps, useSelectedKey } from "./itemSelect";
 
 // Tomorrow on Today (2026-11-20): with the setting on (Setup › Behavior › Tomorrow on Today),
-// Today's list has a Today | Tomorrow switch. Tomorrow lists the next day in time order, checks
+// Today's list has a Today | Tomorrow switch. Tomorrow lists the next day's own items (no
+// routines, 2026-12-07) in time order, checks
 // off like today, and takes items dropped on its tab. The tab carries a second-color dot when
 // tomorrow has anything open, or (Setup › Behavior › Mark tomorrow) only what starts before a
 // chosen time, and those rows carry the same mark. Off by default.
@@ -35,9 +35,12 @@ export const marked = (i: Pick<AgendaItem, "done" | "time">, before: string | nu
 /** "9:00a", "noon": the cutoff, said in a label. */
 export const cutoffLabel = (before: string) => (before === "12:00" ? "noon" : shortTime(before));
 
-/** Open before done; timed items first by time, then the rest in their order. */
+/**
+ * Open before done; timed items first by time, then the rest in their order. Routines are left
+ * out (2026-12-07): Tomorrow lists only what's planned for that day; routines show on Today.
+ */
 function ordered(items: AgendaItem[]): AgendaItem[] {
-  return [...items].sort(
+  return items.filter((i) => i.kind !== "routine").sort(
     (a, b) => Number(a.done) - Number(b.done) || (a.time && b.time ? a.time.localeCompare(b.time) : a.time ? -1 : b.time ? 1 : a.order - b.order),
   );
 }
@@ -59,9 +62,7 @@ function TomorrowRow({ item, before }: { item: AgendaItem; before: string | null
         if (!drag.onDragStart) return void e.preventDefault();
         drag.onDragStart(e);
       }}
-      // Routines repeat on their own days, so they don't move; say so on hover (2026-11-20).
       // Same row shape and selected mark as Today's rows, so both tabs read alike.
-      title={item.kind === "routine" ? "A routine stays on its days" : undefined}
       className={`@container flex h-row shrink-0 items-center gap-[10px] border-l-2 px-[14px] text-body transition-colors duration-ui ease-ui hover:bg-raised ${selected ? "border-l-text-2 bg-raised" : "border-l-transparent"} ${selected && canMove(item) ? "cursor-grab active:cursor-grabbing" : ""}`}
     >
       {item.kind === "event" ? (
@@ -73,13 +74,6 @@ function TomorrowRow({ item, before }: { item: AgendaItem; before: string | null
       <span className={`min-w-0 grow truncate ${item.done ? "text-muted line-through" : "text-text"}`} title={item.title}>
         {item.title}
       </span>
-      {/* A routine repeats on its days, so it can't be dragged to another; the mark says which these are. */}
-      {item.kind === "routine" ? (
-        <span className="flex shrink-0 items-center text-muted">
-          <RepeatGlyph className="h-[10px] w-[10px]" />
-          <span className="sr-only">Routine</span>
-        </span>
-      ) : null}
       {item.time ? (
         <span className={`hidden shrink-0 items-center gap-[6px] font-mono @[220px]:flex text-meta ${morning ? "text-second-text" : "text-muted"}`}>
           {morning ? <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full bg-second" /> : null}

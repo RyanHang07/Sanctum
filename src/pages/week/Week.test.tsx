@@ -148,8 +148,12 @@ describe("Week: routines are separate", () => {
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: /Add routine/ })));
     const row = screen.getByTestId("routine-row");
     expect(row).toHaveTextContent("Gym");
-    expect(row).toHaveTextContent("Mon Wed Fri");
+    expect(row).toHaveTextContent("Mon, Wed, Fri");
     expect(row).toHaveTextContent("7:00a");
+    // The days column truncates on narrow layouts and keeps the full names in a tooltip.
+    const days = within(row).getByTestId("routine-days");
+    expect(days).toHaveClass("truncate", "w-[120px]");
+    expect(days).toHaveAttribute("title", "Monday, Wednesday, Friday");
 
     fireEvent.click(view("Week"));
     // Folded to start: a count on the days it runs, and none of the routines themselves.
@@ -568,7 +572,7 @@ describe("Quick add popover", () => {
     fireEvent.click(within(within(panel).getByRole("group", { name: "Repeat" })).getByRole("button", { name: "Weekdays" }));
     // Weekday toggles replace the day picks; turning Friday off.
     fireEvent.click(within(within(panel).getByRole("group", { name: "On" })).getByRole("button", { name: "Fri" }));
-    expect(screen.getByTestId("quick-preview")).toHaveTextContent("Gym · Routine · Mon Tue Wed Thu · 7:00 AM");
+    expect(screen.getByTestId("quick-preview")).toHaveTextContent("Gym · Routine · Mon–Thu · 7:00 AM");
     await act(async () => fireEvent.click(within(panel).getByRole("button", { name: /Add routine/ })));
     expect(usePlanner.getState().routines.find((r) => r.title === "Gym")).toMatchObject({ daysMask: 0b0011110, time: "07:00" });
   });

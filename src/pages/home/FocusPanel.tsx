@@ -13,6 +13,7 @@ import { joinNames } from "../../lib/time";
 import { todayKey, type Suggestion } from "../../lib/planner";
 import type { TaskLink } from "../../lib/types";
 import { at, SLOT, CHIP, ROW } from "./card";
+import { shortcutLabel } from "../../lib/shortcuts";
 
 export const enterFocus = () => useStore.getState().enterFocus();
 
@@ -232,7 +233,7 @@ export function FocusPanel() {
             >
               <span data-seal-src aria-hidden="true" className="absolute inset-0 rounded-control bg-sealed" />
               <span data-testid="enter-label" className="relative flex items-center justify-center gap-[10px] leading-none">
-                Enter focus <Kbd onFill>Ctrl ↵</Kbd>
+                Enter focus <Kbd onFill>{shortcutLabel("enterFocus")}</Kbd>
               </span>
             </button>
           </div>

@@ -126,6 +126,32 @@ pub fn fade_keyhole(rgba: &[u8], opacity: f32) -> Vec<u8> {
     out
 }
 
+/// The menu bar icon on a Mac (Slice 7, decided 2026-12-07): a template image, so macOS tints
+/// it for light, dark and tinted menu bars. Every pixel is black with its own alpha; the keyhole
+/// is cut out, and filled while sealed.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn mac_template(rgba: &[u8], sealed: bool) -> Vec<u8> {
+    let mask = keyhole_mask();
+    let mut out = rgba.to_vec();
+    for (i, px) in out.chunks_exact_mut(4).enumerate() {
+        px[..3].copy_from_slice(&[0, 0, 0]);
+        if !sealed && mask.get(i).copied().unwrap_or(false) {
+            px[3] = 0;
+        }
+    }
+    out
+}
+
+/// Puts the Mac template icon for `sealed` on the tray.
+#[cfg(target_os = "macos")]
+fn set_mac_icon(tray: &tauri::tray::TrayIcon, sealed: bool) {
+    let Ok(decoded) = image::load_from_memory(ICON) else { return };
+    let rgba = decoded.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    let _ = tray.set_icon(Some(Image::new_owned(mac_template(rgba.as_raw(), sealed), w, h)));
+    let _ = tray.set_icon_as_template(true);
+}
+
 fn parse_hex(hex: &str) -> Option<[u8; 3]> {
     let h = hex.trim();
     if h.len() != 7 || !h.starts_with('#') { return None; }
@@ -166,7 +192,11 @@ pub fn set_theme(app: &AppHandle, accent: Option<String>) {
     if let (Some(win), Some((rgba, w, h))) = (app.get_webview_window("main"), themed_window_icon(next)) {
         let _ = win.set_icon(Image::new_owned(rgba, w, h));
     }
-    // Rebuild immediately for non-sealed state; the pulse thread also picks it up.
+    // Rebuild immediately for non-sealed state; the pulse thread also picks it up. A Mac's
+    // template icon takes no color.
+    if cfg!(target_os = "macos") {
+        return;
+    }
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         if let Ok(decoded) = image::load_from_memory(ICON) {
             let themed = recolor_keyhole(decoded.to_rgba8().as_raw(), next);
@@ -189,6 +219,37 @@ const TASKBAR_EVERY: usize = 25;
 /// Animates the tray icon while sealed and restores it when the seal ends; follows the
 /// taskbar's light or dark and the selected theme accent.
 pub fn spawn_pulse(app: AppHandle) {
+    #[cfg(target_os = "macos")]
+    spawn_mac_icon(app);
+    #[cfg(not(target_os = "macos"))]
+    spawn_breathing(app);
+}
+
+/// A Mac swaps between two template icons instead of breathing (Slice 7).
+#[cfg(target_os = "macos")]
+fn spawn_mac_icon(app: AppHandle) {
+    std::thread::Builder::new()
+        .name("sanctum-tray-icon".into())
+        .spawn(move || {
+            let mut shown: Option<bool> = None;
+            loop {
+                std::thread::sleep(Duration::from_millis(500));
+                crate::engine::guarded("sanctum-tray-icon", || {
+                    let Some(shared) = app.try_state::<Shared>() else { return };
+                    let sealed = shared.sealed();
+                    let Some(tray) = app.tray_by_id(TRAY_ID) else { return };
+                    if shown != Some(sealed) {
+                        shown = Some(sealed);
+                        set_mac_icon(&tray, sealed);
+                    }
+                });
+            }
+        })
+        .expect("tray icon thread");
+}
+
+#[cfg(not(target_os = "macos"))]
+fn spawn_breathing(app: AppHandle) {
     std::thread::Builder::new()
         .name("sanctum-tray-pulse".into())
         .spawn(move || {
@@ -274,6 +335,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .build(app)?;
+    #[cfg(target_os = "macos")]
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        set_mac_icon(&tray, false);
+    }
     Ok(())
 }
 
@@ -416,6 +481,22 @@ mod tests {
         let screen = Rect { x: -1920, y: 0, w: 1920, h: 1080 };
         let work = Rect { x: -1920, y: 0, w: 1920, h: 1032 };
         assert_eq!(panel_position((-10, 1050), panel, screen, work, 12), (-352, 580));
+    }
+
+    #[test]
+    fn a_macs_menu_bar_icon_is_a_black_template_with_the_keyhole_cut_out_until_sealed() {
+        let icon = image::load_from_memory(ICON).unwrap().to_rgba8();
+        let raw = icon.as_raw();
+        let mask = keyhole_mask();
+        assert!(mask.iter().any(|&k| k), "the asset has a keyhole");
+        let open = mac_template(raw, false);
+        let sealed = mac_template(raw, true);
+        for i in 0..mask.len() {
+            let (o, s, a) = (&open[i * 4..i * 4 + 4], &sealed[i * 4..i * 4 + 4], raw[i * 4 + 3]);
+            assert_eq!((&o[..3], &s[..3]), (&[0u8, 0, 0][..], &[0u8, 0, 0][..]));
+            assert_eq!(s[3], a, "sealed keeps every pixel");
+            assert_eq!(o[3], if mask[i] { 0 } else { a }, "open cuts out only the keyhole");
+        }
     }
 
     #[test]

@@ -12,6 +12,8 @@ import { todayKey } from "../lib/planner";
 import { useTheme, useThemes } from "../state/theme";
 import { currentThemes } from "../theme/core";
 import { ExitFade } from "../lib/exitFade";
+import { shortcutLabel } from "../lib/shortcuts";
+import { osCopy } from "../lib/platformCopy";
 
 // Command bar (Ctrl K): jump anywhere, enter focus with any profile, and act on what
 // you typed (add it as a task for today, or flag it as a distraction). Arrow keys and Enter.
@@ -30,10 +32,10 @@ export function commandsFor(query: string): Command[] {
   const s = useStore.getState();
   const sealed = s.appState === "sealed";
   const out: Command[] = [];
-  for (const t of TABS) out.push({ id: `go:${t.id}`, group: "Go to", label: t.label, hint: t.key, run: () => s.navigate(t.id) });
+  for (const t of TABS) out.push({ id: `go:${t.id}`, group: "Go to", label: t.label, hint: shortcutLabel(`tab:${t.id}`), run: () => s.navigate(t.id) });
   for (const t of SETUP_TABS) out.push({ id: `setup:${t.id}`, group: "Setup", label: `Setup › ${t.label}`, run: () => s.openSetup(t.id) });
   if (sealed) {
-    out.push({ id: "compact", group: "Focus", label: "Compact timer", hint: "Ctrl M", run: () => native.showCompact() });
+    out.push({ id: "compact", group: "Focus", label: "Compact timer", hint: shortcutLabel("compact"), run: () => native.showCompact() });
     // v0.3.1: the park box on Today (Ctrl Alt P does it from any app).
     out.push({ id: "break", group: "Focus", label: "Break the seal", run: () => s.openEndEarly() });
   } else if (s.appState === "open") {
@@ -65,7 +67,7 @@ export function commandsFor(query: string): Command[] {
       await useNotes.getState().create();
     },
   });
-  out.push({ id: "sidebar", group: "App", label: s.settings.sidebarCollapsed ? "Expand the sidebar" : "Collapse the sidebar", hint: "Ctrl B", run: () => s.toggleSidebar() });
+  out.push({ id: "sidebar", group: "App", label: s.settings.sidebarCollapsed ? "Expand the sidebar" : "Collapse the sidebar", hint: shortcutLabel("sidebar"), run: () => s.toggleSidebar() });
   if (!sealed) out.push({ id: "onboarding", group: "App", label: "Run setup again", run: () => s.openOnboarding() });
   // Your Data: the same as Setup › Your Data, one keystroke away.
   const saved = (lead: string) => (f: { name: string }) => s.showNotice({ lead, rest: f.name });
@@ -83,7 +85,7 @@ export function commandsFor(query: string): Command[] {
     label: `Switch to ${other}`,
     run: () => th.setPrefs({ ...th.prefs, follow: false, fixed: other === "light" ? th.prefs.light : th.prefs.dark }),
   });
-  if (!th.prefs.follow) out.push({ id: "theme-follow", group: "Appearance", label: "Follow Windows' light and dark", run: () => th.setFollow(true) });
+  if (!th.prefs.follow) out.push({ id: "theme-follow", group: "Appearance", label: osCopy().followCommand, run: () => th.setFollow(true) });
 
   const text = query.trim();
   const q = text.toLowerCase();

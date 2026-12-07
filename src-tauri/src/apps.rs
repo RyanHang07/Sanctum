@@ -1,7 +1,8 @@
 //! App discovery for the picker: Start menu shortcuts a person would launch, Microsoft Store
 //! apps, plus apps with a window open right now (their real exe, which is what sealing
 //! matches on).
-//! Windows only; other platforms return nothing for now.
+//! A Mac (Slice 4, 2026-12-07) lists the apps in its app folders and the ones running, by
+//! bundle id, through macapps.rs. Other platforms return nothing.
 
 use crate::blocker;
 use serde::Serialize;
@@ -169,15 +170,38 @@ pub fn family_name(full: &str) -> Option<String> {
     (parts.len() == 5).then(|| format!("{}_{}", parts[0], parts[4]))
 }
 
+/// A Mac's picker list from what's on disk and what's running, each as (path, bundle id, name):
+/// the same merge as Windows, so noise, protected apps and duplicates drop the same way.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn mac_list(installed: Vec<(String, String, String)>, running: Vec<(String, String, String)>) -> Vec<InstalledApp> {
+    let shortcuts = installed.into_iter().map(|(launch, exe, name)| InstalledApp { name, exe, launch, running: false }).collect();
+    let running = running.into_iter().map(|(path, exe, name)| RunningApp { exe, path, description: Some(name) }).collect();
+    merge(shortcuts, running)
+}
+
 #[cfg(windows)]
 pub use win::{icon_data_url, scan};
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn scan() -> Vec<InstalledApp> {
+    use crate::macapps;
+    let tuple = |b: macapps::Bundle| (b.path, b.id, b.name);
+    mac_list(macapps::installed_bundles().into_iter().map(tuple).collect(), macapps::running_bundles().into_iter().map(tuple).collect())
+}
+
+#[cfg(target_os = "macos")]
+pub fn icon_data_url(path: &str) -> Option<String> {
+    use base64::Engine;
+    let png = crate::macapps::icon_png(path)?;
+    Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png)))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn scan() -> Vec<InstalledApp> {
     Vec::new()
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn icon_data_url(_path: &str) -> Option<String> {
     None
 }
@@ -585,6 +609,34 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_macs_list_merges_like_windows() {
+        let t = |p: &str, id: &str, n: &str| (p.to_string(), id.to_string(), n.to_string());
+        let installed = vec![
+            t("/Applications/Discord.app", "com.hnc.discord", "Discord"),
+            t("/Applications/Adobe Creative Cloud Installer.app", "com.adobe.acc.installer", "Creative Cloud Installer"),
+            t("/Applications/Sanctum.app", "app.sanctum.desktop", "Sanctum"),
+            t("/System/Applications/Calculator.app", "com.apple.calculator", "Calculator"),
+            // The same app in ~/Applications: the first folder wins.
+            t("/Users/r/Applications/Discord.app", "com.hnc.discord", "Discord"),
+        ];
+        let running = vec![
+            t("/Applications/Discord.app", "com.hnc.discord", "Discord"),
+            t("/Volumes/Steam/Steam.app", "com.valvesoftware.steam", "Steam"),
+            t("/System/Library/CoreServices/Finder.app", "com.apple.finder", "Finder"),
+        ];
+        let list = mac_list(installed, running);
+        let names: Vec<(&str, &str, bool)> = list.iter().map(|a| (a.name.as_str(), a.launch.as_str(), a.running)).collect();
+        assert_eq!(
+            names,
+            [
+                ("Calculator", "/System/Applications/Calculator.app", false),
+                ("Discord", "/Applications/Discord.app", true),
+                ("Steam", "/Volumes/Steam/Steam.app", true),
+            ]
+        );
+    }
 
     #[test]
     fn reads_exe_from_targets() {

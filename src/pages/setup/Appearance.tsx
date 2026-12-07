@@ -7,6 +7,7 @@ import { useTheme } from "../../state/theme";
 import { useReducedMotion } from "../../lib/useMotion";
 import { cssVar, KEYS, type Theme } from "../../theme/palette";
 import { THEMES, themeById } from "../../theme/themes";
+import { osCopy } from "../../lib/platformCopy";
 
 // Setup › Appearance (v0.3, reworked; redesign 2026-11-15, design/gate-canvas/project/
 // SetupAppearance.dc.html): themes as two lists of titles, each row carrying the theme's accent
@@ -259,8 +260,8 @@ export function AppearanceSection() {
   return (
     <div ref={root} className="flex flex-col gap-5">
       <Section title="Theme">
-        <Row label="Follow Windows" hint={prefs.follow ? "Light or dark as Windows is set, with a theme for each." : "One theme, whatever Windows is set to."}>
-          <Switch checked={prefs.follow} onChange={(v) => void setFollow(v)} label="Follow Windows" />
+        <Row label={osCopy().followSystem} hint={prefs.follow ? osCopy().followSystemOn : osCopy().followSystemOff}>
+          <Switch checked={prefs.follow} onChange={(v) => void setFollow(v)} label={osCopy().followSystem} />
         </Row>
       </Section>
       {groups.map((g) => (

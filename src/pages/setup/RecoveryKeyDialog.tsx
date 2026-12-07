@@ -49,7 +49,7 @@ export function RecoveryKeyDialog({ recoveryKey, onDone, renewed = false }: { re
           <code
             data-testid="recovery-key"
             aria-label={revealed ? "Recovery key" : "Recovery key, hidden"}
-            className={`min-w-0 grow overflow-x-auto whitespace-nowrap font-mono text-body leading-relaxed tracking-[0.04em] [scrollbar-width:none] ${revealed ? "select-all text-text" : "select-none text-muted"}`}
+            className={`min-w-0 grow overflow-x-auto whitespace-nowrap font-mono text-body leading-relaxed tracking-[0.04em] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${revealed ? "select-all text-text" : "select-none text-muted"}`}
           >
             {revealed ? recoveryKey : HIDDEN_KEY}
           </code>

@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import conf from "../src-tauri/tauri.conf.json";
 // @ts-expect-error: a plain .mjs script, no types
-import { checkManifest, download, parsePublicKey, parseSignature, updaterConfig, verifySignature } from "./verify-update.mjs";
+import { checkManifest, download, requiredPlatforms, looksLikeUpdate, parsePublicKey, parseSignature, updaterConfig, verifySignature } from "./verify-update.mjs";
 
 // The release check (2026-11-24): a release is only good if an installed copy can update from it.
 
@@ -174,5 +174,37 @@ describe("latest.json, read the way an installed copy reads it", () => {
     const plain = manifest("http://github.com/o/r/releases/download/v9.9.9/x.exe");
     expect((await checkManifest(plain, { version: VERSION, pubkey: key.pubkey, fetchImpl: async () => new Response(INSTALLER) }))[0]).toMatch(/isn't https/);
     expect((await checkManifest(manifest("https://example.com/x.exe"), { version: VERSION, pubkey: key.pubkey }))[0]).toMatch(/example\.com isn't an expected host/);
+  });
+});
+
+describe("a Mac update", () => {
+  const gzip = Buffer.from([0x1f, 0x8b, 0x08, 0x00, 1, 2, 3]);
+
+  it("is a .app.tar.gz: gzip for darwin entries, an MZ installer for Windows ones", () => {
+    expect(looksLikeUpdate("darwin-aarch64", gzip)).toBe(true);
+    expect(looksLikeUpdate("darwin-aarch64-app", Buffer.from("MZ  "))).toBe(false);
+    expect(looksLikeUpdate("windows-x86_64", gzip)).toBe(false);
+    expect(looksLikeUpdate("windows-x86_64", Buffer.from("MZ  "))).toBe(true);
+  });
+
+  it("a Mac check needs the darwin entry and verifies its signature", async () => {
+    const fetchImpl = (async () => new Response(gzip)) as typeof fetch;
+    const url = "https://github.com/o/r/releases/download/mac-test-1/Sanctum.app.tar.gz";
+    const entry = { url, signature: signFile(gzip, key) };
+    const mac = { version: VERSION, pub_date: "2026-12-06T00:00:00Z", platforms: { "darwin-aarch64": entry, "darwin-aarch64-app": entry } };
+    const opts = { version: VERSION, pubkey: key.pubkey, required: ["darwin-aarch64"], fetchImpl };
+    expect(await checkManifest(mac, opts)).toEqual([]);
+    expect(await checkManifest({ ...mac, platforms: {} }, opts)).toContain("latest.json has no darwin-aarch64 entry");
+    const bad = { ...mac, platforms: { "darwin-aarch64": { url, signature: signFile(gzip, keyPair()) } } };
+    expect((await checkManifest(bad, opts))[0]).toMatch(/darwin-aarch64: signed with key/);
+  });
+});
+
+describe("the platforms a release must have (Mac support Slice 8, 2026-12-07)", () => {
+  it("is Windows alone unless named, and a comma list names several", () => {
+    expect(requiredPlatforms(undefined)).toEqual(["windows-x86_64"]);
+    expect(requiredPlatforms("darwin-aarch64")).toEqual(["darwin-aarch64"]);
+    expect(requiredPlatforms("windows-x86_64,darwin-aarch64")).toEqual(["windows-x86_64", "darwin-aarch64"]);
+    expect(requiredPlatforms(" windows-x86_64 , ,darwin-aarch64")).toEqual(["windows-x86_64", "darwin-aarch64"]);
   });
 });
