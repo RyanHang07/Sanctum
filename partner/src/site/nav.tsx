@@ -12,7 +12,7 @@ export function go(href: string) {
   landAt(hash || null);
 }
 
-/** Old addresses and where they live now: the changelog became Releases in v0.7.0. */
+/** Old addresses and where they live now: the changelog became Releases in v0.5.3. */
 const MOVED: Record<string, string> = { "/changelog": "/releases" };
 
 /** The current path, with an old address moved in place (query and #anchor kept). */

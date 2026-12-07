@@ -46,7 +46,7 @@ function Feature({ label, title, children, media, flip = false, id }: { label: s
 
 /**
  * The download for this visitor (2026-12-06): the Windows installer on Windows, the Mac disk image
- * on a Mac once a release has one (early from v0.7.0: Apple silicon, macOS 13.3 or later; in testing
+ * on a Mac once a release has one (early from v0.5.3: Apple silicon, macOS 13.3 or later; in testing
  * until then), and the downloads page for everyone else, and while GitHub hasn't answered for a Mac.
  */
 function Download({ note = true }: { note?: boolean }) {

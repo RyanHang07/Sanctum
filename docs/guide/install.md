@@ -1,6 +1,6 @@
 # Install Sanctum
 
-Sanctum runs on Windows 10 and 11. From version 0.7.0 it also runs on a Mac, as an early build: Macs with Apple silicon (M1 and later) on macOS 13.3 Ventura or later. It installs for your user only and updates itself.
+Sanctum runs on Windows 10 and 11. From version 0.5.3 it also runs on a Mac, as an early build: Macs with Apple silicon (M1 and later) on macOS 13.3 Ventura or later. It installs for your user only and updates itself.
 
 ## On Windows
 

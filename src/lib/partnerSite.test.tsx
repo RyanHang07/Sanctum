@@ -222,7 +222,7 @@ describe("the GitHub star button beside Download", () => {
   });
 });
 
-// v0.7.0, the first public Mac build (2026-12-07): the changelog is Releases now, each release
+// v0.5.3, the first public Mac build (2026-12-07): the changelog is Releases now, each release
 // offers its Windows installer and, when it has one, its Mac disk image, and the downloads page's
 // Mac card is live and marked early.
 describe("the releases page and the early Mac build", () => {

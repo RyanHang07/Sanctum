@@ -9,7 +9,7 @@ import { Home } from "./site/Home";
 import { canonicalPath, go } from "./site/nav";
 import { useCascade, useGrow } from "./site/motion";
 
-// Sanctum's site: / the home page, /docs, /releases (/changelog before v0.7.0), /download, and the accountability partner's
+// Sanctum's site: / the home page, /docs, /releases (/changelog before v0.5.3), /download, and the accountability partner's
 // pages (design/screens/PartnerApprove.dc.html), all in one frame (site/Shell.tsx):
 // /partner: who you hold the key for, and your PIN. /approve/<id>: one unlock request, decided
 // with your PIN (the email links here). /invite/<token>: accept an invite and set a PIN.

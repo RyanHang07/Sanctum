@@ -34,7 +34,7 @@ Yes, in **Setup › My Account › Your Data**: **Export** as JSON or CSV, expor
 
 ## Mac or Linux?
 
-Sanctum runs on Windows 10 and 11, and, from version 0.7.0, on Macs with Apple silicon running macOS 13.3 Ventura or later. The Mac build is early: it isn't signed by Apple yet, and Protection and Do Not Disturb aren't on a Mac yet. There's no Linux build. See [Install Sanctum](/docs/install).
+Sanctum runs on Windows 10 and 11, and, from version 0.5.3, on Macs with Apple silicon running macOS 13.3 Ventura or later. The Mac build is early: it isn't signed by Apple yet, and Protection and Do Not Disturb aren't on a Mac yet. There's no Linux build. See [Install Sanctum](/docs/install).
 
 ## Why does my computer warn about Sanctum?
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.7.0 (2026-12-07)
+## v0.5.3 (2026-12-07)
 
 - **Sanctum for Mac, early.** Each release now builds for Apple silicon Macs on macOS 13.3 or later beside the Windows installer, and installed copies on both update from the same release, published only once both updates check out. The site's Changelog is now Releases, with Windows and Mac downloads under each release, and the guides say what differs on a Mac. On a Mac, sounds play even before a Sanctum window is clicked, and closing the window offers Keep in menu bar. Until Apple signs it, the first open needs Open Anyway and macOS asks for its permissions again after each update.
 - **Routine days fit their column.** Six days read "Weekdays and Sat" or "Every day but Wed", runs of three or more read "Mon–Thu", and the full list shows on hover.

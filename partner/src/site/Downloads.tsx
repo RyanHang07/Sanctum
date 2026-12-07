@@ -6,7 +6,7 @@ import { useTabTitle } from "../title";
 
 // The downloads page (2026-12-06): Sanctum for Windows and for Mac, side by side, the one for
 // this visitor's device first in line and marked. The Mac build is in testing until a release
-// carries its .dmg, then early (v0.7.0, the first public Mac build): marked so, with who it runs
+// carries its .dmg, then early (v0.5.3, the first public Mac build): marked so, with who it runs
 // on and what macOS asks until Apple signs it. Until GitHub answers, or when it can't be reached,
 // the links go to the latest release on GitHub.
 

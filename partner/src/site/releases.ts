@@ -8,7 +8,7 @@ export const REPO = "https://github.com/ryanhang07/sanctum";
 export const DOWNLOAD = `${REPO}/releases/latest`;
 /** The Mac build's first open, until Apple signs it (2026-12-06). */
 export const MAC_FIRST_OPEN = "It isn't signed by Apple yet, so the first open needs System Settings › Privacy & Security › Open Anyway.";
-/** The Mac build is early (v0.7.0, the first public one): who it runs on. */
+/** The Mac build is early (v0.5.3, the first public one): who it runs on. */
 export const MAC_EARLY = "An early build for Apple silicon (M1 and later) on macOS 13.3 or later.";
 /** Until Apple signs it, an update is a new app to macOS, so its permissions are asked again. */
 export const MAC_PERMISSIONS = "Until Apple signs it, macOS asks for its permissions again after each update.";
