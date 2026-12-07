@@ -58,9 +58,9 @@ jobs:
           tag: ${{ steps.notes.outputs.tag }}
           name: ${{ steps.notes.outputs.name }}
         run: |
-          gh release create "$tag" --draft --title "$name" --notes-file "$RUNNER_TEMP/notes.md" --target "${{ github.sha }}"
-          id=$(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq "map(select(.tag_name == \"$tag\" and .draft)) | .[0].id")
-          [ -n "$id" ] && [ "$id" != null ] || { echo "::error::No draft for $tag"; exit 1; }
+          # The API answers with the new draft's id; a draft can take a moment to show in the list.
+          id=$(gh api "repos/${{ github.repository }}/releases" -f tag_name="$tag" -f name="$name" -f target_commitish="${{ github.sha }}" -F draft=true -F body=@"$RUNNER_TEMP/notes.md" --jq .id)
+          [ -n "$id" ] || { echo "::error::No draft for $tag"; exit 1; }
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
   windows:

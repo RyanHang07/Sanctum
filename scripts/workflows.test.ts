@@ -99,7 +99,11 @@ describe("the release workflow", () => {
   it("starts the release as a draft, so a half-built one is never served", () => {
     const draft = job("draft");
     expect(draft).toMatch(/scripts\/release-notes\.mjs/);
-    expect(draft).toMatch(/gh release create "\$tag" --draft/);
+    // Made through the API, which answers with its id (a new draft can take a moment to list).
+    expect(draft).toMatch(/gh api "repos\/\$\{\{ github\.repository \}\}\/releases" -f tag_name="\$tag"/);
+    expect(draft).toMatch(/-F draft=true/);
+    expect(draft).toMatch(/--jq \.id\)/);
+    expect(draft).not.toMatch(/releases\?per_page/);
     expect(draft).not.toMatch(/macos|tauri-action/);
   });
 
