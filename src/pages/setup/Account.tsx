@@ -186,7 +186,7 @@ function PartnerRows({ p, onChange, onError }: { p: PartnerStatus; onChange: (p:
   } else {
     line = (
       <StatusLine
-        // No partner reads red here (2026-11-20); the side list stays quiet, since it's a choice.
+        // No partner reads red here; the side list stays quiet, since it's a choice.
         tone="attention"
         testId="partner-status"
         action={

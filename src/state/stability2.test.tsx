@@ -11,7 +11,7 @@ import { sampleProfiles } from "../lib/catalog";
 import { addDays, dayBounds, todayKey } from "../lib/planner";
 import type { CalEvent, LaunchReport, Note, TrackerEntry } from "../lib/types";
 
-// Stale reads and day boundaries across the stores (the second stability audit; the first is stability.test.tsx).
+// Stale reads and day boundaries across the stores (more stability cases; the first set is stability.test.tsx).
 
 const initial = { store: useStore.getState(), planner: usePlanner.getState(), calendar: useCalendar.getState(), notes: useNotes.getState(), trackers: useTrackers.getState() };
 

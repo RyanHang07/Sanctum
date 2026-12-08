@@ -180,7 +180,7 @@ pub(super) fn is_off(off: &[Category], t: &str, k: &str) -> bool {
 
 /// Moves this device's changes to categories that are off out of the log, with the clocks they were
 /// made at, so that when the category is back on they meet other devices' changes by their
-/// clocks and the newer edit to each field wins (decided 2026-12-02).
+/// clocks and the newer edit to each field wins.
 fn park_out(conn: &Connection, device: &str, now: i64, off: &[Category]) -> rusqlite::Result<()> {
     let rows: Vec<Keyed> = {
         let mut stmt = conn.prepare("SELECT seq, tbl, row_key, op, fields, hlc FROM sync_changes WHERE row_key IS NOT NULL ORDER BY seq")?;

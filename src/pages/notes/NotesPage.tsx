@@ -13,10 +13,10 @@ import { DeleteNoteDialog, NoteEditorPane, PinGlyph, edited } from "./NoteEditor
 
 export { edited } from "./NoteEditorPane";
 
-// Notes (decided 2026-09-30): anything that isn't a task for the day. A list on the left, the
+// Notes: anything that isn't a task for the day. A list on the left, the
 // note on the right, autosaved, open while sealed too. v0.2: block documents (lists,
 // checklists, tables, callouts, toggles, links to Sanctum); older plain notes convert on open.
-// 2026-11-20: a note can open in its own window; while it does, its editor lives only there.
+// A note can open in its own window; while it does, its editor lives only there.
 
 function NoteRow({ n, active, windowed, onOpen }: { n: Note; active: boolean; windowed: boolean; onOpen: () => void }) {
   return (
@@ -65,7 +65,7 @@ function InWindow({ id }: { id: number }) {
 }
 
 /**
- * A window too thin for the list and a readable note side by side (2026-12-03). The sidebar is
+ * A window too thin for the list and a readable note side by side. The sidebar is
  * its icon rail below NARROW, so at 860px the note beside the list would get under 400px: too
  * little for its header and toolbar. Below this the page shows one at a time, list or note.
  */
@@ -78,7 +78,7 @@ export function NotesPage() {
   const [query, setQuery] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<Note | null>(null);
   const [deleting, setDeleting] = useState(false);
-  // The list folds away for focus (decided 2026-11-16); the choice is remembered.
+  // The list folds away for focus; the choice is remembered.
   const [listHidden, setListHidden] = useState(false);
   useEffect(() => void native.getSetting("notes_list_hidden").then((v) => setListHidden(v === "1"), () => undefined), []);
   const toggleList = () => {
@@ -154,7 +154,7 @@ export function NotesPage() {
         </div>
       ) : (
         <div className="flex min-h-0 grow">
-          {/* The list folds to its button (decided 2026-11-16): the button stays put, the search
+          {/* The list folds to its button: the button stays put, the search
               and the list fade as the column narrows. A 3px inset keeps the focus ring in view. */}
           <aside
             aria-label="All notes"
@@ -163,7 +163,7 @@ export function NotesPage() {
               fullList ? "-mr-[3px] min-w-0 grow" : `mr-[13px] shrink-0 ${listOpen ? "w-[266px]" : "w-[40px]"}`
             }`}
           >
-            {/* The fold button, boxed like the search beside it (2026-11-20), with hover text
+            {/* The fold button, boxed like the search beside it, with hover text
                 that says what a click does. It stays put as the list folds; the search fades. */}
             <div className={`flex shrink-0 items-center gap-2 ${fullList ? "w-full" : "w-[260px]"}`}>
               <Button
@@ -177,7 +177,7 @@ export function NotesPage() {
                 className="group h-control w-control shrink-0 !px-0"
                 onClick={onFold}
               >
-                {/* The same 14px icon as the app sidebar's fold button (2026-11-20). */}
+                {/* The same 14px icon as the app sidebar's fold button. */}
                 <FoldIcon className={`shrink-0 ${listOpen ? "rotate-180" : ""}`} />
               </Button>
               <label

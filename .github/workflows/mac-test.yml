@@ -1,6 +1,6 @@
 name: Mac test build
 
-# The Mac installer, test-only (decided 2026-12-06): an Apple Silicon .dmg, ad-hoc signed (no
+# The Mac installer, test-only: an Apple Silicon .dmg, ad-hoc signed (no
 # Apple Developer account, so the first open needs Open Anyway), built as a draft release under
 # a "mac-test-" tag that nothing installed ever reads. A throwaway macOS runner stands in for a
 # Mac to test on, the way Windows Sandbox stands in for a second device: it checks the update

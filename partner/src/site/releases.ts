@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 
-// Sanctum's releases, read live from GitHub (v0.2 site). The release workflow writes each
+// Sanctum's releases, read live from GitHub. The release workflow writes each
 // version's CHANGELOG.md section into its notes, so this is the changelog (the Releases page).
 // Read once per visit.
 
 export const REPO = "https://github.com/ryanhang07/sanctum";
 export const DOWNLOAD = `${REPO}/releases/latest`;
-/** The Mac build's first open, until Apple signs it (2026-12-06). */
+/** The Mac build's first open, until Apple signs it. */
 export const MAC_FIRST_OPEN = "It isn't signed by Apple yet, so the first open needs System Settings › Privacy & Security › Open Anyway.";
-/** The Mac build is early (v0.5.3, the first public one): who it runs on. */
+/** The Mac build is early (the first public one): who it runs on. */
 export const MAC_EARLY = "An early build for Apple silicon (M1 and later) on macOS 13.3 or later.";
 /** Until Apple signs it, an update is a new app to macOS, so its permissions are asked again. */
 export const MAC_PERMISSIONS = "Until Apple signs it, macOS asks for its permissions again after each update.";
@@ -87,7 +87,7 @@ export function useReleases(): Releases {
   return state;
 }
 
-// The repo's star count for the top bar (2026-11-18): one public read per visit, like the
+// The repo's star count for the top bar: one public read per visit, like the
 // releases. Null until it loads, and if GitHub can't be reached the bar shows the button without it.
 let starsOnce: Promise<number | null> | null = null;
 

@@ -7,7 +7,7 @@ import { setReducedMotion } from "../test/motion";
 const rect = { x: 400, y: 600, left: 400, top: 600, right: 840, bottom: 664, width: 440, height: 64, toJSON: () => ({}) } as DOMRect;
 
 describe("ExitFade", () => {
-  // Fixed 2026-12-03 (was: a centered notice jumped left by half its width as it faded, because
+  // Fixed (was: a centered notice jumped left by half its width as it faded, because
   // the copy kept Tailwind 4's -translate-x-1/2, which is the translate property, not transform).
   it("fades a copy from where the card was, with no offset left on it", async () => {
     setReducedMotion(false);

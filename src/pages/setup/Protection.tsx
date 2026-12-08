@@ -84,7 +84,7 @@ function useGuard() {
   return [status, setGuardNow, error] as const;
 }
 
-/** App Guard on this OS: hidden on a Mac until signing (decided 2026-12-06), so nothing polls it. */
+/** App Guard on this OS: hidden on a Mac until signing, so nothing polls it. */
 export const hasProtection = (): boolean => platform() !== "mac";
 const noSubscribe = () => () => {};
 

@@ -4,7 +4,7 @@ import { usePlanner } from "../state/planner";
 import type { AgendaItem } from "../lib/planner";
 import { EventDialog, OneTimeDialog } from "./week/editors";
 
-// Today's and Tomorrow's one-time items and events (2026-11-20): one click selects a row, so you
+// Today's and Tomorrow's one-time items and events: one click selects a row, so you
 // can see which item you have before you drag it; a double-click opens it in the same editor
 // Week uses, where it can be changed or deleted. Routines repeat, so they're edited on Week.
 

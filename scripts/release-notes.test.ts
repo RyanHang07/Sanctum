@@ -18,7 +18,7 @@ const LOG = `# Changelog
 - Older.
 `;
 
-describe("release notes from CHANGELOG.md (v0.2)", () => {
+describe("release notes from CHANGELOG.md", () => {
   it("takes the tagged version's section, up to the next version", () => {
     expect(sectionFor(LOG, "v0.1.4")).toBe("- Counters.\n\n### Fixed\n- A bug.");
     expect(sectionFor(LOG, "v0.1.3")).toBe("- Older.");

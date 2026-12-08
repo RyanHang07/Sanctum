@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-// The file size guard (debloat plan, Phase C): no source file in the app or the site grows past
+// The file size guard: no source file in the app or the site grows past
 // MAX_LINES. Files already over are listed with their size today; a listed file fails if it grows,
 // and must come off the list once it is split under the limit. Tests don't count.
 

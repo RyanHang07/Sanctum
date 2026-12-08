@@ -111,7 +111,7 @@ export const EVENTS = {
   cloud: "sanctum://cloud",
   checkin: "sanctum://checkin",
   tamper: "sanctum://tamper",
-  /** A seal ended in memory because its end couldn't be saved; the save keeps retrying (2026-11-17). */
+  /** A seal ended in memory because its end couldn't be saved; the save keeps retrying. */
   sealError: "sanctum://seal-error",
   // v0.3.1: a break started or ended; it ran out ("Next block?"); pause mode's settings changed.
   brk: "sanctum://break",
@@ -119,7 +119,7 @@ export const EVENTS = {
   pause: "sanctum://pause",
   quiet: "sanctum://quiet",
   quietPause: "sanctum://quiet-pause",
-  /** The ids of the notes open in their own window (2026-11-20). */
+  /** The ids of the notes open in their own window. */
   noteWindows: "sanctum://note-windows",
   /** A note was created, saved, pinned, or deleted in some window: { id, kind, from }. */
   notes: "sanctum://notes",
@@ -307,9 +307,9 @@ export const native = {
   updateCheck: () => call<UpdateInfo | null>("update_check"),
   startupStatus: () => call<StartupStatus>("startup_status"),
   setStartup: (on: boolean) => call<StartupStatus>("set_startup", { on }),
-  /** A Mac running from its temporary copy, not moved out of Downloads (Slice 7). Windows: false. */
+  /** A Mac running from its temporary copy, not moved out of Downloads. Windows: false. */
   appTranslocated: () => call<boolean>("app_translocated"),
-  /** A rendered cue (a base64 WAV) played through macOS; nothing on Windows (Slice 8). */
+  /** A rendered cue (a base64 WAV) played through macOS; nothing on Windows. */
   playSound: (wav: string) => call<void>("play_sound", { wav }),
   saveNoteImage: (data: string, mime: string) => call<number>("save_note_image", { data, mime }),
   shareNote: (id: number, hours: number, key: string) => call<{ url: string; expiresAt: number }>("share_note", { id, hours, key }),
@@ -333,7 +333,7 @@ export const native = {
   /** A page on Sanctum's site (privacy, terms, legal, docs, changelog, partner), in your light or dark. */
   openSite: (page: string, scheme: string) => call<void>("open_site", { page, scheme }),
   diagnostics: () => call<string>("diagnostics"),
-  /** Accessibility on a Mac (Slice 3): Windows answers unsupported and trusted. */
+  /** Accessibility on a Mac: Windows answers unsupported and trusted. */
   accessibilityStatus: () => call<AccessStatus>("accessibility_status"),
   /** Asks macOS to list Sanctum and opens Privacy & Security › Accessibility. */
   accessibilityOpen: () => call<void>("accessibility_open"),

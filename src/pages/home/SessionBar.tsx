@@ -33,7 +33,7 @@ export function SessionBar() {
 
   return (
     <section data-testid="session-bar" aria-label="Sealed session" className="relative flex shrink-0 flex-col gap-[14px] overflow-hidden rounded-dialog border border-sealed-line bg-sealed-tint p-[18px]">
-      {/* The same top slot as Open (2026-11-17), with only what the cells below don't show. */}
+      {/* The same top slot as Open, with only what the cells below don't show. */}
       <div data-testid="sealed-slot" className={`${SLOT} border-sealed-line bg-panel`}>
         <span className={`${CHIP} bg-sealed text-sealed-on`}>{session?.idle ? "Paused" : "Sealed"}</span>
         {session?.task ? <span title={session.task.title} className="min-w-0 truncate text-body font-medium text-text">{session.task.title}</span> : null}
@@ -60,13 +60,13 @@ export function SessionBar() {
           <span className="label truncate">
             <span className="font-mono">{elapsedMin}</span> of <span className="font-mono">{planned}</span> min
           </span>
-          {/* Two boxes the size of the fields beside them (decided 2026-11-16). The exit stays
+          {/* Two boxes the size of the fields beside them. The exit stays
               quiet: neutral text, no accent; ending early is a choice, not the main action. */}
           <div className="grid h-cta grid-cols-2 gap-2">
             <Button size="cell" onClick={openEndEarly} className="w-full text-text-2!">
               End early
             </Button>
-            {/* The shortcut shows only while the button has room for it (2026-11-20). */}
+            {/* The shortcut shows only while the button has room for it. */}
             <Button size="cell" onClick={() => void native.showCompact()} className="@container w-full text-text-2!">
               Compact
               <span data-testid="compact-kbd" className="hidden @[150px]:inline">
@@ -136,7 +136,7 @@ export function EventBar() {
   const progress = endMs > startMs ? (now - startMs) / (endMs - startMs) : 0;
   return (
     <section data-testid="event-bar" aria-label="In event" className="relative flex shrink-0 flex-col gap-[14px] overflow-hidden rounded-dialog border border-event-line bg-panel p-[18px]">
-      {/* The same top slot as Open (2026-11-17); the time left is in the cell below. */}
+      {/* The same top slot as Open; the time left is in the cell below. */}
       {/* The chip is tinted with plain text: white on the event fill was 2.3:1. The event color
           is the dot; text on event-tint passes 4.5:1 in every theme (5.5:1 at the least). */}
       <div data-testid="event-slot" className={`${SLOT} border-event-line bg-panel`}>

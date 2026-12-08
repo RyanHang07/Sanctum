@@ -1,4 +1,4 @@
-//! Pause mode (decided 2026-10-30): outside seals, a flagged app or site asks "Still want
+//! Pause mode: outside seals, a flagged app or site asks "Still want
 //! it?" for 5 seconds before it opens. Go on lets it be for 15 minutes; Not now closes it. A
 //! one-second pause before opening an app cut how often it was opened by about 57% (Grüning et
 //! al. 2023, PNAS). Opt-in: off, all day, or set hours. Never during a seal or quiet hours,
@@ -132,7 +132,7 @@ impl State {
     pub fn allow(&mut self, exe: &str, now: i64) {
         self.allowed.insert(exe.to_string(), now + ALLOW_MS);
     }
-    /// What to do with the waiting card on this pass (2026-11-21). With pause mode off (its hours
+    /// What to do with the waiting card on this pass. With pause mode off (its hours
     /// ended), or a card far past its minute (quiet hours or a break held the engine elsewhere),
     /// the card is dropped and the app left alone: closing it hours later would cost unsaved work.
     /// A card just past its minute answers "Not now", and the app is closed.
@@ -160,7 +160,7 @@ pub enum Expired {
 pub const STALE_MS: i64 = 2 * UNANSWERED_MS;
 
 /// How long a card waits for an answer before it answers "Not now" itself and the app is
-/// closed (2026-11-20). It used to let go after two minutes, leaving the app open behind it.
+/// closed. It used to let go after two minutes, leaving the app open behind it.
 pub const UNANSWERED_MS: i64 = 60_000;
 
 /// Whether the waiting card has gone unanswered too long.

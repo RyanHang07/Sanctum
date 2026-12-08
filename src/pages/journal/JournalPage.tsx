@@ -135,7 +135,7 @@ function DayStrip({ date, onPick }: { date: string; onPick: (d: string) => void 
   useSlidingIndicator(root, indicator, days.includes(date) ? date : null, days.join());
   return (
     // The key (Kept, Missed, Today) shows beside the strip only while it's hovered or a day has
-    // keyboard focus, revealed with a clip so nothing shifts (Journal.dc.html). Reduced motion:
+    // keyboard focus, revealed with a clip so nothing shifts. Reduced motion:
     // the global rule in styles.css makes the reveal instant.
     <div className="group/strip flex w-fit max-w-full shrink-0 items-center gap-3">
       <div ref={root} role="tablist" aria-label="Days" className="relative flex min-w-0 gap-1 overflow-x-auto">

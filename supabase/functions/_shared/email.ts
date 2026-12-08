@@ -1,4 +1,4 @@
-// Sanctum's emails (design/screens/PartnerApprove.dc.html, "The email that brought you here").
+// Sanctum's emails.
 // Plain TypeScript with no Deno imports, so the Edge Functions send it, the partner page's
 // /emails preview renders it, and the app's tests check it. Every email has an HTML and a
 // plain-text part. Colors are the design's light email palette: mail clients can't read the

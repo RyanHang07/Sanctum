@@ -1,4 +1,4 @@
-//! Quiet hours (decided 2026-09-30): the Distractions list is blocked on a schedule, outside
+//! Quiet hours: the Distractions list is blocked on a schedule, outside
 //! focus sessions. Soft by design: a 15-minute pause from the tray takes a reason and no ladder,
 //! and nothing here touches sessions or streaks.
 

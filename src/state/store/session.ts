@@ -42,7 +42,7 @@ export function sessionSlice(set: Set, get: Get) {
         activeTab,
         sealedAt: sealed ? (get().sealedAt ?? Date.now()) : null,
         lockedToast: sealed ? get().lockedToast : null,
-        // Leaving the seal closes the ladder, so it can't reopen on the next one (2026-12-02).
+        // Leaving the seal closes the ladder, so it can't reopen on the next one.
         endEarlyOpen: sealed ? get().endEarlyOpen : false,
       });
       // Rust mirrors the state for the tray; a failed write there is logged, not shown.
@@ -56,7 +56,7 @@ export function sessionSlice(set: Set, get: Get) {
       starting = true;
       try {
         // A block that's on now, with its profile and length still in the pickers, is that
-        // item's session even without a click on it (2026-11-20): it can be checked off after.
+        // item's session even without a click on it: it can be checked off after.
         const sug = s.suggestion;
         const scheduled =
           !s.focusTask && sug && sug.state === "now" && (sug.item.kind === "todo" || sug.item.kind === "routine") && !sug.item.done &&

@@ -1,4 +1,4 @@
-//! A note in its own window (2026-11-20): one window per note, labeled `note-<id>`, serving the
+//! A note in its own window: one window per note, labeled `note-<id>`, serving the
 //! same bundle at `#/note/<id>`. Opening a note that already has a window brings that window
 //! forward. Each window's place and size are kept per note and restored when it opens again, as
 //! long as it would still be on a screen. Every window hears which notes have their own window
@@ -43,8 +43,8 @@ fn bounds_key(id: i64) -> String {
 pub const CLOSE_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// The notes with their own window, kept as windows open and close, and each window's latest
-/// place and size, kept in memory while it moves and written once when it closes (2026-11-21:
-/// a write per Moved/Resized event held the database lock through a whole drag).
+/// place and size, kept in memory while it moves and written once when it closes (a
+/// write per Moved/Resized event held the database lock through a whole drag).
 #[derive(Default)]
 pub struct Open {
     ids: Mutex<BTreeSet<i64>>,
@@ -206,7 +206,7 @@ pub async fn note_window_open(app: AppHandle, id: i64, background: Option<String
         b = b.additional_browser_args(&a);
     }
     let w = b.build().text()?;
-    // A note window keeps the Dock icon on a Mac (Slice 7).
+    // A note window keeps the Dock icon on a Mac.
     crate::window::sync_dock(&app);
     if let Some(r) = saved.and_then(|s| restore(s, &work_areas(&app))) {
         let _ = w.set_position(PhysicalPosition::new(r.x, r.y));
@@ -255,7 +255,7 @@ pub fn on_event(window: &tauri::Window, event: &tauri::WindowEvent) {
                 close(app, id);
                 return;
             }
-            // The main window's 3s (2026-11-21): 1.5s could cut off a save waiting on the database.
+            // The main window's 3s: 1.5s could cut off a save waiting on the database.
             let app = app.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(CLOSE_WAIT);
@@ -304,7 +304,7 @@ fn finish_exit(app: &AppHandle) {
 }
 
 /// Quits once every note window has saved and closed, each asked the way its X asks, or after
-/// CLOSE_WAIT (2026-11-21). Quitting used to exit as soon as the main window had saved, so a note
+/// CLOSE_WAIT. Quitting used to exit as soon as the main window had saved, so a note
 /// window's last typing could be lost. Their places are written first either way.
 pub fn exit_after_saving(app: &AppHandle) {
     let ids = app.try_state::<Open>().map(|o| o.ids()).unwrap_or_default();

@@ -25,7 +25,7 @@ async function renderShell() {
   return document.querySelector<HTMLElement>("[data-page]")!;
 }
 
-describe("moving between screens (motion spec §8, with the arches)", () => {
+describe("moving between screens (with the arches)", () => {
   const OUT = 0.12; // the old screen fades out
   const BEAT = 0.12; // only the arches show
   const RISE = 0.24; // the new screen rises in

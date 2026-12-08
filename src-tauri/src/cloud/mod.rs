@@ -54,7 +54,7 @@ pub struct State {
     password_busy: AtomicBool,
     cancel: AtomicBool,
     error: Mutex<Option<String>>,
-    /// Held while the refresh token is spent (2026-11-17): Supabase rotates it, so two refreshes
+    /// Held while the refresh token is spent: Supabase rotates it, so two refreshes
     /// at once used to send the same token twice, get a 400, and sign the user out.
     refreshing: Mutex<()>,
 }
@@ -274,7 +274,7 @@ fn partner_status(state: &State) -> Result<PartnerStatus, String> {
     Ok(out)
 }
 
-/// Settings that remember the partner link between lookups (2026-11-17), so being offline or
+/// Settings that remember the partner link between lookups, so being offline or
 /// signed out never reads as "no partner". Protected from set_setting/get_setting.
 pub const K_PARTNER_LINKED: &str = "partner_linked";
 pub const K_PARTNER_NAME: &str = "partner_name";
@@ -310,8 +310,8 @@ pub fn remembered_partner(conn: &rusqlite::Connection) -> Option<String> {
     (get(K_PARTNER_LINKED).as_deref() == Some("1")).then(|| get(K_PARTNER_NAME).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "your partner".into()))
 }
 
-/// Who the partner is, three ways (2026-11-17: offline or signed out used to read as no partner,
-/// so level 3 ended the seal at once, against SPEC 4.0.3). A good answer is remembered.
+/// Who the partner is, three ways (offline or signed out used to read as no partner,
+/// so level 3 ended the seal at once). A good answer is remembered.
 pub fn partner_lookup(app: &AppHandle) -> PartnerLookup {
     if !configured() {
         return PartnerLookup::None;

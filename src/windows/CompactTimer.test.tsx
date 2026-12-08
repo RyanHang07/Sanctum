@@ -57,7 +57,7 @@ describe("Compact timer", () => {
     expect(screen.getByTestId("on-fill").style.clipPath).toBe("inset(0 0% 0 0)");
     const arcs = timer.querySelectorAll("circle[stroke-dashoffset]");
     arcs.forEach((c) => expect(c.getAttribute("stroke-dashoffset")).toBe("0.0"));
-    // No glow anywhere (decided 2026-11-16).
+    // No glow anywhere.
     expect(timer.outerHTML).not.toMatch(/shadow|blur|drop-shadow|glow/);
   });
 

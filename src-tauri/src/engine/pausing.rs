@@ -19,7 +19,7 @@ impl Engine {
                 return flags.clone();
             }
         }
-        // Under either OS's name, as seals match (Slice 1): Discord flagged on Windows pauses here.
+        // Under either OS's name, as seals match: Discord flagged on Windows pauses here.
         let flags: Vec<String> = read().into_iter().filter(|d| d.kind == "app").flat_map(|d| crate::appid::aliases(&d.value.to_lowercase())).collect();
         *cache = Some((Instant::now(), flags.clone()));
         flags
@@ -51,7 +51,7 @@ pub(super) fn pause_tick(app: &AppHandle, now: i64) {
     let engine = &shared.engine;
     // Left unanswered, the card turns the app back: it's closed, as "Not now" would. A card that
     // outlived pause mode's hours, or went stale while quiet hours held the engine, is let go
-    // instead (2026-11-21): closing the app hours later would cost unsaved work.
+    // instead: closing the app hours later would cost unsaved work.
     let on = engine.pause.locked().on(now);
     let expired = engine.pause.locked().expire(now, on);
     match expired {
@@ -195,7 +195,7 @@ mod tests {
 
     #[test]
     fn pause_mode_reads_the_distractions_list_only_when_it_changed() {
-        // Race review 2026-12-04: one database read a second, for the whole of Pause mode's hours.
+        // One database read a second, for the whole of Pause mode's hours.
         let e = Engine::new();
         let reads = std::cell::Cell::new(0);
         let read = |exe: &'static str| {
@@ -210,7 +210,7 @@ mod tests {
             };
             vec![d("app", exe), d("site", "reddit.com")]
         };
-        // A catalog app is matched under both OSes' names (Slice 1).
+        // A catalog app is matched under both OSes' names.
         assert_eq!(e.pause_flags_with(|| read("Discord.exe")), vec!["discord.exe", "com.hnc.discord"]);
         assert_eq!(e.pause_flags_with(|| read("steam.exe")), vec!["discord.exe", "com.hnc.discord"], "cached");
         assert_eq!(reads.get(), 1);

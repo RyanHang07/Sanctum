@@ -215,7 +215,7 @@ describe("Devices", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  // Fixed 2026-12-03 (was: a wrong key's error sat in the footer beside Cancel and Continue, and
+  // Fixed (was: a wrong key's error sat in the footer beside Cancel and Continue, and
   // was cut off mid-sentence).
   it("shows a wrong key's whole error under the field, not in the footer", async () => {
     await native.cloudSignInGoogle();

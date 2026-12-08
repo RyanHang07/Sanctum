@@ -24,7 +24,7 @@ fn launch(app: &AppHandle, id: i64) -> Result<launcher::LaunchReport, String> {
     let running: HashSet<String> = procs.iter().map(|(n, _)| n.clone()).collect();
 
     // A saved path wins while it still exists; otherwise look the exe up in the app scan, and on
-    // a Mac then ask Launch Services, which finds an app by bundle id in any folder (Slice 4).
+    // a Mac then ask Launch Services, which finds an app by bundle id in any folder.
     let mut scanned: Option<Vec<apps::InstalledApp>> = None;
     let steps = launcher::plan(&profile.rules, &running, |r| {
         if let Some(p) = r.path.as_ref().filter(|p| std::path::Path::new(p).exists()) {

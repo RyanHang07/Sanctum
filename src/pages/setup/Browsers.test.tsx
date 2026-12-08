@@ -3,7 +3,7 @@ import { BrowsersSection } from "./Browsers";
 import { mockControls, resetMockBackend } from "../../lib/mockBackend";
 import { setPlatform } from "../../lib/platform";
 
-// Mac support, Slice 5 (2026-12-07): the Mac's browsers by bundle id, and Safari, which can't
+// Mac support: the Mac's browsers by bundle id, and Safari, which can't
 // run the extension and stays hidden during a seal.
 
 async function renderSection() {

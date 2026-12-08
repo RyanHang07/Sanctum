@@ -1,4 +1,4 @@
-# Type-checks Sanctum's Mac-only code from a Windows computer (2026-12-06): the full app can't
+# Type-checks Sanctum's Mac-only code from a Windows computer: the full app can't
 # be checked for macOS here, because one dependency compiles Objective-C with Apple's SDK, which
 # only runs on a Mac. This crate pulls in the Mac-only modules by path, with only the
 # dependencies they use. Run it with `npm run check:mac`; add a module here when it gets a Mac
@@ -21,8 +21,8 @@ objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventManager", "NSAppleEventDescriptor", "NSBundle", "NSString", "NSArray", "NSEnumerator", "NSDictionary", "NSFileManager", "NSValue", "NSGeometry", "NSURL", "NSData"] }
 # The front app, running apps, hiding and activating them (macapps.rs).
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSWorkspace", "NSRunningApplication", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphicsContext", "objc2-core-graphics"] }
-# Touch ID or the Mac password for the journal lock (Slice 6).
+# Touch ID or the Mac password for the journal lock.
 objc2-local-authentication = { version = "0.3", default-features = false, features = ["std", "LAContext", "block2"] }
 block2 = "0.6"
-# Start at login as a Login Item (Slice 7).
+# Start at login as a Login Item.
 objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }

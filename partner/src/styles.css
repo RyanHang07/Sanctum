@@ -1,6 +1,5 @@
-/* The site's base and the partner pages (design/gate-canvas/project/PartnerApprove.dc.html,
-   redesign v0.4). Colors and type come from design/tokens.css, or from the person's Sanctum theme
-   when the link carries one (site/theme.ts). The app's rules hold here too (design/README.md):
+/* The site's base and the partner pages. Colors and type come from design/tokens.css, or from the person's Sanctum theme
+   when the link carries one (site/theme.ts). The app's rules hold here too:
    flat, the theme's plain page color, the app's type scale (micro 11, meta 12, body 13, page
    title 20, moment 28), its control heights (32, 26, 52), one focus ring, and `muted` for
    anything read (never `faint`). Shadows live in site.css, on popovers only. */
@@ -471,7 +470,7 @@ button.link.danger:hover {
   line-height: 1.6;
 }
 
-/* Privacy and Terms (v0.1). */
+/* Privacy and Terms. */
 .legal-section {
   display: flex;
   flex-direction: column;
@@ -516,7 +515,7 @@ main a.button.ghost {
   color: var(--text-2);
 }
 
-/* A shared note (v0.2): wider than the phone cards, the note drawn from its blocks. */
+/* A shared note: wider than the phone cards, the note drawn from its blocks. */
 .sheet {
   width: min(760px, 100% - 32px);
   margin: 40px auto;

@@ -1,4 +1,4 @@
-// Release notes from CHANGELOG.md (v0.2 site): the release workflow puts the tagged version's
+// Release notes from CHANGELOG.md: the release workflow puts the tagged version's
 // section into the GitHub release, and the site's /releases reads releases from GitHub.
 // Usage: node scripts/release-notes.mjs v0.2.0   (prints the notes; fails if there's no section)
 

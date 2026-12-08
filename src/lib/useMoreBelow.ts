@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 
 /**
- * Whether a scrolling list has more below what's in view (2026-11-20). When it does, the list
+ * Whether a scrolling list has more below what's in view. When it does, the list
  * fades out at its foot instead of ending on a divider, so a tight column gains the room and
  * still says there's more. Re-checked on scroll and whenever the list or its contents resize.
  */

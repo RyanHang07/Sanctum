@@ -1,4 +1,4 @@
-// Tells the partner what happened (SPEC 4.6): an unlock request, a broken seal, a lost streak,
+// Tells the partner what happened: an unlock request, a broken seal, a lost streak,
 // an emergency unlock. Stored as a notification and emailed through Brevo when BREVO_API_KEY
 // and BREVO_SENDER are set as Supabase secrets; without them it's stored only.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";

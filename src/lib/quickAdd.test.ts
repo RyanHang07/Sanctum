@@ -9,7 +9,7 @@ const profiles = [
 const parse = (t: string) => parseQuickAdd(t, TODAY, profiles);
 
 describe("quick add", () => {
-  it("reads the example from SPEC", () => {
+  it("reads the documented example", () => {
     expect(parse("mock interview thu 3pm")).toMatchObject({ title: "mock interview", date: "2026-10-01", time: "15:00", daysMask: null });
     expect(parse("Mock interview thu 3pm 90m @interview")).toMatchObject({ title: "Mock interview", durationMin: 90, profileId: 1 });
   });

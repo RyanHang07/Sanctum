@@ -1,6 +1,6 @@
 # Sanctum site and partner page
 
-Sanctum's public site and the accountability partner's pages (SPEC 4.6), one Vite + React app:
+Sanctum's public site and the accountability partner's pages, one Vite + React app:
 
 - The site: home (`/`), docs (`/docs`, built from `docs/guide/`), changelog (`/changelog`), privacy (`/privacy`), terms (`/terms`), and license notices (`/legal`).
 - The partner's pages: accept an invite (`/invite/<token>`), set or reset the PIN, see who you hold the key for (`/partner`), and approve or deny an early unlock with your PIN (`/approve/<id>`).

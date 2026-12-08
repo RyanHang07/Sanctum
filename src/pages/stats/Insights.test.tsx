@@ -29,7 +29,7 @@ async function openTab(name: string) {
   await act(async () => fireEvent.click(screen.getByRole("tab", { name })));
 }
 
-describe("Stats in depth (v0.3)", () => {
+describe("Stats in depth", () => {
   it("Sessions: lists, filters, totals, details, and CSV", async () => {
     mockControls.insightSession({ profileName: "Deep Work", profileId: 1, startedAt: at(today, 9), plannedMin: 60 }, { blocked: [{ what: "discord.exe", kind: "app", count: 2 }] });
     mockControls.insightSession({ profileName: "Study", profileId: 2, startedAt: at(today, 14), plannedMin: 45, focusMin: 20, outcome: "broken" }, { tamper: [{ at: at(today, 14) + 1_200_000, what: "The clock changed" }] });

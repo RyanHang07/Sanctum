@@ -38,7 +38,7 @@ pub fn pause_after(fails: u32) -> Duration {
 pub struct State {
     unlocked: AtomicBool,
     fails: Mutex<(u32, Option<Instant>)>,
-    /// Whether Windows Hello is set up, and when that was asked (2026-11-17): the WinRT check
+    /// Whether Windows Hello is set up, and when that was asked: the WinRT check
     /// can take seconds, and the status is asked often.
     hello: Mutex<Option<(bool, Instant)>>,
 }
@@ -259,7 +259,7 @@ fn hello_available() -> bool {
         .is_ok_and(|a| a == UserConsentVerifierAvailability::Available)
 }
 
-/// On a Mac the "hello" lock is Touch ID or the Mac's password (Slice 6, 2026-12-07), so a lock
+/// On a Mac the "hello" lock is Touch ID or the Mac's password, so a lock
 /// synced from Windows opens on a Mac too.
 #[cfg(target_os = "macos")]
 fn hello_available() -> bool {
@@ -302,7 +302,7 @@ fn hello_name() -> &'static str {
 }
 
 /// The lock's state. Reads the lock kind under the DB lock, then asks Windows about Hello
-/// outside it (2026-11-17: that check can be slow, and held up every other DB user).
+/// outside it (that check can be slow, and held up every other DB user).
 fn status(shared: &Shared) -> LockStatus {
     let lock = lock_kind(&shared.db.locked());
     let hello = hello_cached(&shared.journal.hello, hello_available);
@@ -314,7 +314,7 @@ fn with<T>(shared: &Shared, f: impl FnOnce(&Connection) -> Result<T, String>) ->
     f(&conn)
 }
 
-/// Off the main thread (2026-11-17): the Windows Hello check is a slow WinRT call.
+/// Off the main thread: the Windows Hello check is a slow WinRT call.
 #[tauri::command]
 pub async fn journal_status(app: AppHandle) -> Result<LockStatus, String> {
     tauri::async_runtime::spawn_blocking(move || status(&app.state::<Shared>())).await.text()
@@ -345,7 +345,7 @@ pub fn journal_written(shared: TauriState<Shared>, from: String, to: String) -> 
 
 /// Sets the lock (from the journal's setup): "none", "hello", or "pin" with a PIN. Changing it
 /// needs the journal open, so a locked journal can't be unlocked by switching the lock off.
-/// Off the main thread, with the PIN hashed outside the DB lock (2026-11-17).
+/// Off the main thread, with the PIN hashed outside the DB lock.
 #[tauri::command]
 pub async fn journal_set_lock(app: AppHandle, kind: String, pin: Option<String>) -> Result<LockStatus, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -378,7 +378,7 @@ pub async fn journal_set_lock(app: AppHandle, kind: String, pin: Option<String>)
     .text()?
 }
 
-/// Checks the PIN off the main thread, with argon2 outside the DB lock (2026-11-17: it ran
+/// Checks the PIN off the main thread, with argon2 outside the DB lock (it ran
 /// under it on the main thread, freezing the window and every DB user while it hashed).
 #[tauri::command]
 pub async fn journal_unlock_pin(app: AppHandle, pin: String) -> Result<LockStatus, String> {

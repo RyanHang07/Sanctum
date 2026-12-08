@@ -75,7 +75,7 @@ describe("headlines are one plain sentence (2026-11-15 headline rule)", () => {
   });
 });
 
-describe("moment lines (v0.1)", () => {
+describe("moment lines", () => {
   it("holds one headline all day, and the part of the day joins Open's choices", () => {
     expect(homeLine("open", undefined, at(14))).toBe(homeLine("open", undefined, new Date(2026, 9, 1, 16, 59)));
     expect(homeLine("sealed", undefined, at(9))).toBe(homeLine("sealed", undefined, at(20)));

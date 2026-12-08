@@ -8,7 +8,7 @@ import type { LadderView } from "../lib/types";
 import { HEADLINE } from "../pages/headlines";
 import { useStore } from "../state/store";
 
-// Break the seal (design/screens/Unlock.dc.html): the ladder, one level at a time.
+// Break the seal: the ladder, one level at a time.
 // Rust holds the state; this dialog shows it and polls while something is running.
 
 export const MIN_REASON = 50;

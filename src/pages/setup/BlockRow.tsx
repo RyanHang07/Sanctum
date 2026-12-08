@@ -4,7 +4,7 @@ import { DUR, EASE, gsap, RISE_FROM, RISE_STAGGER, RISE_TO, useGSAP } from "../.
 import { useMotion } from "../../lib/useMotion";
 
 /**
- * One row of Setup › Distractions › When it blocks (decided 2026-11-16): a name, a one-line
+ * One row of Setup › Distractions › When it blocks: a name, a one-line
  * summary, and its switch. A row with something to edit opens like Pending: it grows to its
  * height, then its contents rise in one after the next.
  */

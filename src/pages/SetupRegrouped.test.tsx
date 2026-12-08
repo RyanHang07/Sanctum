@@ -8,7 +8,7 @@ import { native } from "../lib/native";
 import { JoinDialog } from "./setup/JoinDialog";
 import { MOVED, SETUP_TABS } from "./setup/tabs";
 
-// Setup's list as regrouped for sync (decided 2026-12-01).
+// Setup's list as regrouped for sync.
 
 const initial = useStore.getState();
 
@@ -47,7 +47,7 @@ describe("Setup, regrouped", () => {
   it("holds each folded section in its new tab", async () => {
     await renderSetup();
     const holds: [string, string[]][] = [
-      // This device shows once signed in (2026-12-03).
+      // This device shows once signed in.
       ["My Account", ["Google Calendar", "Your Data", "Danger Zone"]],
       ["Goals", ["Goal and streak", "Today"]],
       ["Blocking", ["App Guard", "Browser Extension"]],
@@ -103,10 +103,10 @@ describe("Setup, regrouped", () => {
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Go to My Account" })));
     expect(screen.getByRole("tab", { name: "My Account" })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByRole("button", { name: "Sign in with email" })).toBeInTheDocument();
-    // This device waits for a sign-in: the sign-in is right here, with nothing repeating it (2026-12-03).
+    // This device waits for a sign-in: the sign-in is right here, with nothing repeating it.
     expect(screen.queryByRole("region", { name: "This device" })).toBeNull();
     expect(screen.queryByText("Sign in first")).toBeNull();
-    // Both ways in wear the primary style, as the dialog's Sign in does (2026-12-03).
+    // Both ways in wear the primary style, as the dialog's Sign in does.
     const primary = buttonClass("primary", "sm");
     expect(screen.getByRole("button", { name: "Sign in with email" })).toHaveClass(primary, { exact: true });
     expect(screen.getByRole("button", { name: "Sign in with Google" })).toHaveClass(primary, { exact: true });
@@ -120,7 +120,7 @@ describe("Setup, regrouped", () => {
     const form = await screen.findByRole("form", { name: "Email sign-in" });
     fireEvent.change(within(form).getByLabelText("Email"), { target: { value: "me@example.com" } });
     fireEvent.change(within(form).getByLabelText("Password"), { target: { value: "a long password" } });
-    // The dialog's primary button submits the form from the footer (2026-12-03).
+    // The dialog's primary button submits the form from the footer.
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sign in" })));
     // Signed in, the dialog moves on to the code.
     expect(await screen.findByLabelText("Code")).toBeInTheDocument();

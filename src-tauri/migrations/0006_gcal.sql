@@ -1,4 +1,4 @@
--- 4c: Google Calendar (SPEC 4.3). Sanctum pushes routines and timed items to its own calendar
+-- Google Calendar. Sanctum pushes routines and timed items to its own calendar
 -- and caches events from the calendars you choose. Edits made offline wait in gcal_outbox.
 
 CREATE TABLE gcal_calendars (

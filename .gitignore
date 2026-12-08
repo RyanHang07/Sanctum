@@ -35,3 +35,4 @@ playwright-report/
 
 # Sync test builds (scripts/synctest)
 scripts/synctest/out/
+scripts/synctest/test-plan.md

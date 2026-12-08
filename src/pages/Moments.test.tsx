@@ -43,7 +43,7 @@ describe("the held page", () => {
 
   it("opens the review only on request", () => {
     render(<HeldPage held={{ ...held, task: { kind: "todo", id: 1, title: "Essay", date: "2026-11-16" } }} />);
-    // The task's check-off is on the card from the start, not in the review (2026-11-20).
+    // The task's check-off is on the card from the start, not in the review.
     const task = screen.getByTestId("held-task");
     expect(task).toHaveTextContent("Mark Essay done");
     const add = screen.getByRole("button", { name: "Add a note" });
@@ -54,7 +54,7 @@ describe("the held page", () => {
     expect(add).toHaveAttribute("aria-controls", review.id);
     expect(review).toContainElement(screen.getByTestId("held-wrap"));
     expect(review).not.toContainElement(screen.getByTestId("held-task"));
-    // No break offer (removed 2026-11-16): Enter again does the job.
+    // No break offer: Enter again does the job.
     expect(screen.queryByTestId("held-break")).toBeNull();
     fireEvent.click(add);
     expect(screen.queryByTestId("held-review")).toBeNull();

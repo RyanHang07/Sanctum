@@ -1,4 +1,4 @@
-// Shared by Sanctum's Edge Functions (SPEC 4.6). The service role key never leaves Supabase.
+// Shared by Sanctum's Edge Functions. The service role key never leaves Supabase.
 import { createClient, type SupabaseClient, type User } from "npm:@supabase/supabase-js@2";
 import { argon2id } from "npm:hash-wasm@4";
 import type { Email } from "./email.ts";

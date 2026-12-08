@@ -1,11 +1,11 @@
--- Cross-device sync groundwork (2026-12-01, docs/decisions/2026-12-01-cross-device-sync.md).
+-- Cross-device sync groundwork.
 -- Nothing here changes behavior: the change log only records once sync is turned on.
 
--- This PC. Carried through Start over and Restore (backup.rs CARRIED), never synced.
+-- This device. Carried through Start over and Restore (backup.rs CARRIED), never synced.
 INSERT OR IGNORE INTO settings (key, value) VALUES ('device_id', lower(hex(randomblob(16))));
 
--- One row: whether this PC records changes, and whether a write is one it shouldn't record
--- (a change arriving from another PC, or this PC's own retention pruning). A table in the main
+-- One row: whether this device records changes, and whether a write is one it shouldn't record
+-- (a change arriving from another device, or this device's own retention pruning). A table in the main
 -- schema, so the guard service's separate connection can always write.
 CREATE TABLE sync_control (
   id       INTEGER PRIMARY KEY CHECK (id = 1),
@@ -26,8 +26,8 @@ CREATE TABLE sync_changes (
   at      INTEGER NOT NULL
 );
 
--- Changes from another PC that would loosen blocking here, waiting their turn (sync.rs `gate`).
--- `until`: 'seal' waits for this PC's seal to end, 'quiet' for its quiet window to end, and
+-- Changes from another device that would loosen blocking here, waiting their turn (sync.rs `gate`).
+-- `until`: 'seal' waits for this device's seal to end, 'quiet' for its quiet window to end, and
 -- 'blocking' for both.
 CREATE TABLE sync_held (
   seq     INTEGER PRIMARY KEY,
@@ -39,7 +39,7 @@ CREATE TABLE sync_held (
   at      INTEGER NOT NULL
 );
 
--- Rows that can be created on two PCs at once with nothing natural to tell them apart get a
+-- Rows that can be created on two devices at once with nothing natural to tell them apart get a
 -- random id that's the same everywhere. Local INTEGER ids stay as they are.
 ALTER TABLE profiles ADD COLUMN sync_id TEXT;
 ALTER TABLE daily_goals ADD COLUMN sync_id TEXT;
@@ -74,7 +74,7 @@ CREATE UNIQUE INDEX idx_sessions_sync ON sessions(sync_id);
 CREATE UNIQUE INDEX idx_activity_sync ON activity(sync_id);
 CREATE UNIQUE INDEX idx_idle_periods_sync ON idle_periods(sync_id);
 
--- Which PC a session or a stretch of activity happened on. Only this PC's unfinished session is
+-- Which device a session or a stretch of activity happened on. Only this device's unfinished session is
 -- ever resumed or held by the guard (session.rs, guard.rs).
 ALTER TABLE sessions ADD COLUMN device_id TEXT;
 ALTER TABLE activity ADD COLUMN device_id TEXT;
@@ -84,7 +84,7 @@ UPDATE activity SET device_id = (SELECT value FROM settings WHERE key = 'device_
 UPDATE idle_periods SET device_id = (SELECT value FROM settings WHERE key = 'device_id');
 
 -- Activity is sent in batches of closed rows, not change by change. `sync_rev` counts the edits
--- not yet sent (0: sent, or it came from another PC); an edit made while a batch is on its way
+-- not yet sent (0: sent, or it came from another device); an edit made while a batch is on its way
 -- moves it on, so the row goes again (sync.rs `unsent`, `mark_sent`).
 ALTER TABLE activity ADD COLUMN sync_rev INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE idle_periods ADD COLUMN sync_rev INTEGER NOT NULL DEFAULT 1;

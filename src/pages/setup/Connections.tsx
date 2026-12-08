@@ -11,7 +11,7 @@ import type { GcalLeftover, GcalStatus } from "../../lib/types";
 import { Row, Section } from "./parts";
 import { StatusLine, useCascade, type ConnectionTone } from "./status";
 
-// Setup > Connections (design/screens/Setup.dc.html): Google Calendar sign-in and the
+// Setup > Connections: Google Calendar sign-in and the
 // calendars Sanctum reads.
 
 export function calendarTone(s: GcalStatus | null): ConnectionTone {
@@ -155,7 +155,7 @@ export function leftoverWhen(l: GcalLeftover): string {
 const events = (n: number) => `${n} ${n === 1 ? "event" : "events"}`;
 
 /**
- * Clean up (2026-11-30): run by hand, never on its own. Lists what Sanctum made on its calendar
+ * Clean up: run by hand, never on its own. Lists what Sanctum made on its calendar
  * that nothing here links to anymore, and removes it only on confirm.
  */
 function CleanupDialog({ onClose }: { onClose: () => void }) {

@@ -4,7 +4,7 @@ import { resetMockBackend } from "../lib/mockBackend";
 import { currentThemes, themesLoaded } from "../theme/core";
 import { themeReady, useTheme } from "./theme";
 
-// The theme catalog on demand (debloat plan, Phase A, 2026-12-04): every window starts with
+// The theme catalog on demand: every window starts with
 // Sanctum's own two themes; a saved theme from the catalog loads it before it is read, so the
 // choice is kept and nothing else shows in between. Nothing here imports the catalog itself.
 

@@ -1,7 +1,7 @@
 import { num, shortDate, type TrackerRange } from "../../lib/trackers";
 import type { Tracker, TrackerEntry } from "../../lib/types";
 
-// The tracker chart's ruler axes (ProtoTrackers.dc.html, decision log "Trackers"). Entries are
+// The tracker chart's ruler axes. Entries are
 // grouped into days (7D, 30D), weeks (90D) or months (1Y): one major tick per group on the bottom
 // ruler, in the second color and taller where the group is at goal. Positions are percentages of
 // the plot, so the card can be any width.
@@ -124,8 +124,8 @@ export interface TrackerChart {
 }
 
 /**
- * `sum`: a counter routine counts into this tracker, so a day's entries are amounts that add up
- * (2026-11-24). Charting each day's last amount made a counter look like it lost its data.
+ * `sum`: a counter routine counts into this tracker, so a day's entries are amounts that add up.
+ * Charting each day's last amount made a counter look like it lost its data.
  */
 export function trackerChart(t: Pick<Tracker, "kind" | "goal"> & { sum?: boolean }, list: TrackerEntry[], range: TrackerRange, dir: GoalDirection, now = Date.now()): TrackerChart {
   const bool = t.kind === "bool";

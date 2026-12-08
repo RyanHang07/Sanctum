@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-// Tab titles and the favicon (decided 2026-09-30): status first, then the brand. While
+// Tab titles and the favicon: status first, then the brand. While
 // requests wait for your answer the title leads with the count and the icon gets a coral dot.
 
 export function tabTitle(status: string | null, waiting = 0): string {

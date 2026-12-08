@@ -1,6 +1,6 @@
 # Sanctum cloud
 
-The optional account, accountability partner, and shared notes (SPEC 4.6, 5.2), on your own
+The optional account, accountability partner, and shared notes, on your own
 Supabase project. Setup steps: docs/self-hosting.md.
 
 - `migrations/`: the schema, applied in order (`supabase db push`). Every table has RLS; `pins`
@@ -14,7 +14,7 @@ Supabase project. Setup steps: docs/self-hosting.md.
   - `unlock-respond`: the partner approves or denies an early unlock with their PIN (3 wrong
     tries lock approvals for 30 minutes; requests expire after 30 minutes).
   - `account-delete`: deletes the signed-in account; everything it owns cascades. Data on the
-    user's PC is untouched.
+    user's devices are untouched.
   - `_shared/`: code the functions share, including `email.ts`, which also generates
     `templates/` (`npm run email:templates`).
 - `tests/`: SQL tests for the sync rules, run in a throwaway Postgres container with

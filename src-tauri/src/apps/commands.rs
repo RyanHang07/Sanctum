@@ -11,7 +11,7 @@ pub(crate) fn installed_apps(shared: &Shared, refresh: bool) -> Vec<apps::Instal
 }
 
 /// The cached app list, scanning only when asked or empty. The scan takes seconds and runs
-/// outside the lock (2026-11-17): the engine tick and preview_seal read app names through it.
+/// outside the lock: the engine tick and preview_seal read app names through it.
 fn cached_scan<T: Clone>(cache: &Mutex<Option<Vec<T>>>, refresh: bool, scan: impl FnOnce() -> Vec<T>) -> Vec<T> {
     if !refresh {
         if let Some(list) = cache.locked().as_ref() {

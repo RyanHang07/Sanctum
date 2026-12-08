@@ -3,7 +3,7 @@ import { expect, go, mock, test, type Page } from "./fixtures";
 async function openAccount(app: Page) {
   await go(app, "Setup");
   await app.getByRole("tab", { name: "My Account" }).click();
-  // Email sign-in opens in a dialog from the Sign in row (2026-12-03).
+  // Email sign-in opens in a dialog from the Sign in row.
   // Its submit button sits in the dialog's footer, outside the form.
   await app.getByRole("button", { name: "Sign in with email" }).click();
   return app.getByRole("dialog", { name: "Sign in" });
@@ -93,8 +93,8 @@ test.describe("email sign-in", () => {
   });
 
   test("signed out, This device stays out of the way", async ({ app }) => {
-    // Was: This device showed signed out, without "Go to My Account" (2026-12-02). Since
-    // 2026-12-03 it shows only once signed in, or to say a lost sign-in paused sync.
+    // Was: This device showed signed out, without "Go to My Account". Now
+    // it shows only once signed in, or to say a lost sign-in paused sync.
     await go(app, "Setup");
     await app.getByRole("tab", { name: "My Account" }).click();
     await expect(app.getByRole("button", { name: "Sign in with email" })).toBeVisible();

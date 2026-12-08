@@ -1,4 +1,4 @@
-/* The sealed-site page (ExtBlocked.dc.html, redesign v0.4). Colours come from tokens.css, which
+/* The sealed-site page. Colours come from tokens.css, which
    theme.js repaints in the app's theme. The headline is Schibsted Grotesk (bundled, Latin only).
    Roles: accent for actions and seal timing, `sealed-text` for accent text on the page, `text-2`
    and `muted` for anything read (never `faint`). No glow, no gradient, no left-border cards. */
@@ -135,7 +135,7 @@ button:focus-visible {
   color: var(--muted);
 }
 
-/* The seal's if-then plan, and a place to park a thought (v0.3.1). The plan is a neutral raised
+/* The seal's if-then plan, and a place to park a thought. The plan is a neutral raised
    panel, as on Intercept: no left border and no mark. */
 .plan {
   margin: 0;

@@ -1,4 +1,4 @@
-// Partner invites (SPEC 4.6). The partner opens the link: "peek" shows who sent it, "accept"
+// Partner invites. The partner opens the link: "peek" shows who sent it, "accept"
 // links them and sets their PIN (hashed here with argon2id; nobody can read it back). The
 // sender can also have Sanctum email the link: "email", at most 5 a day.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";

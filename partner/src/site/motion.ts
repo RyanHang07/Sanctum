@@ -55,7 +55,7 @@ export const EASE = Object.fromEntries(Object.keys(extra.motion.easing).map((k) 
 
 gsap.defaults({ duration: DUR.enter, ease: EASE.ui, overwrite: "auto" });
 
-/** The rise-in (the app's, decided 2026-11-16): a short fade up from 6px below. */
+/** The rise-in (the app's): a short fade up from 6px below. */
 export const RISE_FROM: gsap.TweenVars = { opacity: 0, y: 6 };
 export const RISE_TO: gsap.TweenVars = { opacity: 1, y: 0, duration: DUR.state, ease: EASE.glide, clearProps: "opacity,transform" };
 /** A list cascades its items this far apart. */
@@ -221,7 +221,7 @@ export function useReveal(scope: RefObject<HTMLElement | null>) {
 
 /**
  * Grows a panel or an accordion's body to its height, then cascades its `[data-rise]` children
- * (or its direct children) in: the app's Pending (decided 2026-11-16). Runs each time `open`
+ * (or its direct children) in: the app's Pending. Runs each time `open`
  * turns true.
  */
 export function useGrow(el: RefObject<HTMLElement | null>, open: boolean) {

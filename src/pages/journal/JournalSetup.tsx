@@ -9,7 +9,7 @@ import { osCopy } from "../../lib/platformCopy";
 
 // The journal's own setup, separate from the app's first-run setup. The first time, it
 // IS the Journal page (no dialog over a placeholder): one screen, the lock, because it's the one
-// choice that can't wait until after you've written (2026-11-17; prompts start from a starter set
+// choice that can't wait until after you've written (prompts start from a starter set
 // and change later). Finishing opens today's page. "Journal settings" is one scrolling dialog:
 // the prompts, then the lock, saved together; "Change prompts" opens it at the prompts.
 
@@ -58,7 +58,7 @@ export function JournalSetup({ onClose, first, at }: { onClose: () => void; firs
       <div className={`flex flex-col gap-4 overflow-y-auto px-6 pb-5 pt-6 ${first ? "min-h-0" : "max-h-[calc(100vh-170px)]"}`}>
         {!first ? (
           <div ref={promptsRef} data-testid="journal-prompts" className="flex flex-col gap-4">
-            {/* Scannable (2026-11-20): a heading, four short tabs, the prompts. No quick picks or
+            {/* Scannable: a heading, four short tabs, the prompts. No quick picks or
                 blurbs; the page itself says how a prompt is offered ("Try: ..."). */}
             <h2 className="m-0 text-body font-semibold text-text">{HEADLINE.journalPrompts}</h2>
             <Segmented
@@ -96,7 +96,7 @@ export function JournalSetup({ onClose, first, at }: { onClose: () => void; firs
         <div className={`flex flex-col gap-4 ${first ? "" : "border-t border-line pt-4"}`}>
             {/* First run sits under the page's own title, so its headline is the second level. */}
             {first ? <h2 className="headline m-0 text-moment-dialog">{HEADLINE.journalSetup}</h2> : null}
-            {/* One heading, one line (2026-11-17): what the lock does and doesn't do. */}
+            {/* One heading, one line: what the lock does and doesn't do. */}
             <div className="flex flex-col gap-1">
               {first ? (
                 <h3 className="m-0 text-body font-semibold text-text">Lock Your Journal (Optional)</h3>

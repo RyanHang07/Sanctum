@@ -118,7 +118,7 @@ fn shared(app: &AppHandle) -> tauri::State<'_, Shared> {
 }
 
 thread_local! {
-    /// The database generation this thread's sync pass started on (2026-11-17). A pass that
+    /// The database generation this thread's sync pass started on. A pass that
     /// outlives Start over or Restore used to write the old calendar ids into the new data.
     static CYCLE: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }

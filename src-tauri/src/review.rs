@@ -1,4 +1,4 @@
-//! The week, reviewed (decided 2026-10-30): a focus target for the week, two questions
+//! The week, reviewed: a focus target for the week, two questions
 //! under the Monday recap, an opt-in weekly summary for the partner, and suggestions drawn from
 //! your own sessions.
 //!

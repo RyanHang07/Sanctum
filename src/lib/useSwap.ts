@@ -6,7 +6,7 @@ import { useMotion } from "./useMotion";
 const BEAT = 0.12;
 
 /**
- * Swaps content the way screens swap (decided 2026-11-16): the old content fades out, a short
+ * Swaps content the way screens swap: the old content fades out, a short
  * beat, then the new content rises in. Returns the ref for the moving element and the key to
  * render, which trails `key` until the old content has gone. The first render just appears;
  * a switch mid-swap takes over from wherever the fade is; reduced motion swaps at once. While

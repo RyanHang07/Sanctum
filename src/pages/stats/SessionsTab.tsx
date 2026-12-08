@@ -8,7 +8,7 @@ import type { SessionDetail, SessionOutcome, SessionRow } from "../../lib/types"
 import { useStore } from "../../state/store";
 import { appLabel, OUTCOME } from "./parts";
 
-// Stats › Sessions (decided 2026-10-29): every finished session, kept for good. Filter
+// Stats › Sessions: every finished session, kept for good. Filter
 // by range, outcome, and profile; open one for its details; save the list as CSV.
 
 type Span = "week" | "month" | "all";

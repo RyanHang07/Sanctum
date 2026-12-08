@@ -1,4 +1,4 @@
--- Cross-device sync: Add a device is rate-limited (2026-12-03). An account makes at most one new
+-- Cross-device sync: Add a device is rate-limited. An account makes at most one new
 -- pairing code every 30 seconds and 10 an hour, so a script with a stolen sign-in can't churn
 -- codes, and a run of guesses on the other side has few codes to guess at. The app waits the
 -- same 30 seconds before it offers New code; this is the rule it can't skip.

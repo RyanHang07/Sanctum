@@ -5,12 +5,12 @@ import { MARK_PATHS } from "./AnimatedMark";
 export const THIN = 0.32;
 
 /**
- * The arches (2026-11-16): the whole mark, large and faint behind every screen. It never moves;
+ * The arches: the whole mark, large and faint behind every screen. It never moves;
  * screens leave and arrive over it, so between two screens there is a beat where only the arches
  * show. Geometry is MARK_PATHS (design/logo/), never redrawn, and never stretched: the viewBox is
  * cropped to the mark's own extent, the box keeps that ratio and `meet` scales it uniformly.
  *
- * Size and place (2026-11-16): anchored to the bottom and run past it, so the legs carry on below
+ * Size and place: anchored to the bottom and run past it, so the legs carry on below
  * the content area's bottom edge at any window size and their ends are never seen. 106% of its
  * height, its bottom 9% below the edge, so the top bend and its supporting beams sit high on Home
  * (about 3% down). Its centre at 77% across, so it stands well to the right and the right edge

@@ -36,7 +36,7 @@ pub use quiet::{load_quiet, quiet_resume};
 pub use seal::{end_unlocked, record_external_attempt, refresh_seal, resume_on_startup};
 pub use watch::spawn_watch;
 
-/// Locks a mutex even after a panic poisoned it (2026-11-17). One panicking pass must not take
+/// Locks a mutex even after a panic poisoned it. One panicking pass must not take
 /// the seal's state down with it; every write behind these locks is whole between statements.
 pub(crate) trait Locked<T> {
     fn locked(&self) -> MutexGuard<'_, T>;
@@ -48,7 +48,7 @@ impl<T> Locked<T> for Mutex<T> {
     }
 }
 
-/// Runs one pass of a background loop, surviving a panic in it (2026-11-17: release builds
+/// Runs one pass of a background loop, surviving a panic in it (release builds
 /// unwind, so one panic used to stop ticks, completion, tamper checks, and the sweep for good).
 /// The panic hook has already written the crash log; this says the loop carries on.
 pub(crate) fn guarded(what: &str, pass: impl FnOnce()) -> bool {
@@ -75,7 +75,7 @@ pub const EV_QUIET_PAUSE: &str = "sanctum://quiet-pause";
 pub const EV_BREAK: &str = "sanctum://break";
 /// Pause mode's settings changed. Payload: pause::Status.
 pub const EV_PAUSE: &str = "sanctum://pause";
-/// A seal ended but the database couldn't record it (2026-11-17), so Sanctum ended it anyway and
+/// A seal ended but the database couldn't record it, so Sanctum ended it anyway and
 /// keeps trying to save it. Payload: SealError.
 pub const EV_SEAL_ERROR: &str = "sanctum://seal-error";
 
@@ -95,7 +95,7 @@ pub struct SealError {
 pub const CLOSE_GRACE_MS: i64 = 60_000;
 pub const CLOSE_TRIES: u32 = 10;
 
-/// A seal that ran out gives up on its database write and ends in memory (2026-11-17: a write
+/// A seal that ran out gives up on its database write and ends in memory (a write
 /// that kept failing, say on a full disk, held the seal on for good and said nothing).
 pub(crate) fn give_up_on_close(now: i64, end: i64, failures: u32) -> bool {
     failures >= CLOSE_TRIES || now >= end + CLOSE_GRACE_MS
@@ -147,21 +147,21 @@ pub struct Engine {
     outside: AtomicBool,
     /// What the browsers last heard about pause mode, so its hours reach them as they turn.
     pausing_sent: AtomicBool,
-    /// A start is underway (2026-11-17): a double-click, or the tray racing the button, used
+    /// A start is underway: a double-click, or the tray racing the button, used
     /// to pass the running check twice and leave an orphaned row that later closed as broken.
     starting: AtomicBool,
-    /// Session ends the database couldn't take yet (2026-11-17), retried from the tick.
+    /// Session ends the database couldn't take yet, retried from the tick.
     pending_closes: Mutex<Vec<PendingClose>>,
     /// Ticks in a row that couldn't write the running seal's end.
     close_fails: AtomicU32,
     /// When each closed app last counted as an attempt this seal.
     kills: Mutex<Kills>,
     /// Pause mode's flagged apps (lowercase exes) and when they were read: the tick asked the
-    /// database every second for hours (race review 2026-12-04).
+    /// database every second for hours.
     pause_flags: Mutex<Option<(Instant, Vec<String>)>>,
 }
 
-/// How long an app that keeps coming back counts as one attempt (2026-11-17). An app that
+/// How long an app that keeps coming back counts as one attempt. An app that
 /// respawns used to log a row and raise the overlay on every kill, several a second.
 pub const ATTEMPT_EVERY_MS: i64 = 30_000;
 
@@ -242,7 +242,7 @@ impl Engine {
         Ok(claim)
     }
     /// The running seal's id and its monotonic clock (`Active::now`), which setting the system
-    /// clock can't move. The ladder's waits read it (2026-11-17).
+    /// clock can't move. The ladder's waits read it.
     pub fn session_clock(&self) -> Option<(i64, i64)> {
         self.active.locked().as_ref().map(|a| (a.id, a.now()))
     }
@@ -353,7 +353,7 @@ fn tick(app: &AppHandle, n: u64) {
     let now = session::now_ms();
     // The heartbeat waits for the database without holding `active`: the window's commands,
     // the activity step and the watcher all read `active`, and a busy database would stall
-    // them too (race review 2026-12-04).
+    // them too.
     let Some(id) = engine.active.locked().as_ref().map(|a| a.id) else { return };
     if n % HEARTBEAT_EVERY_S == 0 {
         let conn = shared.db.locked();

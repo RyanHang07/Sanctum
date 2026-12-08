@@ -1,5 +1,5 @@
 // Sound cues. All on by default; Setup › Sound and Alerts turns them off, sets
-// the volume, and picks a style per cue (decided 2026-09-30: audition all, choose per cue).
+// the volume, and picks a style per cue (audition all, choose per cue).
 // Synthesized with Web Audio so nothing is bundled: bell partials for chimes, filtered noise
 // for latches and knocks, filtered saws for deep swells, all through a short synthetic room.
 
@@ -25,7 +25,7 @@ export const STYLES: { id: Style; label: string }[] = [
 ];
 
 export type Styles = Record<Cue, Style>;
-// Defaults chosen by audition (2026-09-30).
+// Defaults chosen by audition.
 export const DEFAULT_STYLES: Styles = { enter: "deep", blocked: "chime", held: "deep", broken: "chime", exit: "chime", checkin: "deep" };
 
 let enabled = true;
@@ -124,7 +124,7 @@ function master(ctx: Ctx): GainNode {
 }
 
 /**
- * On a Mac (Slice 8, 2026-12-07): rendered offline, which no autoplay rule stops, and played by
+ * On a Mac: rendered offline, which no autoplay rule stops, and played by
  * the app, so a cue sounds even when no Sanctum window has been clicked or one is showing.
  */
 async function playNative(ms: number, play: (ctx: Ctx, out: AudioNode, t: number) => void, delay: number) {

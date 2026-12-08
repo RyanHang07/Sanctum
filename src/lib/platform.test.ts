@@ -1,6 +1,6 @@
 import { osOf, platform, setPlatform } from "./platform";
 
-// Mac support, Slice 0 (2026-12-06): the window knows its OS before first paint.
+// Mac support: the window knows its OS before first paint.
 
 const WEBVIEW2 = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
 // WKWebView in a Tauri app: no Safari/ or Version/ token.

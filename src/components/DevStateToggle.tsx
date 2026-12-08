@@ -24,9 +24,9 @@ import type { HeldStats, Intercept } from "../lib/types";
 import { ThemeCreator, closeThemeCreator } from "./ThemeCreator";
 
 // Dev builds only. The state toggle, plus a panel that plays the moments and shows the small
-// surfaces that are hard to reach by hand (2026-11-16): the seal going on, held, broken, the mini
+// surfaces that are hard to reach by hand: the seal going on, held, broken, the mini
 // timer, onboarding, the extension pages, a check-in and the weekly recap.
-// 2026-11-20: the tray panel, the notices (toasts, the update, a block starting, the journal's
+// Also the tray panel, the notices (toasts, the update, a block starting, the journal's
 // lock), the error fallbacks (each in its own boundary, so the app stays up) and the intercept cards.
 
 const SAMPLE: HeldStats = {
@@ -115,7 +115,7 @@ function samplePayload(kind: IcKind, at: number): Intercept {
     case "title":
       return { ...base, label: "Firefox", keyword: "reddit", plan: "I'll write the thought down and keep going." };
     case "welcome":
-      return { ...base, label: "Visual Studio Code", title: "SPEC.md - Sanctum", idleMs: 12 * 60_000, endsAt: at + 50 * 60_000 };
+      return { ...base, label: "Visual Studio Code", title: "notes.md - Sanctum", idleMs: 12 * 60_000, endsAt: at + 50 * 60_000 };
     case "park":
       return base;
   }

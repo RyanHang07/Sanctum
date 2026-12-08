@@ -5,7 +5,7 @@ import { useNotes } from "../state/notes";
 import { useStore } from "../state/store";
 import { useTheme } from "../state/theme";
 
-// A note in its own window (2026-11-20). Rust keeps the windows (src-tauri/src/note_windows.rs);
+// A note in its own window. Rust keeps the windows (src-tauri/src/note_windows.rs);
 // this side opens them, hears which notes have one, and follows notes changed in other windows.
 
 /** The note a `#/note/<id>` hash opens, or null. */

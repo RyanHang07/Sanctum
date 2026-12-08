@@ -4,7 +4,7 @@ import { errorText, native } from "../lib/native";
 import { onMockReset } from "../lib/mockBackend";
 import { useStore } from "./store";
 
-// Accessibility on a Mac (Mac support, Slice 3, 2026-12-07). With it, Sanctum reads window titles
+// Accessibility on a Mac. With it, Sanctum reads window titles
 // and minimizes a single window; without it, blocking by app still works. Turning it on in System
 // Settings takes effect live, so a screen that shows it re-reads the status every 2 seconds while
 // it's open. Windows needs no permission (supported = false): it's read once and never polled.

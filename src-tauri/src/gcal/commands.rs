@@ -72,7 +72,7 @@ pub fn gcal_cancel_connect(app: AppHandle) {
     shared(&app).gcal.cancel.store(true, Ordering::SeqCst);
 }
 
-/// Signs out and keeps the Sanctum calendar in Google (decided 2026-09-29).
+/// Signs out and keeps the Sanctum calendar in Google.
 #[tauri::command]
 pub async fn gcal_disconnect(app: AppHandle) -> Result<Status, String> {
     tauri::async_runtime::spawn_blocking(move || sign_out(&app)).await.map_err(err)?
@@ -152,7 +152,7 @@ fn leftovers(app: &AppHandle) -> Result<(String, Vec<sync::Leftover>), String> {
     Ok((sanctum, found))
 }
 
-/// Setup › Google Calendar › Clean up (2026-11-30): what would be removed, for the confirm.
+/// Setup › Google Calendar › Clean up: what would be removed, for the confirm.
 #[tauri::command]
 pub async fn gcal_leftovers(app: AppHandle) -> Result<Vec<sync::Leftover>, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -242,7 +242,7 @@ pub struct EventDraft {
     pub series_id: Option<String>,
 }
 
-/// Creates or edits an event on one of your calendars (Week, decided 2026-09-29).
+/// Creates or edits an event on one of your calendars (Week).
 #[tauri::command]
 pub async fn gcal_save_event(app: AppHandle, draft: EventDraft) -> Result<(), String> {
     let title = draft.title.trim().to_string();

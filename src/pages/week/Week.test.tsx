@@ -81,7 +81,7 @@ describe("Week: one-time items", () => {
     expect(usePlanner.getState().todos).toHaveLength(0);
   });
 
-  it("undoes a delete for 5 seconds, then deletes for real (v0.1)", async () => {
+  it("undoes a delete for 5 seconds, then deletes for real", async () => {
     await setup();
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     vi.setSystemTime(TUESDAY);
@@ -194,7 +194,7 @@ describe("Week: routines are separate", () => {
     expect(usePlanner.getState().routines[0]!.active).toBe(false);
   });
 
-  it("drags routines into a new order and saves it (v0.1)", async () => {
+  it("drags routines into a new order and saves it", async () => {
     await setup();
     await act(async () => {
       for (const title of ["Run", "Read", "Stretch"]) await usePlanner.getState().saveRoutine({ title, daysMask: 127, time: null, durationMin: null, profileId: null, active: true });
@@ -290,7 +290,7 @@ describe("Week: list view and header", () => {
     expect(within(pending).queryByRole("checkbox", { name: "Old errand" })).toBeNull();
   });
 
-  it("parks items on a week with no day, and drags them onto a day (v0.1)", async () => {
+  it("parks items on a week with no day, and drags them onto a day", async () => {
     await setup();
     await act(async () => {
       await native.saveTodo({ title: "Book flights", dueDate: "2026-09-28", dueTime: null, durationMin: null, profileId: null, undated: true });
@@ -335,7 +335,7 @@ describe("Week: list view and header", () => {
     expect((await native.listTodos("2026-09-28", "2026-09-28")).find((t) => t.title === "Groceries")?.undated).toBe(true);
   });
 
-  it("parks a new item with No day yet, and gives a pending one its day (v0.1)", async () => {
+  it("parks a new item with No day yet, and gives a pending one its day", async () => {
     await setup();
     await act(async () => void render(<WeekPage />));
     fireEvent.click(screen.getByRole("button", { name: "New item" }));
@@ -362,7 +362,7 @@ describe("Week: list view and header", () => {
     expect(saved.undated).toBe(false);
   });
 
-  it("understands quick add words in Add to pending (v0.1)", async () => {
+  it("understands quick add words in Add to pending", async () => {
     await setup();
     await act(async () => void render(<WeekPage />));
     const strip = screen.getByRole("region", { name: "Pending" });
@@ -382,7 +382,7 @@ describe("Week: list view and header", () => {
     expect(by("Call the bank")).toMatchObject({ undated: false, dueDate: "2026-10-01" });
   });
 
-  it("goes to two rows with Pending as the eighth box when the window is narrow (v0.1)", async () => {
+  it("goes to two rows with Pending as the eighth box when the window is narrow", async () => {
     await setup();
     const real = window.matchMedia;
     window.matchMedia = ((q: string) => ({ matches: q.includes("max-width"), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
@@ -478,7 +478,7 @@ describe("Home follows the schedule", () => {
     expect(screen.getByTestId("suggestion")).toHaveClass("border-sealed");
     expect(screen.getByTestId("suggestion")).not.toHaveClass("border-sealed-line");
     const prompt = screen.getByRole("alertdialog", { name: "Deep Work starts now" });
-    // The same surface as the other notices (2026-11-20).
+    // The same surface as the other notices.
     expect(prompt).toHaveClass("bg-toast", "shadow-toast");
     expect(prompt).toHaveTextContent("Work session: SQL + DSA · 60 min");
     await act(async () => fireEvent.click(within(prompt).getByRole("button", { name: /Enter focus/ })));

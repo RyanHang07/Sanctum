@@ -14,7 +14,7 @@ import { RecoveryKeyDialog } from "./RecoveryKeyDialog";
 import { RemoveDialog } from "./RemoveDialog";
 import { Row, Section } from "./parts";
 
-// Setup › Devices (sync phase 2, docs/decisions/2026-12-01-cross-device-sync.md): turn sync on,
+// Setup › Devices: turn sync on,
 // add a device with a 6-digit code, join with one, or come back with the recovery key. Each
 // dialog lives in its own file; they're the app's own Dialog (scrim, rise-in, focus), and their
 // steps swap with useSwap, like Setup's sections.
@@ -120,7 +120,7 @@ function seen(iso: string): string {
   return Number.isNaN(d.getTime()) ? "" : `Seen ${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
 }
 
-// --- What syncs (decided 2026-12-02) ---
+// --- What syncs ---
 
 /** Each switch, in order. History sits under Focus and planning: it links to their tasks. */
 const CATEGORIES: { id: string; label: string; hint: string; under?: string }[] = [
@@ -217,7 +217,7 @@ export function DevicesSection() {
 
   return (
     <>
-      {/* Signed out, the section is hidden: sign-in is in Account just above (2026-12-03). A device
+      {/* Signed out, the section is hidden: sign-in is in Account just above. A device
           whose sign-in was lost (a password reset on another device) keeps it, to say sync is paused. */}
       {status.signedIn || needsYou ? (
         <Section title="This device">

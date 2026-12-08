@@ -1,7 +1,7 @@
 import { contrast, mix, onColor, readable, rgb } from "./color";
 import type { Palette, Theme } from "./palette";
 
-// The redesign's theme pass (decided 2026-11-15, docs/decisions/2026-11-15-theme-pairs.md).
+// The redesign's theme pass.
 // Every theme, Sanctum's and OpenCode's alike, goes through finishTheme() once, so the same
 // rules hold everywhere:
 // - a `second` color (decoration only: kept marks, the goal tick, the active sidebar icon) with its
@@ -110,8 +110,8 @@ export function brokenRoles(broken: string, app: string, panel: string, dark: bo
 }
 
 /**
- * The enabled color (2026-11-20): connected, on, turned on, and the app's Open state. Sanctum's
- * own themes share one green (2026-11-21): #6EEB80 on dark (hue 129, 76% saturation, 68%
+ * The enabled color: connected, on, turned on, and the app's Open state. Sanctum's
+ * own themes share one green: #6EEB80 on dark (hue 129, 76% saturation, 68%
  * lightness, between the sealed blue's 59% and the second coral's 71%), and on light the same hue
  * at the light second's 62% saturation, as light as a 3:1 fill on the page allows. It is also the
  * fallback for an imported theme that brings no green of its own.
@@ -122,8 +122,7 @@ export const OK_GREEN = { dark: "#6EEB80", light: "#27A53A" } as const;
 const SANCTUM = new Set(["sanctum-dark", "sanctum-light"]);
 
 /**
- * Enabled greens picked by hand, where a theme's imported open color isn't its green
- * (green audit, 2026-11-21).
+ * Enabled greens picked by hand, where a theme's imported open color isn't its green.
  */
 export const OK: Readonly<Record<string, string>> = {
   // Built here from its published colors, which name no open: Latte's own green.
@@ -196,7 +195,7 @@ export function heatSteps(p: Palette, panel: string): Palette {
 }
 
 /**
- * The text on each heatmap step (2026-11-24): the day's number and its focused time. It stays the
+ * The text on each heatmap step: the day's number and its focused time. It stays the
  * theme's own text where that reads (4.5:1), and otherwise turns to the theme's ink for the other
  * side, dark on a light fill and light on a dark one (Aura's kept days were 1.08:1 under plain
  * `text`). The fills themselves never change.
@@ -230,25 +229,24 @@ export function finishTheme(theme: Theme): Theme {
   }
 
   Object.assign(p, secondRoles(SECOND[theme.id] ?? p.event!, app, panel, dark));
-  // The enabled and delete colors (2026-11-20). The theme's own green (its imported open color)
+  // The enabled and delete colors. The theme's own green (its imported open color)
   // becomes the enabled color; Sanctum's themes share one (okSource).
   Object.assign(p, okRoles(okSource(theme), app, panel, dark));
   Object.assign(p, dangerRoles(p, dark));
-  // Open is the enabled green on every surface and theme (2026-11-20): the sidebar pill, the tray
+  // Open is the enabled green on every surface and theme: the sidebar pill, the tray
   // and the extension all show it.
   p.open = p.ok!;
   // Toasts, the update notice and chart tooltips carry the theme's own text, so their surface is a
   // step off the page in the same scheme. The OpenCode themes came in with it inverted (light on
-  // dark themes, dark on light ones), which left white boxes with unreadable text (2026-11-20).
+  // dark themes, dark on light ones), which left white boxes with unreadable text.
   if (contrast(p.text!, p.toast!) < 4.5) p.toast = dark ? mix(p.raised!, p.line!, 0.3) : panel;
   p.muted = readable(p.muted!, MUTED_ON.map((k) => p[k]!), 4.5, away);
   p["line-input"] = readable(p["line-input"]!, [app, panel], 3, away);
   // check-line is the hover step and the quiet mark (unchecked boxes, neutral and missed bars). It
   // was derived from line-input before line-input was raised, so it could end up fainter: hovers
-  // faded and marks went under 3:1 (theme audit, 2026-11-17). Now it sits a step past line-input.
+  // faded and marks went under 3:1. Now it sits a step past line-input.
   p["check-line"] = readable(mix(p["line-input"]!, p.muted!, 0.35), [app, panel, p.raised!], 3, away);
-  // Locked nav items (while sealed) still say what's locked, so they keep 3:1 on the sidebar
-  // (visual polish, 2026-11-17).
+  // Locked nav items (while sealed) still say what's locked, so they keep 3:1 on the sidebar.
   p.locked = readable(p.locked!, [p.sidebar!, app], 3, away);
   Object.assign(p, heatSteps(p, panel));
   Object.assign(p, heatInk(p, dark));

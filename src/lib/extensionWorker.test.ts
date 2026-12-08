@@ -49,7 +49,7 @@ async function boot(fake: ReturnType<typeof fakeChrome>) {
 
 const SEALED = (endsAt: number) => ({ sealed: true, sites: [{ domain: "youtube.com" }], keywords: [], endsAt, profile: "Deep Work" });
 
-describe("extension worker after a restart (v0.1.3)", () => {
+describe("extension worker after a restart", () => {
   afterEach(() => {
     vi.useRealTimers();
     delete (globalThis as { chrome?: unknown }).chrome;
@@ -75,7 +75,7 @@ describe("extension worker after a restart (v0.1.3)", () => {
     expect((fake.local.rules as { sealed: boolean }).sealed).toBe(true);
   });
 
-  it("an offline bridge doesn't count as Sanctum: an expired seal still lifts (v0.1.4)", async () => {
+  it("an offline bridge doesn't count as Sanctum: an expired seal still lifts", async () => {
     const fake = fakeChrome({ stored: SEALED(Date.now() + 60_000) });
     await boot(fake);
     const send = (m: unknown) => fake.listeners["port.message"]![0]!(m);
@@ -92,7 +92,7 @@ describe("extension worker after a restart (v0.1.3)", () => {
     vi.restoreAllMocks();
   });
 
-  it("keeps the app's theme for its pages (v0.3)", async () => {
+  it("keeps the app's theme for its pages", async () => {
     const fake = fakeChrome({});
     await boot(fake);
     const theme = { type: "theme", id: "nord", scheme: "dark", palette: { app: "#2E3440" } };
@@ -100,7 +100,7 @@ describe("extension worker after a restart (v0.1.3)", () => {
     expect(fake.local.theme).toEqual(theme);
   });
 
-  it("parks a thought from the sealed page, during a seal only (v0.3.1)", async () => {
+  it("parks a thought from the sealed page, during a seal only", async () => {
     const fake = fakeChrome({});
     await boot(fake);
     const page = (msg: unknown) => fake.listeners["runtime.message"]![0]!(msg, {}) as Promise<boolean>;
@@ -119,7 +119,7 @@ describe("extension worker after a restart (v0.1.3)", () => {
     expect(await page({ type: "park", text: "   " })).toBe(false);
   });
 
-  it("pause mode: Go on opens the site for a while and tells Sanctum; Not now is logged too (v0.3.1)", async () => {
+  it("pause mode: Go on opens the site for a while and tells Sanctum; Not now is logged too", async () => {
     const fake = fakeChrome({});
     await boot(fake);
     const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -143,7 +143,7 @@ describe("extension worker after a restart (v0.1.3)", () => {
     expect(fake.dynamic()).toEqual([]);
   });
 
-  it("reloads itself when Sanctum ships a newer copy (v0.3)", async () => {
+  it("reloads itself when Sanctum ships a newer copy", async () => {
     const fake = fakeChrome({});
     const reload = vi.fn();
     (fake.chrome.runtime as unknown as { reload: () => void }).reload = reload;
@@ -152,7 +152,7 @@ describe("extension worker after a restart (v0.1.3)", () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it("paints its pages in the theme, plain colors only, with the right mark (v0.3)", async () => {
+  it("paints its pages in the theme, plain colors only, with the right mark", async () => {
     // @ts-expect-error: plain JS module
     const { applyTheme } = await import("../../extension/theme.js");
     const root = document.documentElement;
@@ -167,7 +167,7 @@ describe("extension worker after a restart (v0.1.3)", () => {
     expect(root.style.getPropertyValue("--app")).toBe("#F7F8FA");
   });
 
-  it("draws the mark inline, so its keyhole takes the theme's accent (v0.3.3)", async () => {
+  it("draws the mark inline, so its keyhole takes the theme's accent", async () => {
     const { readFileSync } = await import("node:fs");
     for (const page of ["popup.html", "blocked.html"]) {
       const html = readFileSync(`extension/${page}`, "utf8");
@@ -177,7 +177,7 @@ describe("extension worker after a restart (v0.1.3)", () => {
     }
   });
 
-  it("tints the toolbar icon's tile, keeping the torii readable on it (v0.3.3)", async () => {
+  it("tints the toolbar icon's tile, keeping the torii readable on it", async () => {
     const fake = fakeChrome({ connectFails: true });
     await boot(fake);
     // @ts-expect-error: plain JS module
@@ -188,7 +188,7 @@ describe("extension worker after a restart (v0.1.3)", () => {
     expect([...d]).toEqual([0xff, 0x67, 0x67, 255, 0x15, 0x14, 0x1b, 255, 0, 0, 0, 0]);
   });
 
-  it("draws the torii white in a dark theme and in the theme's dark ink in a light one (2026-11-20)", async () => {
+  it("draws the torii white in a dark theme and in the theme's dark ink in a light one", async () => {
     const fake = fakeChrome({ connectFails: true });
     await boot(fake);
     // @ts-expect-error: plain JS module

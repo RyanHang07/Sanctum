@@ -8,7 +8,7 @@ import { EVENTS, native } from "../../lib/native";
 import { noteIdFromView, windowLabel } from "../../lib/noteWindows";
 import { bus } from "../../lib/bus";
 
-// A note in its own window (2026-11-20).
+// A note in its own window.
 
 const initial = useStore.getState();
 const initialNotes = useNotes.getState();

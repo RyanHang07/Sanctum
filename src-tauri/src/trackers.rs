@@ -149,7 +149,7 @@ pub fn save(conn: &Connection, d: TrackerDraft, now: i64) -> Result<Tracker> {
 }
 
 /// Deletes a tracker, its entries, and its place in any check-in. A counter routine counting
-/// into it becomes a plain routine: its link, goal and note setting go (2026-11-24).
+/// into it becomes a plain routine: its link, goal and note setting go.
 pub fn delete(conn: &Connection, id: i64) -> Result<()> {
     db(conn.execute("UPDATE daily_goals SET tracker_id = NULL, goal_amount = NULL WHERE tracker_id = ?1", [id]))?;
     db(conn.execute("DELETE FROM trackers WHERE id = ?1", [id]))?;

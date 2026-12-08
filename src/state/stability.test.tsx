@@ -10,7 +10,7 @@ import { BreakSealDialog } from "../components/BreakSealDialog";
 import { ProtectionSection, useProtectionStatus } from "../pages/setup/Protection";
 import type { Todo } from "../lib/types";
 
-// Stability audit (2026-11-17): races and rejections that used to blank or wedge the UI.
+// Stability: races and rejections that used to blank or wedge the UI.
 
 const initial = useStore.getState();
 const initialPlanner = usePlanner.getState();

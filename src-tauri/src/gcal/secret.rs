@@ -109,7 +109,7 @@ pub fn clear_at(target_name: &str) {
     }
 }
 
-/// The Keychain (2026-12-06): a generic password per target, under the account "Sanctum",
+/// The Keychain: a generic password per target, under the account "Sanctum",
 /// in the login keychain. The same names as on Windows, so the targets mean the same thing.
 #[cfg(target_os = "macos")]
 const ACCOUNT: &str = "Sanctum";

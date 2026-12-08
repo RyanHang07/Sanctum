@@ -1,6 +1,6 @@
 //! System tray. Left click toggles the tray panel window, right click opens the
 //! native menu. Quit is disabled while sealed. While sealed, the keyhole breathes
-//! (LogoMotion.dc.html, "Sealed idle pulse", 3.2 s loop).
+//! (a 3.2 s loop).
 //! v0.3: on a light taskbar the mark is drawn in the dark ink of design/logo's light-background
 //! mark (sanctum-mark-light.svg), following Windows' setting as it changes.
 
@@ -126,7 +126,7 @@ pub fn fade_keyhole(rgba: &[u8], opacity: f32) -> Vec<u8> {
     out
 }
 
-/// The menu bar icon on a Mac (Slice 7, decided 2026-12-07): a template image, so macOS tints
+/// The menu bar icon on a Mac: a template image, so macOS tints
 /// it for light, dark and tinted menu bars. Every pixel is black with its own alpha; the keyhole
 /// is cut out, and filled while sealed.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -161,7 +161,7 @@ fn parse_hex(hex: &str) -> Option<[u8; 3]> {
     Some([r, g, b])
 }
 
-/// The window and taskbar icon (decided 2026-11-16): its keyhole follows the theme's accent too.
+/// The window and taskbar icon: its keyhole follows the theme's accent too.
 const WINDOW_ICON: &[u8] = include_bytes!("../icons/128x128.png");
 
 /// The app icon with its cobalt keyhole painted in `accent` (None: the original). The torii is
@@ -225,7 +225,7 @@ pub fn spawn_pulse(app: AppHandle) {
     spawn_breathing(app);
 }
 
-/// A Mac swaps between two template icons instead of breathing (Slice 7).
+/// A Mac swaps between two template icons instead of breathing.
 #[cfg(target_os = "macos")]
 fn spawn_mac_icon(app: AppHandle) {
     std::thread::Builder::new()
@@ -265,7 +265,7 @@ fn spawn_breathing(app: AppHandle) {
             let mut pulsing = false;
             loop {
                 std::thread::sleep(Duration::from_millis(PULSE_MS / PULSE_FRAMES as u64));
-                // One bad frame (2026-11-17) must not stop the pulse for good.
+                // One bad frame must not stop the pulse for good.
                 crate::engine::guarded("sanctum-tray-pulse", || {
                     let Some(shared) = app.try_state::<Shared>() else { return };
                     let sealed = shared.sealed();

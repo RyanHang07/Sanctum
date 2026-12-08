@@ -33,7 +33,7 @@ async function setup() {
   return { deep, todo };
 }
 
-describe("a session for a task (v0.1)", () => {
+describe("a session for a task", () => {
   it("links a Today task, seals for it, and checks it off from the held page", async () => {
     const { deep, todo } = await setup();
     render(<Home />);
@@ -55,7 +55,7 @@ describe("a session for a task (v0.1)", () => {
     expect(held.task?.title).toBe("Write the essay");
     render(<HeldPage held={held} />);
     const page = within(screen.getByTestId("held-page"));
-    // Offered on the card itself, without opening Add a note (2026-11-20).
+    // Offered on the card itself, without opening Add a note.
     expect(page.queryByTestId("held-review")).toBeNull();
     await act(async () => fireEvent.click(page.getByRole("button", { name: "Mark Write the essay done" })));
     expect(page.getByTestId("held-task")).toHaveTextContent("Write the essay is done");
@@ -140,7 +140,7 @@ describe("a session for a task (v0.1)", () => {
   });
 });
 
-describe("a session for a routine adds one, not all (2026-11-24)", () => {
+describe("a session for a routine adds one, not all", () => {
   /** Seals for a routine and lands on the held page. */
   async function sealFor(draft: Partial<Parameters<typeof native.saveRoutine>[0]>) {
     await setup();

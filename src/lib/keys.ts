@@ -1,4 +1,4 @@
-// Window-level key handlers (2026-12-02): a shortcut that listens on the window must not act on a
+// Window-level key handlers: a shortcut that listens on the window must not act on a
 // key that belongs to what has focus. Typing keeps its keys, and a focused button keeps Enter.
 
 /** True when the key goes to something you type in: a field, a select or the note editor. */

@@ -1,4 +1,4 @@
-//! The Google Calendar lease (docs/decisions/2026-12-01-cross-device-sync.md 3.4 and 3.5d).
+//! The Google Calendar lease.
 //!
 //! While this device syncs with others, only the one holding the lease writes to Google. Whichever
 //! device is awake takes it once the last holder's 5 minutes run out, and the holder renews it every

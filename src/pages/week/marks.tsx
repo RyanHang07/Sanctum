@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { DayStat, DayStatus } from "../../lib/types";
 import { WeekIcon } from "../../components/icons";
 
-// Week's own marks (ProtoWeek.dc.html, without the glow: the app is flat since 2026-11-16).
+// Week's own marks (without a glow: the app is flat).
 // Day states: kept is a solid second-color dot (decoration, never an action), today is the
 // accent, missed is a hollow ring, future has no mark. Ticked boxes stay the accent.
 
@@ -59,7 +59,7 @@ export function DayDot({ day }: { day: DayStat | undefined }) {
 }
 
 /**
- * A fold (motion spec §10.3): the row track opens 0fr → 1fr, the content fades in after 60 ms,
+ * A fold: the row track opens 0fr → 1fr, the content fades in after 60 ms,
  * and closing is faster. Closed content stays mounted so it can animate, but is hidden from
  * focus and from screen readers (inert, aria-hidden). Reduced motion: the global rule in
  * styles.css shortens the transitions to nothing.
@@ -83,7 +83,7 @@ export function Fold({ open, children, className = "" }: { open: boolean; childr
 }
 
 /**
- * A Week card's box (ProtoWeek.dc.html): past and today sit on a raised surface, future items are
+ * A Week card's box: past and today sit on a raised surface, future items are
  * outlined. Only a card you can open takes the hover border.
  */
 export const cardBox = (when: When, interactive = true) =>
@@ -96,7 +96,7 @@ export const CARD_TITLE = "line-clamp-3 hyphens-auto break-words text-meta leadi
 export const CARD_META = "flex min-w-0 items-center gap-1 font-mono text-micro text-muted";
 
 /**
- * A calendar event's mark (decided 2026-11-16): a small calendar glyph in the slot where a task
+ * A calendar event's mark: a small calendar glyph in the slot where a task
  * has its checkbox, in neutral muted. Events no longer carry a color of their own, so the event
  * color stays the In event state's, and the second color stays the kept mark's.
  */

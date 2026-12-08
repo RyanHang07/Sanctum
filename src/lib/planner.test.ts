@@ -180,7 +180,7 @@ describe("schedule-driven focus", () => {
   });
 });
 
-describe("order (v0.1)", () => {
+describe("order", () => {
   const day = "2026-10-01";
   const list = agendaFor(
     [day],
@@ -218,7 +218,7 @@ describe("order (v0.1)", () => {
   });
 });
 
-describe("pending (v0.1)", () => {
+describe("pending", () => {
   const today = "2026-10-01"; // Thursday; the week starts Sep 28
   const all = [
     todo(1, "Book flights", "2026-09-28", null, { undated: true }),

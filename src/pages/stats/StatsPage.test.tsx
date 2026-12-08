@@ -51,7 +51,7 @@ describe("Stats", () => {
     expect(tempted.getByText("Site")).toBeInTheDocument();
   });
 
-  it("keeps each figure inside its tile, however wide (2026-11-24: '5 of 30' ran into the next tile)", async () => {
+  it("keeps each figure inside its tile, however wide ('5 of 30' ran into the next tile)", async () => {
     seed();
     mockControls.pauseLog(Array.from({ length: 30 }, (_, i) => ({ what: "discord.exe", kind: "app" as const, outcome: i < 5 ? ("turned_back" as const) : ("went_on" as const), ts: Date.now() - i * 3_600_000 })));
     render(<StatsPage />);
@@ -65,7 +65,7 @@ describe("Stats", () => {
     for (const c of summary.querySelectorAll("[data-stat]:not([data-stat=Focused])")) expect(c).toHaveClass("min-w-[96px]");
   });
 
-  it("hangs every figure from the tile's top edge, so a wrapped label never shifts it (2026-12-01)", async () => {
+  it("hangs every figure from the tile's top edge, so a wrapped label never shifts it", async () => {
     seed();
     mockControls.pauseLog([{ what: "discord.exe", kind: "app" as const, outcome: "turned_back" as const, ts: Date.now() }]);
     render(<StatsPage />);
@@ -79,7 +79,7 @@ describe("Stats", () => {
       expect(c.firstElementChild).toHaveAttribute("data-testid", "stat-value");
     }
     // The note beside the focused figure sits on its baseline, lifted by the Odometer's clipped
-    // digit boxes (4px), at every width (2026-12-03).
+    // digit boxes (4px), at every width.
     expect(screen.getByTestId("focus-head")).toHaveClass("items-baseline");
     expect(screen.getByTestId("focus-head")).not.toHaveClass("items-center", "items-start");
     expect(screen.getByTestId("focus-note-box")).not.toHaveClass("-top-1");
@@ -87,7 +87,7 @@ describe("Stats", () => {
     expect(screen.getByTestId("focus-value")).toHaveClass("flex", "h-6", "items-center", "leading-none");
   });
 
-  it("keeps only what's left of the target on a narrow focused tile, and the whole note for screen readers (2026-12-01)", async () => {
+  it("keeps only what's left of the target on a narrow focused tile, and the whole note for screen readers", async () => {
     seed();
     render(<StatsPage />);
     const summary = await screen.findByTestId("stats-summary");
@@ -102,7 +102,7 @@ describe("Stats", () => {
     expect(full.textContent!.endsWith(short.textContent!)).toBe(true);
   });
 
-  it("keeps the focused figure and what's left on one line, the ruler on its own below (2026-12-03)", async () => {
+  it("keeps the focused figure and what's left on one line, the ruler on its own below", async () => {
     seed();
     render(<StatsPage />);
     const summary = await screen.findByTestId("stats-summary");
@@ -134,7 +134,7 @@ describe("Stats", () => {
     for (const l of [labels[0]!, labels.at(-1)!]) expect(l).not.toHaveClass("@max-[160px]/ruler:hidden");
   });
 
-  it("stacks the chart over the panels on a narrow page, side by side on a wide one (2026-12-01)", async () => {
+  it("stacks the chart over the panels on a narrow page, side by side on a wide one", async () => {
     seed();
     render(<StatsPage />);
     await screen.findByTestId("stats-summary");
@@ -154,7 +154,7 @@ describe("Stats", () => {
     const chart = within(region);
     const days = region.querySelectorAll("[data-day]");
     expect(days).toHaveLength(7);
-    // Kept days are solid accent bars, with no cap over them (2026-11-17).
+    // Kept days are solid accent bars, with no cap over them.
     const kept = region.querySelectorAll('[data-bar][data-status="kept"]');
     expect(region.querySelectorAll("[data-kept-mark]")).toHaveLength(0);
     for (const b of kept) expect(b).toHaveClass("bg-sealed");
@@ -242,7 +242,7 @@ describe("Stats", () => {
     for (const d of region.querySelectorAll('[data-testid="day-dot"]')) expect(d).toHaveAttribute("data-status", "kept");
     // The lightest heat level reads on the panel by its own fill (heat-1 is 2:1 in every theme), no edge.
     for (const c of region.querySelectorAll(".bg-heat-1")) expect(c).not.toHaveClass("border-line-input");
-    // A kept day's number and time take their step's own text color (2026-11-24).
+    // A kept day's number and time take their step's own text color.
     const checkFilled = (r: HTMLElement) => {
       const filled = [1, 2, 3].flatMap((n) => [...r.querySelectorAll(`[data-day].bg-heat-${n}`)].map((c) => [n, c] as const));
       expect(filled.length).toBeGreaterThan(0);
@@ -252,7 +252,7 @@ describe("Stats", () => {
         if (time) expect(time).toHaveClass(`text-heat-on-${n}`);
       }
     };
-    // On the 1st, every seeded day is in last month (2026-12-01), so that check waits for it.
+    // On the 1st, every seeded day is in last month, so that check waits for it.
     const seededThisMonth = addDays(todayKey(), -1).slice(0, 7) === todayKey().slice(0, 7);
     if (seededThisMonth) checkFilled(region);
     expect(heat.queryByTestId("stats-target")).toBeNull();

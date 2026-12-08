@@ -1,4 +1,4 @@
-//! The first copy (docs/decisions/2026-12-01-cross-device-sync.md, 2.4): the database a joining device
+//! The first copy: the database a joining device
 //! starts from. The sending device strips a copy of its own down to what syncs, encrypts it in
 //! chunks under the vault key, and the joining device replaces everything it had with it. No merge:
 //! the joiner's own data is saved to Backups first and is otherwise gone.
@@ -13,7 +13,7 @@ use std::path::Path;
 /// Each encrypted piece stays well under Supabase Storage's per-file limit.
 pub const CHUNK: usize = 8 * 1024 * 1024;
 /// The joining device's own uptime stamp for an emergency unlock. The join takes the sending device's
-/// unlock time (the user's call, 2026-12-01), so this device's stamp no longer describes it.
+/// unlock time, so this device's stamp no longer describes it.
 const EMERGENCY_UPTIME: &str = "emergency_used_uptime";
 
 /// Cuts a copy of the database down to what syncs. Runs on a copy only (made by `VACUUM INTO`),
@@ -109,8 +109,7 @@ pub fn finish(scratch: &Path, open_activity: Option<i64>) -> Result<Vec<u8>, Str
 
 /// What a copy is: its account, what it's for ("join" or "recovery"), its id and when it was
 /// made. Bound into every chunk, so a join copy can't pass as a recovery copy, and an older
-/// copy put back in place still shows its own date on the join screen (security review
-/// 2026-12-01).
+/// copy put back in place still shows its own date on the join screen.
 pub struct Label<'a> {
     pub user_id: &'a str,
     pub purpose: &'a str,
@@ -174,7 +173,7 @@ pub fn counts(conn: &Connection) -> rusqlite::Result<Counts> {
 
 /// The joining device's settings that stay: everything that doesn't sync (this device's window, startup,
 /// guard, partner link, sync id), except its Google Calendar link, which starts over
-/// disconnected until phase 3, and its emergency uptime stamp.
+/// disconnected, and its emergency uptime stamp.
 pub fn kept_settings(conn: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
     let mut stmt = conn.prepare("SELECT key, value FROM settings")?;
     let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;

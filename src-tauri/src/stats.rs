@@ -199,7 +199,7 @@ pub struct RemoteLive {
 }
 
 /// Every finished session in start order. One device never runs two at once, but with sync, sessions
-/// from two devices can overlap; that time counts once (the plan, 2026-12-01). A later session is
+/// from two devices can overlap; that time counts once. A later session is
 /// credited at most for the focused time no earlier one covered.
 pub fn focused_sessions(conn: &Connection) -> rusqlite::Result<Vec<Focused>> {
     focused_with(conn, None, &[])

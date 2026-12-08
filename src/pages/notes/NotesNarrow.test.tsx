@@ -5,7 +5,7 @@ import { useStore } from "../../state/store";
 import { resetMockBackend } from "../../lib/mockBackend";
 import { native } from "../../lib/native";
 
-// A thin window (2026-12-03): the list and the note take turns instead of sharing the width.
+// A thin window: the list and the note take turns instead of sharing the width.
 // jsdom has no container queries, so these test the state; the CSS is checked by class.
 
 const initial = useStore.getState();

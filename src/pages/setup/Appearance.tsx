@@ -9,8 +9,7 @@ import { cssVar, KEYS, type Theme } from "../../theme/palette";
 import { THEMES, themeById } from "../../theme/themes";
 import { osCopy } from "../../lib/platformCopy";
 
-// Setup › Appearance (v0.3, reworked; redesign 2026-11-15, design/gate-canvas/project/
-// SetupAppearance.dc.html): themes as two lists of titles, each row carrying the theme's accent
+// Setup › Appearance: themes as two lists of titles, each row carrying the theme's accent
 // and second color as a small pair. Hover or focus shows a floating preview near the row (the
 // theme in miniature, then its pair with the values) without live-applying the theme; clicking
 // selects it. The list opens scrolled so the chosen theme sits mid-view.
@@ -241,7 +240,7 @@ export function AppearanceSection() {
   useChosenInView(root, showing.id);
 
   // Following Windows, only the mode Windows is in now is listed: picking for the other mode
-  // changed nothing you could see (2026-11-17). With one fixed theme, both lists show, the mode
+  // changed nothing you could see. With one fixed theme, both lists show, the mode
   // you're in first.
   const nowDark = showing.scheme === "dark";
   type Group = { id: string; title: string; label: string; themes: Theme[]; chosen: string };

@@ -1,6 +1,6 @@
 // Deletes the signed-in account (v0.1, required for Google's OAuth policy). Every row that
 // belongs to it goes with it: profile, partner links both ways, invites, PIN, unlock requests,
-// and notifications all cascade from auth.users. Data on the user's own PC is untouched.
+// and notifications all cascade from auth.users. Data on the user's own device is untouched.
 // Self-contained (no _shared import) so it deploys without the email templates.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -23,11 +23,11 @@ Deno.serve(async (req) => {
   if (!user) return fail("Sign in first.", 401);
   const { confirm } = await req.json().catch(() => ({}));
   if (confirm !== "delete") return fail("Confirm the deletion first.");
-  // Every sign-in ends first (review E6): sync's file writes need a live session, so no device
+  // Every sign-in ends first: sync's file writes need a live session, so no device
   // can upload between the sweep below and the delete.
   const { error: out } = await db.auth.admin.signOut(jwt, "global");
   if (out) return fail("Couldn't delete the account. Try again.", 500);
-  // Sync's encrypted snapshots go next (2026-12-01): storage files don't cascade with the user.
+  // Sync's encrypted snapshots go next: storage files don't cascade with the user.
   const gone = await removeFolder(db, "sync-snapshots", user.id);
   if (!gone) return fail("Couldn't delete the account. Try again.", 500);
   const { error } = await db.auth.admin.deleteUser(user.id);
@@ -41,7 +41,7 @@ const PAGE = 1000;
 async function removeFolder(db: ReturnType<typeof createClient>, bucket: string, prefix: string): Promise<boolean> {
   const files: string[] = [];
   const walk = async (dir: string): Promise<boolean> => {
-    // A page at a time (review E6): a folder can hold more than one page.
+    // A page at a time: a folder can hold more than one page.
     for (let offset = 0; ; offset += PAGE) {
       const { data, error } = await db.storage.from(bucket).list(dir, { limit: PAGE, offset });
       if (error) return false;

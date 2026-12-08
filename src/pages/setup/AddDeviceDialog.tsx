@@ -16,7 +16,7 @@ function mmss(ms: number): string {
 }
 
 /**
- * Add a device and New code wait this long after a code is made (2026-12-03). The server holds
+ * Add a device and New code wait this long after a code is made. The server holds
  * an account to the same 30 seconds, and to 10 codes an hour (sync_pairings_rate), and says so
  * in its own words if it's asked sooner.
  */

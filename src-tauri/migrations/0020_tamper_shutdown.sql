@@ -1,4 +1,4 @@
--- v0.1.4: a seal broken by the PC going off mid-seal is logged as tamper, kind 'shutdown'
+-- v0.1.4: a seal broken by the device going off mid-seal is logged as tamper, kind 'shutdown'
 -- (a reboot happened since the session was last seen); without a reboot it's 'killed'.
 -- tamper_events only points at sessions, so a plain rebuild keeps every row.
 CREATE TABLE tamper_events_new (

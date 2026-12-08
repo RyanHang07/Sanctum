@@ -1,6 +1,6 @@
 import { expect, go, mock, NOW, test, type Page } from "./fixtures";
 
-/** Signed in, syncing, with the account's other PCs; then Setup › My Account. */
+/** Signed in, syncing, with the account's other devices; then Setup › My Account. */
 async function syncing(app: Page, others: [string, boolean][] = [], legacyRecovery = false) {
   await mock(
     app,

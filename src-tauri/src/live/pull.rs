@@ -8,7 +8,7 @@ use super::cursor::set_cursor;
 use super::{open_batch_with, Entry, Here, Ops, SETTLE_MS};
 
 /// This device was away past compaction: some changes it never read are gone from the server, so it
-/// catches up from the recovery copy instead (decided 2026-12-02).
+/// catches up from the recovery copy instead.
 /// Marks this device seen and read through `cursor` (a copy's place) before it downloads that copy.
 pub fn hold_place(ops: &dyn Ops, device: &str, cursor: i64) -> Result<(), String> {
     ops.ack(device, cursor)
@@ -77,7 +77,7 @@ pub struct PageLanded {
 
 /// Lands a pulled page `chunk` changes at a time, taking the database for each chunk and letting
 /// go between them: a page can hold 200 batches of 500 changes, and one hold for all of them
-/// stalled every command waiting on the database (race review 2026-12-04). The cursor moves
+/// stalled every command waiting on the database. The cursor moves
 /// only once the whole page has landed, so a page cut short lands again, which changes nothing
 /// twice. `current` says the database is still the one the pass started with; None when it
 /// isn't (Start over, Restore or a join replaced it mid-pass).

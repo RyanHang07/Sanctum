@@ -30,7 +30,7 @@ export function TodayPanel({ strip }: { strip: boolean }) {
   const dayMore = useMoreBelow(dayList);
   const routinesList = useRef<HTMLDivElement>(null);
   const routinesMore = useMoreBelow(routinesList);
-  // Tomorrow on Today (a setting, off by default, 2026-11-20): Today | Tomorrow on the list's
+  // Tomorrow on Today (a setting, off by default): Today | Tomorrow on the list's
   // header; the list swaps like a screen.
   const tomorrowTab = useStore((s) => s.settings.tomorrowTab);
   const dayTab = useDayTab((s) => s.tab);
@@ -39,7 +39,7 @@ export function TodayPanel({ strip }: { strip: boolean }) {
   const resets = useDayTab((s) => s.resets);
   const tab = tomorrowTab ? dayTab : "today";
   // The day itself is part of the key: at the reset time, tomorrow becomes today and both lists
-  // refresh with the same fade and rise (2026-11-20), instead of changing under you.
+  // refresh with the same fade and rise, instead of changing under you.
   const listDay = todayKey(new Date(useNow(30_000)), useStore.getState().settings.dailyResetTime);
   const { ref: daySwap, shown: shownKey } = useSwap<string>(`${tab}|${listDay}|${resets}`, "day-swap");
   const shownTab = shownKey.split("|")[0] as "today" | "tomorrow";
@@ -162,7 +162,7 @@ export function TodayPanel({ strip }: { strip: boolean }) {
                 />
               ) : null}
               {/* With more below than fits, the list fades out at its foot and the dividers under it
-                  step aside (2026-11-20), so a tight column keeps its room and still says so. */}
+                  step aside, so a tight column keeps its room and still says so. */}
               <div ref={dayList} data-more={dayMore || undefined} className={`flex min-h-0 grow flex-col overflow-y-auto pb-3 pt-1 ${FADE_WHEN_MORE}`}>
                 {shownTab === "tomorrow" ? (
                   <TomorrowList date={addDays(todayKey(new Date(), dailyResetTime), 1)} />

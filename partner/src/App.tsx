@@ -10,7 +10,7 @@ import { canonicalPath, go } from "./site/nav";
 import { useCascade, useGrow } from "./site/motion";
 
 // Sanctum's site: / the home page, /docs, /releases (/changelog before v0.5.3), /download, and the accountability partner's
-// pages (design/screens/PartnerApprove.dc.html), all in one frame (site/Shell.tsx):
+// pages, all in one frame (site/Shell.tsx):
 // /partner: who you hold the key for, and your PIN. /approve/<id>: one unlock request, decided
 // with your PIN (the email links here). /invite/<token>: accept an invite and set a PIN.
 // The partner pages are built for phones first: partners open them from an email.
@@ -82,7 +82,7 @@ function Card({ context, children }: { context?: ReactNode; children: ReactNode 
   );
 }
 
-/** One plain sentence (design/README.md headline rule): one weight, one color, no payoff. */
+/** One plain sentence: one weight, one color, no payoff. */
 function Headline({ children }: { children: string }) {
   return <h1 className="headline">{children}</h1>;
 }
@@ -254,7 +254,7 @@ const DEMO: UnlockRequest = {
   ends_at: new Date(Date.now() + 52 * 60_000 + 14_000).toISOString(),
 };
 
-/** One unlock request, full screen (PartnerApprove.dc.html). `demo` uses sample data and sends nothing. */
+/** One unlock request, full screen. `demo` uses sample data and sends nothing. */
 function Approve({ id, demo = false }: { id: string; demo?: boolean }) {
   const [r, setR] = useState<UnlockRequest | null>(null);
   const [who, setWho] = useState("");

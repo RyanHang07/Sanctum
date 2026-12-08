@@ -1,4 +1,4 @@
-// The sealed-site page (design/screens/SiteBlocked.dc.html): what's sealed and for how long,
+// The sealed-site page: what's sealed and for how long,
 // a way back to the page you were on, and the block logged once as an attempt.
 
 import { countdown, siteLabel } from "./rules.js";
@@ -15,7 +15,7 @@ const params = new URLSearchParams(location.search);
 const rawSite = params.get("site") ?? "";
 const site = /^[a-z0-9-]+(\.[a-z0-9-]+)*(:\d+)?(\/\S*)?$/i.test(rawSite) ? rawSite : "";
 const keyword = params.get("keyword");
-/** Pause mode (v0.3.1): not sealed, but asking first. */
+/** Pause mode: not sealed, but asking first. */
 const pausing = params.get("pause") === "1";
 const PAUSE_WAIT_S = 5;
 const shownAt = Date.now();
@@ -38,7 +38,7 @@ const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", min
 
 let state = null;
 
-/** One plain sentence (design/README.md headline rule): no italic payoff, no question. */
+/** One plain sentence: no italic payoff, no question. */
 function headline(text) {
   document.querySelector("h1").textContent = text;
 }
@@ -92,7 +92,7 @@ function render() {
   } else {
     body.textContent = `You're sealed in. ${line(SEALED_LINES)}`;
   }
-  // The seal's if-then plan (v0.3.1), and a place to park the thought that brought you here.
+  // The seal's if-then plan, and a place to park the thought that brought you here.
   $("plan").hidden = !rules.plan;
   if (rules.plan) $("plan").textContent = `If you're tempted, you said you'd ${rules.plan.trim().replace(/^i(?:'|’)ll\s+/i, "").replace(/[.!]+$/, "")}.`;
   $("park").hidden = !(rules.session && connected);

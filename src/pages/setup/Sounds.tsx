@@ -7,7 +7,7 @@ import { DUR, EASE, gsap, RISE_FROM, RISE_STAGGER, RISE_TO, useGSAP } from "../.
 import { useMotion } from "../../lib/useMotion";
 import { useStore } from "../../state/store";
 
-// Setup › Sound and Alerts (decided 2026-09-30, regrouped 2026-11-16): on or off, the volume,
+// Setup › Sound and Alerts: on or off, the volume,
 // one style for every cue, and a fold to pick a style per cue. Picking a style plays it.
 
 const PLAY = (

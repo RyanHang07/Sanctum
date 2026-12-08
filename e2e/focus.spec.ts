@@ -110,7 +110,7 @@ test.describe("a focus session", () => {
   });
 
   test("Ctrl+Enter while typing a note title doesn't seal", async ({ app }) => {
-    // Fixed 2026-12-02 (was: AppShell's Ctrl+Enter has no editable-target check, so this seals).
+    // Fixed (was: AppShell's Ctrl+Enter has no editable-target check, so this seals).
     await go(app, "Notes");
     await app.getByRole("main").getByRole("button", { name: "New note" }).first().click();
     const title = app.getByRole("article").getByRole("textbox", { name: "Title" });
@@ -121,7 +121,7 @@ test.describe("a focus session", () => {
   });
 
   test("an End early left over from a faked seal doesn't open the ladder on the next real one", async ({ app }) => {
-    // Fixed 2026-12-02 (was: endEarlyOpen survives a state change (store.ts), so the ladder opens).
+    // Fixed (was: endEarlyOpen survives a state change (store.ts), so the ladder opens).
     await app.getByRole("button", { name: "sealed", exact: true }).click();
     await app.getByRole("button", { name: "End early" }).click();
     await app.getByRole("button", { name: "open", exact: true }).click();

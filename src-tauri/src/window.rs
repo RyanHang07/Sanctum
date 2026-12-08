@@ -24,7 +24,7 @@ pub(crate) fn resolve_close(sealed: bool, saved: Option<&str>) -> CloseAction {
     }
 }
 
-/// The Dock icon on a Mac (Slice 7, decided 2026-12-07): shown while the main window, the
+/// The Dock icon on a Mac: shown while the main window, the
 /// compact timer or a note window is open; hidden when only the menu bar icon is left.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn dock_shown(main: bool, compact: bool, notes: usize) -> bool {
@@ -120,8 +120,8 @@ fn parse_pair(s: &str) -> Option<(i32, i32)> {
 
 pub(crate) use crate::quit_reason::QuitReason;
 
-/// Whether to refuse a quit the OS sent (`RunEvent::ExitRequested`, Mac support Slice 0,
-/// 2026-12-06). `code` is Some when Sanctum itself called `exit` (after saving, the updater's
+/// Whether to refuse a quit the OS sent (`RunEvent::ExitRequested`).
+/// `code` is Some when Sanctum itself called `exit` (after saving, the updater's
 /// restart), which always goes through; None when the person or the OS asked. While sealed the
 /// person's quit (Cmd+Q, Dock › Quit) is refused, as the tray's Quit is; logging out,
 /// restarting and shutting down go through and the seal resumes on the next start.
@@ -211,7 +211,7 @@ mod tests {
         assert_eq!(resolve_close(false, None), CloseAction::Ask);
     }
 
-    // Mac support, Slice 0 (2026-12-06): Cmd+Q and Dock › Quit can't end a seal, but Sanctum's
+    // Cmd+Q and Dock › Quit can't end a seal, but Sanctum's
     // own exits and the Mac logging out or shutting down always go through.
     #[test]
     fn a_quit_the_person_asks_for_is_refused_only_while_sealed() {

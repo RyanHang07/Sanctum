@@ -19,7 +19,7 @@ export function quitOpens(endsAt: number | null | undefined): { subtitle: string
   return { subtitle: `Quit opens at ${at}. Until then, Sanctum keeps running ${where}.`, quit: `Opens at ${at}. Quitting before then breaks the seal.` };
 }
 
-/** Close dialog (design/gate-canvas/project/CloseDialog.dc.html). */
+/** Close dialog. */
 export function CloseDialog() {
   const open = useStore((s) => s.closeDialogOpen);
   const appState = useStore((s) => s.appState);

@@ -80,7 +80,7 @@ export function eventItems(
   return out;
 }
 
-/** A meeting happening now: a timed event with at least one other person (decided 2026-09-29). */
+/** A meeting happening now: a timed event with at least one other person. */
 export function currentMeeting(events: readonly CalEvent[], now: number): CalEvent | null {
   return events.find((e) => !e.allDay && e.attendees > 0 && e.startMs <= now && now < e.endMs) ?? null;
 }

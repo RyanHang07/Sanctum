@@ -1,4 +1,4 @@
--- Milestone 2: profile editor + launcher.
+-- Profile editor + launcher.
 -- work_types: JSON array of catalog work types the profile was built from (shown as chips in Setup).
 -- profile_rules.label: display name ("Discord"); profile_rules.path: last known launch target (.lnk or .exe).
 -- For app / launch_app rules, value is the lowercase exe name, which is what blocking matches on.

@@ -28,7 +28,7 @@ pub fn db_status(shared: State<Shared>) -> Result<DbStatus, String> {
     })
 }
 
-/// Settings only Rust writes (2026-11-17): the window could reset the emergency unlock, drop the
+/// Settings only Rust writes: the window could reset the emergency unlock, drop the
 /// journal lock, turn off the guard's elevated pass mid-seal, or forget the partner. Each has
 /// its own command with its own checks, or is internal state.
 const SET_EXACT: &[&str] = &[
@@ -40,7 +40,7 @@ const SET_EXACT: &[&str] = &[
     "partner_summary_sent_week",
     cloud::K_PARTNER_LINKED,
     cloud::K_PARTNER_NAME,
-    // Sessions and the guard find this device's open seal by it (security review 2026-12-01).
+    // Sessions and the guard find this device's open seal by it.
     sync::K_DEVICE,
 ];
 const SET_PREFIX: &[&str] = &["emergency_", "journal_pin", "guard_", "gcal_"];
@@ -94,7 +94,7 @@ pub async fn reset_all(app: AppHandle, force: bool) -> Result<(), String> {
     }
     tauri::async_runtime::spawn_blocking(move || {
         let shared = app.state::<Shared>();
-        // Held for the whole reset (2026-11-17): a seal started part way used to have its row
+        // Held for the whole reset: a seal started part way used to have its row
         // wiped by the replace below.
         let _claim = shared.engine.begin_start().map_err(|_| WAITS.to_string())?;
         if shared.sealed() {

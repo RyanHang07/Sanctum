@@ -90,8 +90,8 @@ export function commandsFor(query: string): Command[] {
   const text = query.trim();
   const q = text.toLowerCase();
   if (q)
-    // Following Windows, only themes for the mode it's in now, as Setup › Appearance lists them
-    // (2026-11-17): a theme for the other mode would change nothing you could see.
+    // Following Windows, only themes for the mode it's in now, as Setup › Appearance lists them:
+    // a theme for the other mode would change nothing you could see.
     for (const t of currentThemes().filter((t) => !th.prefs.follow || t.scheme === th.theme.scheme))
       out.push({ id: `theme:${t.id}`, group: "Appearance", label: `Theme: ${t.name}`, hint: t.id === th.theme.id ? "Now" : undefined, run: () => th.pick(t.id) });
   const matched = q ? out.filter((c) => c.label.toLowerCase().includes(q) || c.group.toLowerCase().includes(q)) : out;

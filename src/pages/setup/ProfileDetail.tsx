@@ -79,7 +79,7 @@ function RulePanel({
             <div className="group flex h-row shrink-0 items-center gap-[10px] px-[14px] transition-colors duration-ui ease-ui hover:bg-raised focus-within:bg-raised">
               <RuleIcon rule={r} apps={apps} />
               {/* The name keeps its room (up to about half the row); a long link takes what's left
-                  and truncates first (2026-11-20). */}
+                  and truncates first. */}
               <span data-rule-name className="min-w-0 max-w-[55%] shrink-0 truncate text-body text-text">{ruleLabel(r)}</span>
               <span data-rule-meta className="min-w-0 flex-1 basis-0 truncate font-mono text-micro text-muted">
                 {foreignNote(r) ?? ruleMeta(r)}
@@ -204,7 +204,7 @@ export function ProfileDetail({ profile }: { profile: Profile }) {
     setLaunching(false);
   };
 
-  // Inside Setup's column like any section (2026-11-17): a way back, the name as the section
+  // Inside Setup's column like any section: a way back, the name as the section
   // heading with its actions, then the same boxes and spacing as the rest of Setup.
   return (
     <div className="flex flex-col gap-4">

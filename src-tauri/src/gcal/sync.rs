@@ -25,7 +25,7 @@ pub const SANCTUM_SUMMARY: &str = "Sanctum";
 /// Also how Sanctum finds its calendar again after a disconnect.
 pub const SANCTUM_DESCRIPTION: &str = "Routines and plans from Sanctum. Sanctum keeps this calendar in sync.";
 const FROM_SANCTUM: &str = "From Sanctum.";
-/// Checked-off items carry this prefix in Google (decided 2026-09-29).
+/// Checked-off items carry this prefix in Google.
 pub const DONE_MARK: &str = "✓ ";
 const DEFAULT_BLOCK_MIN: i64 = 60;
 
@@ -203,8 +203,8 @@ fn has_pending(conn: &Connection, kind: &str, ref_id: i64) -> rusqlite::Result<b
     conn.query_row("SELECT EXISTS(SELECT 1 FROM gcal_outbox WHERE kind = ?1 AND ref_id = ?2)", params![kind, ref_id], |r| r.get(0))
 }
 
-/// First connect: chosen routines and timed items from today on go up (decided 2026-09-29;
-/// routines opt in since 2026-11-04). A routine still linked from an earlier connection but
+/// First connect: chosen routines and timed items from today on go up
+/// (routines opt in since 2026-11-04). A routine still linked from an earlier connection but
 /// turned off is queued too, so its event comes down.
 pub fn backfill(conn: &Connection) -> rusqlite::Result<()> {
     let today = today(conn);
@@ -565,7 +565,7 @@ pub struct Leftover {
     pub repeats: bool,
 }
 
-/// Leftovers on the Sanctum calendar (2026-11-30, run by hand from Setup): events Sanctum made
+/// Leftovers on the Sanctum calendar (run by hand from Setup): events Sanctum made
 /// (its private tag) that no routine or item here links to. They come from data that's gone,
 /// such as an earlier install, Start over's "Erase anyway", a restored backup, or a test build
 /// on the same account, since a new connection reuses the calendar. Events without the tag are

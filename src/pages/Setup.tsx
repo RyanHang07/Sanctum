@@ -91,7 +91,7 @@ function ProfilesSection() {
   );
 }
 
-/** What the Tomorrow tab's dot counts: anything, or what starts before a time (2026-11-20). */
+/** What the Tomorrow tab's dot counts: anything, or what starts before a time. */
 const TOMORROW_MARKS: { value: string; label: string }[] = [
   { value: "", label: "Anything" },
   { value: "09:00", label: "Before 9:00a" },
@@ -99,7 +99,7 @@ const TOMORROW_MARKS: { value: string; label: string }[] = [
   { value: "12:00", label: "Before noon" },
 ];
 
-// Read when Behavior shows, so a Mac says menu bar where Windows says tray (Slice 7).
+// Read when Behavior shows, so a Mac says menu bar where Windows says tray.
 const onLoginOptions = (): { value: OnLogin; label: string }[] => [
   { value: "home", label: "Open Today" },
   { value: "tray", label: osCopy().trayStart },
@@ -182,7 +182,7 @@ function TomorrowRows() {
 }
 
 /** Windows' Do not disturb while sealed and in quiet hours, in Behavior. Hidden on a Mac for
- *  the first release (decided 2026-12-06): Focus needs a Shortcut and Automation permission. */
+ *  the first release: Focus needs a Shortcut and Automation permission. */
 function DndSection() {
   if (platform() === "mac") return null;
   return (
@@ -238,7 +238,7 @@ function StartupRow() {
     window.addEventListener("focus", load);
     return () => window.removeEventListener("focus", load);
   }, []);
-  // A Mac's Login Item can wait for approval in System Settings (Slice 7); Windows never does.
+  // A Mac's Login Item can wait for approval in System Settings; Windows never does.
   return (
     <Row label={osCopy().startAtLogin} hint={status?.needsApproval ? osCopy().loginApproval : undefined}>
       <Switch
@@ -342,7 +342,7 @@ function SetupNav({ tab, onChange }: { tab: SetupTab; onChange: (t: SetupTab) =>
                     on ? "bg-raised font-medium text-text" : "text-text-2 hover:bg-raised/60 hover:text-text"
                   }`}
                 >
-                  {/* My Account leads the list in a bolder weight (2026-12-03), and nothing else sets it apart. */}
+                  {/* My Account leads the list in a bolder weight, and nothing else sets it apart. */}
                   <span className={`min-w-0 grow truncate ${t.id === "account" ? "font-semibold" : ""}`}>{t.label}</span>
                   {mark?.attention ? <StatusDot tone="attention" /> : mark?.ok ? <StatusDot tone="ok" /> : null}
                   {mark?.count ? (
@@ -372,8 +372,8 @@ export function Setup() {
     if (editing) useStore.getState().editProfile(null);
     useStore.setState({ setupTab });
   };
-  // Sections swap like screens (decided 2026-11-16): the list moves at once, the content follows.
-  // A profile opens in the same column with the same swap, Profiles still picked (2026-11-17).
+  // Sections swap like screens: the list moves at once, the content follows.
+  // A profile opens in the same column with the same swap, Profiles still picked.
   const { ref: swapRef, shown } = useSwap<string>(editing ? `profile:${editing.id}` : tab, "setup-swap");
   const shownProfile = shown.startsWith("profile:") ? (profiles.find((p) => `profile:${p.id}` === shown) ?? null) : null;
   const picked = editing ? "profiles" : (TABS.find((t) => t.id === tab) ?? TABS[0]!).id;
@@ -397,7 +397,7 @@ export function Setup() {
           aria-label={shownProfile ? shownProfile.name : current.label}
           className="flex min-h-0 min-w-0 grow flex-col overflow-y-auto pr-1"
         >
-          {/* Every section sits in the same column (decided 2026-11-16), so moving between them
+          {/* Every section sits in the same column, so moving between them
               never changes the width. Distractions' two columns fit side by side at this width. */}
           <div data-testid="setup-column" className="flex w-full max-w-[760px] flex-col gap-4">
           {shownProfile ? <ProfileDetail profile={shownProfile} /> : (<>

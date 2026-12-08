@@ -4,7 +4,7 @@ import { native } from "../lib/native";
 import { onMockReset } from "../lib/mockBackend";
 import { ExitFade } from "../lib/exitFade";
 
-// Running from Downloads (Mac support, Slice 7, 2026-12-07): macOS runs an app opened where it
+// Running from Downloads: macOS runs an app opened where it
 // was downloaded from a temporary copy, so updates and the Login Item can't find it. Read once at
 // launch (it can't change while Sanctum runs) and said bottom right beside the update notice.
 // Windows always answers false. No dismiss: it goes once Sanctum is moved and opened again.

@@ -119,7 +119,7 @@ describe("Setup > Trackers", () => {
   });
 });
 
-describe("a counter routine's tracker (2026-11-24)", () => {
+describe("a counter routine's tracker", () => {
   async function counter() {
     const t = await native.saveTracker({ name: "Protein", kind: "number", unit: "g" });
     await native.saveCheckin({ id: 0, name: "Morning check-in", time: "08:00", daysMask: 127, trackerIds: [t.id], includeGoalReview: false } as Checkin);
@@ -544,7 +544,7 @@ describe("Scheduled check-in", () => {
   });
 });
 
-describe("a unit beside its name or figure (2026-12-03)", () => {
+describe("a unit beside its name or figure", () => {
   it("sits a spacing step apart, so it doesn't read as one word", async () => {
     const w = await native.saveTracker({ name: "Weight", kind: "number", unit: "lb" });
     await act(() => useTrackers.getState().load());

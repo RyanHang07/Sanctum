@@ -42,7 +42,7 @@ export interface Settings {
   onLogin: OnLogin;
   displayName: string;
   compactOnFocus: boolean;
-  /** Today's list gets a Today | Tomorrow switch (2026-11-20). Off by default. */
+  /** Today's list gets a Today | Tomorrow switch. Off by default. */
   tomorrowTab: boolean;
   /** "HH:MM": the Tomorrow tab's mark counts items before this time; null marks anything. */
   tomorrowMarkBefore: string | null;

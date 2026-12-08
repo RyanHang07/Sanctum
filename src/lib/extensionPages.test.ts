@@ -64,7 +64,7 @@ describe("extension popup", () => {
     expect($("conn").textContent).toBe("Sanctum isn't running");
     const style = css("popup.css");
     expect(style).toMatch(/\.title \{[^}]*font-family: var\(--font-headline\)/);
-    // Open is the app's enabled green (2026-11-20), with the default green before a theme arrives.
+    // Open is the app's enabled green, with the default green before a theme arrives.
     expect(style).toMatch(/\.pill \.dot \{[^}]*background: var\(--ok, var\(--open\)\)/);
     expect(style).not.toMatch(/var\(--faint\)|var\(--second/);
   });

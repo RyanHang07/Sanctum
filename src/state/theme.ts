@@ -5,7 +5,7 @@ import { inTauri, native } from "../lib/native";
 import { SANCTUM_DARK, applyTheme, type Theme } from "../theme/palette";
 import { currentThemes, findTheme, loadThemes, themesLoaded } from "../theme/core";
 
-// Which theme shows (decided 2026-10-29). New installs follow Windows' light or dark
+// Which theme shows. New installs follow Windows' light or dark
 // with Sanctum Dark and Sanctum Light; picking a theme sets the dark or light pick while
 // following, or the one theme when not. Saved in settings (so backups carry it) and cached in
 // localStorage, which every window reads before its first paint and hears changes through.
@@ -97,7 +97,7 @@ function chrome(p: ThemePrefs, t: Theme) {
   if (!inTauri()) return;
   const w = getCurrentWindow();
   void w.setTheme(p.follow ? null : t.scheme).catch(() => undefined);
-  // The main window and note windows (2026-11-20) sit on the page color, edge to edge.
+  // The main window and note windows sit on the page color, edge to edge.
   if (w.label === "main" || w.label.startsWith("note-")) void w.setBackgroundColor(t.palette.app!).catch(() => undefined);
 }
 

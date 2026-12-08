@@ -6,10 +6,10 @@ import { EVENTS, errorText, native, onNative } from "../../lib/native";
 import { useStore } from "../../state/store";
 import type { PauseConfig, PauseStatus } from "../../lib/types";
 
-// Setup › Distractions › Pause before opening (decided 2026-10-30): outside seals, a
+// Setup › Distractions › Pause before opening: outside seals, a
 // flagged app or site waits five seconds ("youtube.com can wait five seconds.") before it opens. A one-second pause
 // cut how often an app was opened by about 57% (Grüning et al. 2023). Opt-in; seals and quiet hours
-// still block. A row of When it blocks (decided 2026-11-16): the switch turns it on, opening the
+// still block. A row of When it blocks: the switch turns it on, opening the
 // row picks all day or set hours.
 
 type OnMode = Exclude<PauseConfig["mode"], "off">;

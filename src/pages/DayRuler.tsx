@@ -5,7 +5,7 @@ import { Odometer } from "../components/Odometer";
 import { minutes as fmt } from "../lib/time";
 import { majorCrossed, rulerLabel, rulerSpan, rulerTicks, type Tick } from "../state/session";
 
-// The day ruler on Today (decision log: "Today: Ruler", motion spec §2). Focused minutes against
+// The day ruler on Today. Focused minutes against
 // the goal: a needle and an accent fill move along ticks every 5 minutes, half hours and hours are
 // major, and the goal is one tall tick in the second color. Each focused minute glides the needle
 // and rolls the figure; a crossed half hour lights for a moment. Positions are transforms only, and
@@ -29,7 +29,7 @@ export function DayRuler({ minutes, goal }: { minutes: number; goal: number }) {
   const met = minutes >= goal;
   const share = (m: number) => Math.max(0, Math.min(1, m / span));
   const flip = share(minutes) > FLIP_AT;
-  // No "time left" figure (removed 2026-11-16): the gap to the goal tick says it. Screen readers
+  // No "time left" figure: the gap to the goal tick says it. Screen readers
   // still hear it in the ruler's label.
 
   useGSAP(

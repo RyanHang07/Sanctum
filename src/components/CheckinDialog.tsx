@@ -13,7 +13,7 @@ import { goalSpark } from "../pages/trackers/chart";
 import type { NewEntry, Tracker, TrackerEntry } from "../lib/types";
 import { ExitFade } from "../lib/exitFade";
 
-// Scheduled check-in and Log entry (gate-canvas Checkin.dc.html). A centered dialog
+// Scheduled check-in and Log entry. A centered dialog
 // over the current screen; Rust keeps the window on top until it's answered. The header and the
 // footer stay put while the questions scroll inside, so it fits the 720px minimum window.
 

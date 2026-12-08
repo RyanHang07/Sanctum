@@ -14,7 +14,7 @@ import { durationsMin } from "../theme/tokens";
 import { shortcutLabel } from "../lib/shortcuts";
 import type { NextCheckin, Profile, Routine, RoutineCheck, SessionView, Todo } from "../lib/types";
 
-// The tray panel (design/screens/Tray.dc.html): a 340px frameless window above the
+// The tray panel: a 340px frameless window above the
 // tray. Sealed: the timer, Compact, and Open. Open: profile and length, then Enter focus. Then
 // today's next items (checkable), an add row, and the next check-in. Hides on blur (Rust).
 // It's its own window with its own state, so it only listens; Enter focus and Break the seal
@@ -22,8 +22,8 @@ import type { NextCheckin, Profile, Routine, RoutineCheck, SessionView, Todo } f
 // The sealed timer is accent text on the panel (`sealed-text`, never
 // `sealed-on`, which is for text on the accent fill). The seal reads as a ruler: the accent fill
 // is progress, and the scale's ticks are neutral (minor in `line`, quarter hours in `muted`),
-// because the second color marks only goals and kept days. Open is the enabled green (2026-11-20).
-// Motion is CSS only (motion spec 12): the fill glides, and reduced motion drops the glide.
+// because the second color marks only goals and kept days. Open is the enabled green.
+// Motion is CSS only: the fill glides, and reduced motion drops the glide.
 
 /** The seal's scale: a tick every 5 minutes, a major one every quarter hour. */
 export function sealTicks(plannedMinutes: number): { at: number; major: boolean }[] {

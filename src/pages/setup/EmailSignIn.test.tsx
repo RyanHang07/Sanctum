@@ -3,7 +3,7 @@ import { MyAccountTab } from "./MyAccount";
 import { mockControls, resetMockBackend } from "../../lib/mockBackend";
 import { native } from "../../lib/native";
 
-// Email and password in My Account's sign-in dialog (a dialog since 2026-12-03): a 6-digit code confirms a new account and sets
+// Email and password in My Account's sign-in dialog: a 6-digit code confirms a new account and sets
 // a new password, and nothing on screen says whether an address has an account.
 
 beforeEach(() => resetMockBackend());

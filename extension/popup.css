@@ -1,4 +1,4 @@
-/* The toolbar popup (ExtPopup.dc.html, redesign v0.4). Colours come from tokens.css, which
+/* The toolbar popup. Colours come from tokens.css, which
    theme.js repaints in the app's theme. Roles: accent (`sealed`) for the seal and its timing,
    `sealed-text` for accent text on the panel, `text-2` and `muted` for anything read (never
    `faint`). Open is the enabled green (`ok`). No glow, no gradient. */
@@ -45,7 +45,7 @@ body {
   height: 6px;
   border-radius: 999px;
 }
-/* Open: the app's enabled green (2026-11-20), sent with the theme; the default green until then. */
+/* Open: the app's enabled green, sent with the theme; the default green until then. */
 .pill .dot {
   background: var(--ok, var(--open));
 }

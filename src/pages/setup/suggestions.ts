@@ -1,6 +1,6 @@
 import type { DistractionKind, DistractionSuggestion } from "../../lib/types";
 
-// Setup › Distractions › Suggested (decided 2026-11-16): one row of chips, time-based first, then
+// Setup › Distractions › Suggested: one row of chips, time-based first, then
 // the common distractions. A dismissed chip stays away for three days, or comes back sooner when
 // the time spent on it rises sharply.
 

@@ -214,7 +214,7 @@ pub fn emergency_next(last_used: Option<i64>, now: i64) -> Option<i64> {
     last_used.map(next_midnight).filter(|next| *next > now)
 }
 
-/// The time the once-a-day rule reads (2026-11-17): the clock given, but never further past
+/// The time the once-a-day rule reads: the clock given, but never further past
 /// the last use than real time has run since (uptime, which counts through sleep). Setting the
 /// clock forward no longer brings the unlock back early. After a restart uptime starts over,
 /// and the clock is all there is.

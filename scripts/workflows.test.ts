@@ -3,7 +3,7 @@ import { join } from "node:path";
 // @ts-expect-error: a plain .mjs script, no types
 import { sectionFor } from "./release-notes.mjs";
 
-// The build and release pipeline (2026-11-24): the workflows use actions that run on Node 24,
+// The build and release pipeline: the workflows use actions that run on Node 24,
 // a tag builds a signed, checked release, and every place that names the version agrees.
 
 const root = join(__dirname, "..");
@@ -107,7 +107,7 @@ describe("the release workflow", () => {
     expect(draft).not.toMatch(/macos|tauri-action/);
   });
 
-  it("builds Windows, then the Mac, into that draft (Mac support Slice 8, 2026-12-07)", () => {
+  it("builds Windows, then the Mac, into that draft", () => {
     const win = job("windows");
     const mac = job("mac");
     expect(win).toMatch(/runs-on: windows-latest/);

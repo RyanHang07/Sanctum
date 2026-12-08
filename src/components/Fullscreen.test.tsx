@@ -12,7 +12,7 @@ beforeEach(async () => {
   await native.setSetting("onboarded", "1");
 });
 
-describe("Full screen (2026-11-24)", () => {
+describe("Full screen", () => {
   it("F11 fills the screen and gives it back", async () => {
     const spy = vi.spyOn(native, "toggleFullscreen");
     render(<AppShell />);

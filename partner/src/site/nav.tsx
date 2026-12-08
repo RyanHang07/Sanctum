@@ -1,7 +1,7 @@
 import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from "react";
 import { landAt } from "./motion";
 
-// Moving between the site's pages without a reload (v0.2 site). The page swap (site/motion.ts)
+// Moving between the site's pages without a reload. The page swap (site/motion.ts)
 // scrolls to the top, or to the link's #heading, once the new page is in.
 
 export function go(href: string) {

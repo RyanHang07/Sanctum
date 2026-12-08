@@ -4,13 +4,13 @@ import { clock, countdown } from "../lib/time";
 import { HEADLINE } from "../pages/headlines";
 import type { HeldStats, SessionView } from "../lib/types";
 
-// Compact focus timer (design/screens/MiniTimer.dc.html): 300x58, always on top,
+// Compact focus timer: 300x58, always on top,
 // draggable. Sealed color fills left to right with progress. Text/ring must stay readable
 // over both the sealed fill and the unfilled panel background across all themes.
 // Two layers of the same content, clipped at the fill's edge: `text` and
 // `text-2` over the panel, `sealed-on` over the fill (no faded sub-line). Held is a crisp mark,
-// no glow (decided 2026-11-16): the ring closes in the on-accent color and the frame's edge
-// turns the second color. Motion is CSS only (motion spec 12); reduced motion drops the glide.
+// no glow: the ring closes in the on-accent color and the frame's edge
+// turns the second color. Motion is CSS only; reduced motion drops the glide.
 
 import { theme as tokens } from "../theme/tokens";
 
@@ -120,7 +120,7 @@ export function CompactTimer() {
         held ? "border-second" : "border-sealed-line"
       }`}
     >
-      {/* scaleX, not width (motion spec §12): the fill never reflows the timer. */}
+      {/* scaleX, not width: the fill never reflows the timer. */}
       <div aria-hidden="true" data-testid="timer-fill" className="absolute inset-0 origin-left bg-sealed transition-transform duration-glide ease-glide motion-reduce:transition-none" style={{ transform: `scaleX(${pct / 100})` }} />
       {/* Visuals clipped to unfilled (panel) area. */}
       <div aria-hidden="true" className={`${layer} text-text`} style={{ clipPath: `inset(0 0 0 ${pct}%)` }}>

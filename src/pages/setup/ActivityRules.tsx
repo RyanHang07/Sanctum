@@ -14,7 +14,7 @@ import { platform } from "../../lib/platform";
 import { AppPicker } from "./AppPicker";
 import { CATEGORIES, type Category, type ClassRule, type Distraction, type NewDistraction } from "../../lib/types";
 
-// Setup > Activity > How apps and sites count (decided 2026-11-16): three groups, one per
+// Setup > Activity > How apps and sites count: three groups, one per
 // category. Each group lists your own rules first; Sanctum's defaults sit in a quieter fold.
 // A rule moves by dragging it to another group, or with its Move button (keyboard and touch).
 // Distracting rules carry a Block button that adds them to Distractions.
@@ -24,7 +24,7 @@ export function ruleKindOf(input: string): { matchKind: ClassRule["matchKind"]; 
   const s = input.trim();
   if (!s) return null;
   if (/^[^\s\\/]+\.exe$/i.test(s)) return { matchKind: "exe", pattern: s.toLowerCase() };
-  // Reverse-DNS text is also a domain: a Mac app only when the catalog knows it (Slice 1).
+  // Reverse-DNS text is also a domain: a Mac app only when the catalog knows it.
   if (isCatalogMacId(s.toLowerCase())) return { matchKind: "exe", pattern: s.toLowerCase() };
   const domain = !/\s/.test(s) ? normalizeDomain(s) : null;
   return domain ? { matchKind: "domain", pattern: domain } : { matchKind: "title", pattern: s };
@@ -51,7 +51,7 @@ export function KindIcon({ kind }: { kind: ClassRule["matchKind"] }) {
   if (kind === "exe") {
     return (
       <span aria-hidden="true" className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-[4px] border border-line-input px-[3px] font-mono text-micro leading-none text-muted">
-        {/* A Mac app is a bundle, not an exe (Slice 7). */}
+        {/* A Mac app is a bundle, not an exe. */}
         {platform() === "mac" ? "APP" : "EXE"}
       </span>
     );

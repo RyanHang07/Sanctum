@@ -2,7 +2,7 @@ import { Button } from "./Button";
 import { useAccess, useAccessibility } from "../state/accessibility";
 import { ExitFade } from "../lib/exitFade";
 
-// The lost-permission notice (Mac support, Slice 3): an unsigned update gets a new identity, so
+// The lost-permission notice: an unsigned update gets a new identity, so
 // macOS forgets the Accessibility switch. Said once, bottom right beside the update notice, with
 // the button to turn it on again. Turning it back on or dismissing hides it; a later loss shows it
 // again. While it shows, the status is re-read so it goes once the switch is on.

@@ -19,7 +19,7 @@ import { minutes } from "../../lib/time";
 import type { Distraction, DistractionKind, DistractionSuggestion } from "../../lib/types";
 import { useStore } from "../../state/store";
 
-// Setup › Distractions (decided 2026-11-16): two parts in one column. What Sanctum blocks is one
+// Setup › Distractions: two parts in one column. What Sanctum blocks is one
 // list, filtered by kind, with one field that works out what you typed and suggestions under it.
 // When it blocks is focus sessions (always), quiet hours and pause before opening.
 
@@ -36,7 +36,7 @@ const EMPTY: Record<Filter, string> = {
 
 const fade = "opacity-0 transition-[opacity,color,background-color] duration-ui ease-ui hover:bg-raised focus-visible:opacity-100 group-hover:opacity-100";
 const fadeButton = `${fade} hover:text-text`;
-/** Removing a distraction deletes it: the danger color on hover (2026-11-20). */
+/** Removing a distraction deletes it: the danger color on hover. */
 const fadeDelete = `${fade} hover:text-danger-text focus-visible:text-danger-text`;
 
 /** The second line of a row: the exe, the domain, where a keyword matches, or which devices have an app from the other OS. */

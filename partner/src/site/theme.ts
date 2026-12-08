@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { THEMES } from "../../../src/theme/themes";
 import type { Theme } from "../../../src/theme/palette";
 
-// Light or dark (v0.2 site): follows the visitor's system until they pick one with the toggle.
+// Light or dark: follows the visitor's system until they pick one with the toggle.
 // The pick is a convenience kept in this browser only.
 //
 // Follows the person's Sanctum theme (v0.4 redesign, S8): a link from the app, or from an email

@@ -1,4 +1,4 @@
-//! Sound cues on a Mac (Slice 8, 2026-12-07). WKWebView won't start Web Audio until a window has
+//! Sound cues on a Mac. WKWebView won't start Web Audio until a window has
 //! been clicked, so the window renders a cue offline into a WAV and the app plays it through
 //! macOS's own player (`afplay`). Windows keeps playing cues in the window, and this does nothing.
 

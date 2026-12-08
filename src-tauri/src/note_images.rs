@@ -40,7 +40,7 @@ pub fn get(conn: &Connection, id: i64) -> rusqlite::Result<Option<(String, Vec<u
 }
 
 /// Clears images older than a day that no note's document mentions. Each device sweeps its own, so
-/// the sweep isn't a change to sync (2026-12-01). A note from another device still on its way here
+/// the sweep isn't a change to sync. A note from another device still on its way here
 /// (waiting for a parent, held for a seal, or parked while Notes is off) names its images by
 /// sha, and a change parked on its way out names them by id: those stay too.
 pub fn sweep(conn: &Connection, now: i64) -> rusqlite::Result<usize> {

@@ -783,7 +783,7 @@ fn pause() {
 
 #[test]
 fn an_edit_made_offline_loses_to_a_newer_one_from_another_pc() {
-    // Decided 2026-12-03: a change keeps the clock it was made at.
+    // A change keeps the clock it was made at.
     let server = Server::new();
     let a = first_pc();
     let id = add_todo(&a, "Call");
@@ -909,7 +909,7 @@ fn a_network_failure_fetching_an_older_key_retries_instead_of_skipping_the_batch
     assert_eq!((p.damaged, p.entries.is_empty()), (0, false));
 }
 
-// --- Category switches (decided 2026-12-02) --------------------------------------------------
+// --- Category switches --------------------------------------------------
 
 fn set(pc: &Pc, key: &str, value: &str) {
     pc.conn
@@ -1082,7 +1082,7 @@ fn a_todo_made_on_another_pc_queues_for_google_under_its_own_id() {
     assert_eq!(queued, vec![here]);
 }
 
-// --- Race review 2026-12-04: the database is never held across a network call or a whole page ---
+// --- The database is never held across a network call or a whole page ---
 
 #[test]
 fn the_ack_runs_with_the_database_let_go() {

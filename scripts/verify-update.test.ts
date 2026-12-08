@@ -5,7 +5,7 @@ import conf from "../src-tauri/tauri.conf.json";
 // @ts-expect-error: a plain .mjs script, no types
 import { checkManifest, download, findRelease, requiredPlatforms, looksLikeUpdate, parsePublicKey, parseSignature, updaterConfig, verifySignature } from "./verify-update.mjs";
 
-// The release check (2026-11-24): a release is only good if an installed copy can update from it.
+// The release check: a release is only good if an installed copy can update from it.
 
 /** A minisign key pair in the form Tauri stores (base64 of the whole minisign file). */
 function keyPair(id = randomBytes(8)) {
@@ -200,7 +200,7 @@ describe("a Mac update", () => {
   });
 });
 
-describe("the platforms a release must have (Mac support Slice 8, 2026-12-07)", () => {
+describe("the platforms a release must have", () => {
   it("is Windows alone unless named, and a comma list names several", () => {
     expect(requiredPlatforms(undefined)).toEqual(["windows-x86_64"]);
     expect(requiredPlatforms("darwin-aarch64")).toEqual(["darwin-aarch64"]);
@@ -209,7 +209,7 @@ describe("the platforms a release must have (Mac support Slice 8, 2026-12-07)", 
   });
 });
 
-describe("finding the release just published (v0.5.3, 2026-12-07)", () => {
+describe("finding the release just published", () => {
   it("asks again while the list hasn't caught up, and gives up after its tries", async () => {
     let calls = 0;
     const lists = [[], [{ tag_name: "v1" }], [{ tag_name: "v1" }, { tag_name: "v2" }]];

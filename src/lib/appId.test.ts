@@ -6,7 +6,7 @@ import { appLabel } from "../pages/stats/parts";
 import { ruleKindOf } from "../pages/setup/ActivityRules";
 import catalog from "../data/catalog.json";
 
-// Mac support, Slice 1 (2026-12-07). The same cases as appid.rs, so the window and the app
+// Mac support. The same cases as appid.rs, so the window and the app
 // agree on what an app is.
 
 describe("app ids", () => {

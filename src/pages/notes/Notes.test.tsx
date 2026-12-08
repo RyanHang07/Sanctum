@@ -44,7 +44,7 @@ describe("note helpers", () => {
   });
 });
 
-describe("old plain notes become documents (v0.2)", () => {
+describe("old plain notes become documents", () => {
   it("turns lists, checkboxes, and headings into blocks", () => {
     const doc = bodyToDoc("## Week\n- shipped it\n- two seals broken\n[x] dentist\n[ ] plan\nthoughts\n\n");
     expect(doc.content!.map((b) => b.type)).toEqual(["heading", "bulletList", "taskList", "paragraph"]);
@@ -151,7 +151,7 @@ describe("Notes page", () => {
     expect(tools.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("draws the block tools as line icons, not text glyphs (v0.4)", async () => {
+  it("draws the block tools as line icons, not text glyphs", async () => {
     render(<NotesPage />);
     await act(async () => fireEvent.click((await screen.findAllByRole("button", { name: "New note" }))[0]!));
     const tools = within(screen.getByRole("toolbar", { name: "Note tools" }));

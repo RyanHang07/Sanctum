@@ -1,5 +1,5 @@
 /**
- * The torii keyhole with per-part classes so it can be animated (LogoMotion.dc.html).
+ * The torii keyhole with per-part classes so it can be animated.
  * Path data is copied verbatim from design/logo/sanctum-mark-mono-white.svg; a test keeps
  * them identical, so the mark is never redrawn. Colors come from currentColor.
  */

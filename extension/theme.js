@@ -1,4 +1,4 @@
-// The app's theme on the extension's pages (v0.3). Sanctum sends it over native messaging, the
+// The app's theme on the extension's pages. Sanctum sends it over native messaging, the
 // background stores it, and this paints the sealed page and the popup in it, following changes
 // live. Without one (Sanctum never connected), tokens.css draws Sanctum Dark.
 

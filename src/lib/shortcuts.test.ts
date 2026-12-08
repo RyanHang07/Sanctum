@@ -1,7 +1,7 @@
 import { actionFor, shortcutLabel, type Action, type KeyLike } from "./shortcuts";
 import { TABS } from "../state/appState";
 
-// Mac support, Slice 0 (2026-12-06). A Mac uses Cmd where Windows uses Ctrl, and macOS already
+// Mac support. A Mac uses Cmd where Windows uses Ctrl, and macOS already
 // owns some keys: Ctrl+1–6 switch desktops, Ctrl+K deletes to the end of a line in any text
 // field, Cmd+M minimizes, F11 shows the desktop. Sanctum leaves those alone.
 

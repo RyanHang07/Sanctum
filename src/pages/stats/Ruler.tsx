@@ -7,10 +7,10 @@ import { minutes } from "../../lib/time";
 import type { DayStat, StatsOverview } from "../../lib/types";
 import { barPct, chartAxis, chartHours, focusScale } from "./scale";
 
-// Stats' Ruler direction (ProtoStats.dc.html, without its glow: the app is flat since 2026-11-16).
+// Stats' Ruler direction (without a glow: the app is flat).
 // Bars are focused minutes in the accent; a kept day gets a short second-color mark on its cap,
 // like Week's kept dot. The axis is a thin tick scale (hours in the second color, quarter hours in
-// the line color) and the daily goal is a dashed second-color line. No best-day mark (decided).
+// the line color) and the daily goal is a dashed second-color line. No best-day mark.
 
 /** The word under a day's name, when its state isn't plain from the bar. */
 export const DAY_NOTE: Partial<Record<DayStat["status"], string>> = {
@@ -73,7 +73,7 @@ export function DayChart({
     last.current = { heights };
     if (!before || !root.current) return;
     const bars = Array.from(root.current.querySelectorAll<HTMLElement>("[data-bar]"));
-    // A transform, not the height (motion spec §1): each bar sits at its new height and grows or
+    // A transform, not the height: each bar sits at its new height and grows or
     // shrinks into it from the bottom. A bar going to nothing has no height to scale, so it snaps.
     const moved = bars.filter((_, i) => before.heights[i] !== undefined && before.heights[i] !== heights[i] && heights[i] > 0);
     if (!moved.length) return;
@@ -139,7 +139,7 @@ export function DayChart({
                     on ? "outline-muted" : "outline-transparent"
                   } ${d.status === "future" ? "invisible" : ""}`}
                   style={{ height: `${heights[i]}%` }}
-                  /* No cap over kept days (2026-11-17): the bar itself says it. */
+                  /* No cap over kept days: the bar itself says it. */
                 />
               </button>
             );
@@ -192,7 +192,7 @@ export function FocusRuler({ totalMin, targetMin }: { totalMin: number; targetMi
     ? `${minutes(totalMin)} focused against a ${minutes(targetMin)} target, on a ${s.scaleH} hour scale`
     : `${minutes(totalMin)} focused, on a ${s.scaleH} hour scale`;
   return (
-    // Size-contained, so the ruler spans its tile without widening it; narrow, it labels only its ends (2026-12-03).
+    // Size-contained, so the ruler spans its tile without widening it; narrow, it labels only its ends.
     <div ref={root} data-testid="focus-ruler-box" className="@container/ruler flex flex-col gap-[6px]">
       <div role="img" aria-label={label} data-testid="focus-ruler" className="relative h-4">
         {s.ticks.map((t, i) => (

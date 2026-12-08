@@ -158,7 +158,7 @@ export function StartOverRows({ reload = () => window.location.reload() }: { rel
           </Button>
         )}
       </Row>
-      {/* Each step folds open and shut (2026-11-20), and says what it does in a few short lines. */}
+      {/* Each step folds open and shut, and says what it does in a few short lines. */}
       <Fold open={stuck}>
         <div className="flex flex-col gap-2 border-t border-line-soft px-[14px] py-3">
           <div className="flex flex-col gap-1 text-meta">

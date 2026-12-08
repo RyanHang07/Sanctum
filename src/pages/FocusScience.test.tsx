@@ -74,7 +74,7 @@ describe("routines on Google Calendar", () => {
 });
 
 describe("parking a thought", () => {
-  it("isn't a field on Today's sealed card: that's for notes after the seal (2026-11-17)", async () => {
+  it("isn't a field on Today's sealed card: that's for notes after the seal", async () => {
     render(<Home />);
     await act(() => useStore.getState().enterFocus());
     expect(screen.queryByTestId("park")).toBeNull();
@@ -198,7 +198,7 @@ describe("pause mode", () => {
     expect(screen.getByRole("alertdialog", { name: /Discord/ })).toHaveTextContent("Discord waits five seconds.Go on in 5s gives you 15 minutes.");
     expect(screen.getByRole("heading")).not.toHaveTextContent("?");
     expect(screen.getByRole("button", { name: "Go on" })).toBeDisabled();
-    // The way out reads like the other cards' (2026-11-20).
+    // The way out reads like the other cards'.
     expect(screen.getByRole("button", { name: /Back to work/ })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Enter" });
     expect(answer).toHaveBeenLastCalledWith(false);
@@ -211,7 +211,7 @@ describe("pause mode", () => {
 });
 
 describe("a break after a seal", () => {
-  // The held page no longer offers a break (2026-11-16); one already running still shows.
+  // The held page no longer offers a break; one already running still shows.
   it("a running break shows on Home and offers the next block when it ends", async () => {
     await act(() => useStore.getState().enterFocus());
     const profileId = useStore.getState().session!.profileId;

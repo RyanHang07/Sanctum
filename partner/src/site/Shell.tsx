@@ -136,7 +136,7 @@ export function Shell({ children, wide = true, page = "" }: { children: ReactNod
   );
 }
 
-/** Star on GitHub, with the repo's count once it loads (2026-11-18). */
+/** Star on GitHub, with the repo's count once it loads. */
 function Stars() {
   const stars = useStars();
   return (

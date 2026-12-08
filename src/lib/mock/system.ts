@@ -8,17 +8,17 @@ import { EV, state, clone } from "./state";
 
 /** The browser preview's updates: what a check finds, and whether one was applied. */
 export const mockUpdates: { available: { version: string; notes: string | null } | null; applied: boolean } = { available: null, applied: false };
-/** Accessibility in the preview (Slice 3): a Mac starts without it. Opening the pane turns it on. */
+/** Accessibility in the preview: a Mac starts without it. Opening the pane turns it on. */
 export const mockAccess: { trusted: boolean; lost: boolean } = { trusted: false, lost: false };
 /** Windows needs no permission, so it answers as access.rs does there. */
 const accessStatus = (): AccessStatus =>
   platform() === "mac" ? { supported: true, trusted: mockAccess.trusted, lost: mockAccess.lost && !mockAccess.trusted } : { supported: false, trusted: true, lost: false };
-/** Slice 7 on a Mac: running from the temporary copy, and the Login Item waiting for approval. */
+/** On a Mac: running from the temporary copy, and the Login Item waiting for approval. */
 export const mockMacSystem: { translocated: boolean; needsApproval: boolean } = { translocated: false, needsApproval: false };
 /** The theme last sent to the extension. */
 export const mockExtension: { theme: { id: string; scheme: string } | null } = { theme: null };
 
-/** The browser list for this window's OS: a Mac's lists bundle ids and Safari (Slice 5). */
+/** The browser list for this window's OS: a Mac's lists bundle ids and Safari. */
 const platformBrowsers = (): BrowserStatus => (platform() === "mac" ? state.macBrowsers : state.browsers);
 
 function guardStatus(): GuardStatus {
@@ -45,7 +45,7 @@ export const systemHandlers: Record<string, (a: any) => unknown> = {
   // The About version matches the sidebar's: both read package.json.
   app_version: () => pkg.version,
   // The app opens the site's page in your browser; the preview opens it in a new tab (same pages
-  // as the app's list in updates.rs, 2026-11-20).
+  // as the app's list in updates.rs).
   open_site: ({ page, scheme }: { page: string; scheme: string }) => {
     const p = page.replace(/^\/+|\/+$/g, "");
     if (!["privacy", "terms", "legal", "docs", "docs/extension", "changelog", "partner"].includes(p)) throw "That page isn't on Sanctum's site.";

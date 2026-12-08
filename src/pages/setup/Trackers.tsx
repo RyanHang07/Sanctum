@@ -13,7 +13,7 @@ import { useStore } from "../../state/store";
 import { OriginLabel } from "../trackers/Origin";
 import { useTheme } from "../../state/theme";
 
-// Setup > Trackers (design/screens/Setup.dc.html): custom trackers, the check-ins
+// Setup > Trackers: custom trackers, the check-ins
 // that ask for them, and whether a missed check-in shows at startup.
 
 const field =
@@ -44,7 +44,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function TrackerEditor({ start, used, onDone }: { start: TrackerDraft; used: boolean; onDone: () => void }) {
   const { saveTracker, deleteTracker } = useTrackers();
   const [d, setD] = useState<TrackerDraft>(start);
-  // Deleting asks first (2026-11-24), and says what it takes: the entries, and a counter routine's
+  // Deleting asks first, and says what it takes: the entries, and a counter routine's
   // link, since a routine counting into this tracker becomes a plain routine.
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -101,7 +101,7 @@ function TrackerEditor({ start, used, onDone }: { start: TrackerDraft; used: boo
         ) : null}
       </div>
       {asking ? (
-        // The same confirm as deleting a note (2026-11-24): what goes, what changes, no undo.
+        // The same confirm as deleting a note: what goes, what changes, no undo.
         <Dialog label="Delete this tracker" alert onClose={() => (deleting ? null : setAsking(false))} width={420}>
           <div data-testid="tracker-delete" className="flex flex-col gap-4 p-5">
             <div className="flex flex-col gap-2">
@@ -197,14 +197,14 @@ function TrackersSection() {
             className="@container flex h-10 w-full items-center gap-[10px] border-b border-line-soft px-[14px] text-left transition-colors duration-ui ease-ui hover:bg-raised"
           >
             <span className="min-w-0 truncate text-body">
-              {/* A spacing step between the name and its unit, so "Weight lb" doesn't read as one phrase (2026-12-03). */}
+              {/* A spacing step between the name and its unit, so "Weight lb" doesn't read as one phrase. */}
               {t.name}
               {t.unit ? <span className="ml-2 font-mono text-meta text-muted">{t.unit}</span> : null}
             </span>
             <span className="grow" />
             {t.goal !== null ? <span className="hidden shrink-0 font-mono text-meta text-muted @[520px]:inline">goal {t.goal}</span> : null}
             <span className="hidden shrink-0 text-meta text-muted @[440px]:inline">{trackerMeta(t)}</span>
-            {/* Routine or Tracked (2026-11-24). */}
+            {/* Routine or Tracked. */}
             <OriginLabel trackerId={t.id} />
             <ChevronRightIcon size={11} className="text-muted" />
           </button>

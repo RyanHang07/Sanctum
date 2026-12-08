@@ -1,4 +1,4 @@
-//! What names an app (Mac support, Slice 1, 2026-12-07). Windows names an app by its lowercase
+//! What names an app. Windows names an app by its lowercase
 //! exe name ("discord.exe"); a Mac by the lowercase bundle id of the outermost .app a process
 //! runs from ("com.hnc.discord", so its helper processes count as Discord too).
 //!

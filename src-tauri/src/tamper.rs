@@ -1,4 +1,4 @@
-//! Tamper detection during a seal (decided 2026-09-30). Each of these
+//! Tamper detection during a seal. Each of these
 //! breaks the seal: it can't finish as kept, the streak resets, and the partner hears about it.
 //! The seal itself stays on until its planned end, so tampering never lets you out early.
 //! - The system clock jumps more than 2 minutes. Measured against GetTickCount64, which keeps
@@ -112,7 +112,7 @@ pub fn break_seal(app: &AppHandle, kind: &'static str, detail: String) {
         (active.id, active.profile_name.clone())
     };
     let now = session::now_ms();
-    // One transaction (2026-11-17): broken and its cause land together.
+    // One transaction: broken and its cause land together.
     let _ = session::write_twice("tamper", || session::log_tamper(&shared.db.locked(), id, kind, now));
     crate::cloud::notify(app, "session_broken", format!("{profile}: {detail}"));
     engine::emit_view(app);

@@ -1,6 +1,6 @@
--- Cross-device sync, phase 3: the Google Calendar lease (docs/decisions/2026-12-01-cross-device-sync.md
--- 3.4 and 3.5d). Only the PC holding the lease writes to Google, so two PCs never push the same
--- item twice or treat each other's events as leftovers. Whichever PC is awake takes it when the
+-- Cross-device sync: the Google Calendar lease.
+-- Only the device holding the lease writes to Google, so two devices never push the same
+-- item twice or treat each other's events as leftovers. Whichever device is awake takes it when the
 -- last holder's 5 minutes run out; the holder renews it every calendar pass.
 -- Which Google account the links belong to is a synced setting, end-to-end encrypted: the server
 -- never learns it.
@@ -18,8 +18,8 @@ create policy "owner reads own lease" on public.calendar_lease
   for select to authenticated
   using (user_id = (select auth.uid()));
 
--- Takes or renews the lease for `device` (one of the caller's PCs that isn't removed) for
--- `seconds` (60 to 600). Another PC's lease that hasn't run out stays. Returns the lease as it
+-- Takes or renews the lease for `device` (one of the caller's devices that isn't removed) for
+-- `seconds` (60 to 600). Another device's lease that hasn't run out stays. Returns the lease as it
 -- now stands; `taken_at` changes only when the holder does, so a new holder knows to start over.
 create or replace function public.calendar_lease_take(device text, seconds integer)
 returns table (device_id text, taken_at timestamptz, expires_at timestamptz)
@@ -55,7 +55,7 @@ $$;
 revoke all on function public.calendar_lease_take(text, integer) from public, anon;
 grant execute on function public.calendar_lease_take(text, integer) to authenticated;
 
--- Lets the lease go at once (Google disconnected, or the calendar removed), so another PC can
+-- Lets the lease go at once (Google disconnected, or the calendar removed), so another device can
 -- take it without waiting out the 5 minutes.
 create or replace function public.calendar_lease_release(device text)
 returns void

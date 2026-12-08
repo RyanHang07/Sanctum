@@ -1,6 +1,6 @@
-// The note toolbar's icons (Notes.dc.html / Journal.dc.html): 14px line icons on a 16px grid,
+// The note toolbar's icons: 14px line icons on a 16px grid,
 // 1.4 stroke in the current color, so a tool's hover and pressed colors carry through.
-// Formats that read best as letters (B, I, S, H1, H2, 1.) stay letters, as on the artboard.
+// Formats that read best as letters (B, I, S, H1, H2, 1.) stay letters.
 
 const PATHS = {
   bullets: "M6.5 4h7 M6.5 8h7 M6.5 12h7 M2.8 4h.4 M2.8 8h.4 M2.8 12h.4",

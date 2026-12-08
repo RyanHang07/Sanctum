@@ -29,7 +29,7 @@ pub fn quit_app(app: AppHandle, shared: State<Shared>) -> Result<(), String> {
     if shared.sealed() {
         return Err("Sanctum stays open while sealed.".into());
     }
-    // Note windows save their last typing first (2026-11-21).
+    // Note windows save their last typing first.
     note_windows::exit_after_saving(&app);
     Ok(())
 }

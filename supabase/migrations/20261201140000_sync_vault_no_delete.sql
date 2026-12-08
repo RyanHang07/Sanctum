@@ -1,5 +1,5 @@
--- A signed-in session can read, create and update its vault, but not delete it (security
--- review 2026-12-01). A stolen session could otherwise wipe the recovery path. The vault still
+-- A signed-in session can read, create and update its vault, but not delete it.
+-- A stolen session could otherwise wipe the recovery path. The vault still
 -- goes with the account, through the cascade from auth.users when account-delete runs.
 drop policy "owner manages own vault" on public.sync_vaults;
 

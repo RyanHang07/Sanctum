@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { DUR, EASE, gsap } from "./gsap";
 
-// Overlays leave the way they came (viewport and motion audit, 2026-12-03). Dialogs and toasts
+// Overlays leave the way they came. Dialogs and toasts
 // rise in over `enter`; before this they vanished in one frame. They still unmount at once, so
 // focus, state and tests see no difference: a copy of their last frame, inert and hidden from
 // assistive tech, fades over `ui` on the exit curve and is removed. Reduced motion and a hidden

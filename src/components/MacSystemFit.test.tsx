@@ -11,7 +11,7 @@ import { sampleProfiles } from "../lib/catalog";
 import { moveBlockLabel } from "../lib/shortcuts";
 import { setPlatform } from "../lib/platform";
 
-// Mac support, Slice 7 (2026-12-07): the window side of system fit. Protection and Do not
+// Mac support: the window side of system fit. Protection and Do not
 // disturb stay hidden on a Mac, a copy running from Downloads says so, the Login Item's approval
 // shows under its switch, and the tray reads as the menu bar.
 

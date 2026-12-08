@@ -5,7 +5,7 @@ import { useTabTitle } from "../title";
 import { useRef } from "react";
 import { useCascade } from "./motion";
 
-// The releases page (v0.2 site; Releases, not Changelog, since v0.5.3): every published release,
+// The releases page (Releases, not Changelog, since v0.5.3): every published release,
 // newest first, from GitHub. Each release's
 // notes are its CHANGELOG.md section (the release workflow writes them), then an "## Install"
 // part for GitHub's page, which this page leaves out. The releases cascade in once they load.

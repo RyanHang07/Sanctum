@@ -1,4 +1,4 @@
-/* Docs and the changelog (v0.2 site; flat since v0.4), and Markdown drawn on either. The app's
+/* Docs and the changelog (flat since v0.4), and Markdown drawn on either. The app's
    type scale: the page title 20, body 13, meta 12, micro 11. */
 
 .docs {
@@ -465,7 +465,7 @@ a.doc-edit:hover {
   }
 }
 
-/* Legal (v0.3) */
+/* Legal */
 .legal-page {
   max-width: 860px;
   margin: 0 auto;
@@ -541,7 +541,7 @@ a.doc-edit:hover {
   background: var(--panel);
 }
 
-/* The theme preview on the Themes page (v0.3). */
+/* The theme preview on the Themes page. */
 .doc-preview {
   margin: 28px 0 8px;
 }

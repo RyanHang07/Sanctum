@@ -26,7 +26,7 @@ test.describe("notes", () => {
   });
 
   test("New note twice doesn't pile up empty notes", async ({ app }) => {
-    // Fixed 2026-12-02 (was: each click makes another empty "Untitled" note).
+    // Fixed (was: each click makes another empty "Untitled" note).
     await newNote(app);
     await newNote(app);
     await expect(list(app)).toHaveCount(1);

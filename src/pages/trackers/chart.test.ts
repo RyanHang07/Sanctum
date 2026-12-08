@@ -52,7 +52,7 @@ describe("tracker chart rulers", () => {
     expect(c.goalY).toBeLessThan(100);
   });
 
-  it("adds up a counter's day, and gives today's total (2026-11-24)", () => {
+  it("adds up a counter's day, and gives today's total", () => {
     const list = [entry(0.3, 40), entry(0.2, 35), entry(0.1, 20), entry(1, 150)];
     const c = trackerChart({ kind: "number", goal: 150, sum: true }, list, "7D", "up", NOW);
     expect(c.points.at(-1)!.value).toBe(95);

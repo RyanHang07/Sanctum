@@ -147,7 +147,7 @@ describe("Setup: Connections", () => {
     });
   });
 
-  describe("cleaning up leftover events (2026-11-30)", () => {
+  describe("cleaning up leftover events", () => {
     const LEFTOVERS = [
       { id: "ev-meeting", title: "Morning meeting, 9am", date: "2026-11-24", time: null, repeats: false },
       { id: "ev-sql", title: "Work session: SQL + DSA", date: "2026-11-24", time: "10:00", repeats: true },

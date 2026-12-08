@@ -59,7 +59,7 @@ describe("extension rules", () => {
     expect(netRules({ ...rules, sealed: false })).toEqual([]);
   });
 
-  it("pause mode asks before each flagged site, except the ones you said Go on to (v0.3.1)", () => {
+  it("pause mode asks before each flagged site, except the ones you said Go on to", () => {
     const pausing = { ...rules, sealed: false, pause: true };
     const r = netRules(pausing, ["leetcode.com/discuss"]);
     const redirects = r.filter((x) => x.action.type === "redirect").map((x) => x.action.redirect!.extensionPath);

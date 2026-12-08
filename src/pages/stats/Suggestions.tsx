@@ -6,7 +6,7 @@ import { useStore } from "../../state/store";
 import { usePlanner } from "../../state/planner";
 import type { Suggestion } from "../../lib/types";
 
-// Stats › Overview › From your own history (decided 2026-10-30). Fixed rhythms like
+// Stats › Overview › From your own history. Fixed rhythms like
 // Pomodoro or 90-minute cycles have little support and people differ, so the suggestions come
 // from your sessions: the length you finish, the hours you keep, and when temptation comes.
 // Each one only shows when the history clearly says it.

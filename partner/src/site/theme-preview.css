@@ -1,4 +1,4 @@
-/* The theme preview (v0.3, redrawn flat for v0.4): the controls use the site's tokens; the window
+/* The theme preview (redrawn flat for v0.4): the controls use the site's tokens; the window
    inside uses only the picked theme's, as --p-<name> (set from src/theme/themes.ts), so it shows
    the app as it is. Sizes follow the app's scale, never under 11px. */
 

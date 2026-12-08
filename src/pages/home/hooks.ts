@@ -35,7 +35,7 @@ export function useNowKey(items: AgendaItem[]): string | null {
 }
 
 /**
- * Entering focus (motion spec §3; "draw the line", 2026-11-17): driven by state, not the click, so
+ * Entering focus ("draw the line"): driven by state, not the click, so
  * Ctrl Enter, the tray and a scheduled start all play it. Nothing travels across the card:
  *   1. the Enter focus fill fades where it was,
  *   2. the card's border and fill warm from Open's to Sealed's,
@@ -45,7 +45,7 @@ export function useNowKey(items: AgendaItem[]): string | null {
  * The store's subscription runs inside set(), before React swaps the cards, so it can measure the
  * open card. A session resumed at launch never had an open card, so it plays nothing.
  * Leaving a seal straight back to Open (End early) settles in rather than snapping: the open card
- * rises the 6px every screen does, and the headline brightens (viewport audit, 2026-12-03).
+ * rises the 6px every screen does, and the headline brightens.
  */
 export function useEnterFocusMoment(root: React.RefObject<HTMLDivElement | null>, run: ReturnType<typeof useMotion>["run"]) {
   const appState = useStore((s) => s.appState);
@@ -119,7 +119,7 @@ export function useEnterFocusMoment(root: React.RefObject<HTMLDivElement | null>
 }
 
 /**
- * Goal reached (motion spec §4): the day is kept. Only when the goal is met while Today is on
+ * Goal reached: the day is kept. Only when the goal is met while Today is on
  * screen; mounting with the goal already met plays nothing, since a late celebration is stale.
  * Ruler, then the goal tick, then the day turns kept, then the streak (its odometer waits).
  */

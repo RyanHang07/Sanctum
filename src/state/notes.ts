@@ -8,7 +8,7 @@ import { docOf } from "../lib/noteDoc";
 import { imageBytes, imageIdsIn, stripMetadata } from "../lib/noteImages";
 import { encryptBytes, encryptJson, newShareKey, toBase64 } from "../lib/shareCrypto";
 
-// Notes (decided 2026-09-30): edits apply locally at once and save after a short pause, so
+// Notes: edits apply locally at once and save after a short pause, so
 // typing never waits on the backend. Pinned first, then most recently edited.
 
 const SAVE_MS = 400;
@@ -20,7 +20,7 @@ export interface NotesStore {
   openId: number | null;
   load: () => Promise<void>;
   /**
-   * Another window changed notes (sanctum://notes, 2026-11-20): reloads the list (titles, order,
+   * Another window changed notes (sanctum://notes): reloads the list (titles, order,
    * pins, deletions) but keeps this window's text for any note it's still saving.
    */
   sync: () => Promise<void>;
@@ -158,7 +158,7 @@ export const useNotes = create<NotesStore>()((set, get) => {
 
     create: async (body = "") => {
       // New note on a note that's still empty stays on it, rather than piling up blank
-      // "Untitled" notes (2026-12-02). A note made with text always makes a new one.
+      // "Untitled" notes. A note made with text always makes a new one.
       if (!body) {
         if (creating) return creating;
         const open = get().notes.find((n) => n.id === get().openId);

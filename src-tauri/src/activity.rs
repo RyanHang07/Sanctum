@@ -182,8 +182,8 @@ pub fn prune(conn: &Connection, now: i64, days: i64) -> rusqlite::Result<usize> 
     Ok(a + b)
 }
 
-/// Days blocked attempts, tamper events, and unlock attempts are kept (2026-11-17, the user's
-/// call). Sessions themselves, with their attempt counts, are kept for good.
+/// Days blocked attempts, tamper events, and unlock attempts are kept.
+/// Sessions themselves, with their attempt counts, are kept for good.
 pub const HISTORY_DAYS: i64 = 90;
 
 /// Deletes those rows once they're older than HISTORY_DAYS, never a running seal's.

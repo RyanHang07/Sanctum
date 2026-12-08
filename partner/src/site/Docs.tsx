@@ -7,7 +7,7 @@ import { useTabTitle } from "../title";
 import { ThemePreview } from "./ThemePreview";
 import { useGrow, useSwap } from "./motion";
 
-// The docs (v0.2 site). Pages are Markdown in the repo (docs/guide/*.md, plus
+// The docs. Pages are Markdown in the repo (docs/guide/*.md, plus
 // docs/self-hosting.md), bundled at build time and drawn with react-markdown, which never
 // inserts raw HTML. A page's title is its "# " line; its "## " lines make "On this page".
 // Moving between pages swaps the page the way the app's screens swap (site/motion.ts); the

@@ -7,7 +7,7 @@
 //!   so turning it off leaves Sanctum listed as "Disabled" in Windows rather than gone, and
 //!   either switch is reflected by the other.
 //!
-//! A Mac (Slice 7, 2026-12-07) uses its own Login Items switch through SMAppService, so
+//! A Mac uses its own Login Items switch through SMAppService, so
 //! Sanctum's switch and System Settings › Login Items are one switch. It's turned on once, on
 //! the first launch (on by default, as on Windows), and never again behind the person's back.
 

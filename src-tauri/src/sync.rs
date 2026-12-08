@@ -1,4 +1,4 @@
-//! Cross-device sync: what syncs and how changes are recorded (docs/decisions/2026-12-01-cross-device-sync.md).
+//! Cross-device sync: what syncs and how changes are recorded.
 //!
 //! One description of what syncs ([`TABLES`], [`SYNCED_SETTINGS`]), and the triggers built from it
 //! that record each change to a synced row in `sync_changes`. The triggers record only while
@@ -11,8 +11,8 @@
 
 use rusqlite::{Connection, OptionalExtension};
 
-/// What the account can choose to share, each a switch in Setup › Devices, all on by default
-/// (decided 2026-12-02). Grouped so no category links to one that can be off without it:
+/// What the account can choose to share, each a switch in Setup › Devices, all on by default.
+/// Grouped so no category links to one that can be off without it:
 /// History links to Focus (a session's task and profile), so it sits under Focus, and Planner,
 /// Trackers and Focus setup link to each other, so they are one switch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -204,7 +204,7 @@ pub const TABLES: &[(&str, Class)] = &[
         Class::Sync(Synced {
             // `parked_session` tags a thought with the seal it was parked from, for that seal's
             // own screen on the device running it; that seal doesn't sync until it ends, and History
-            // can be off while tasks sync (2026-12-02), so the tag stays here.
+            // can be off while tasks sync, so the tag stays here.
             skip: &["parked_session"],
             refs: &[("profile_id", Ref::Row("profiles"))],
             ..synced(Category::Focus, Key::SyncId)
@@ -262,7 +262,7 @@ pub const TABLES: &[(&str, Class)] = &[
     ),
     // Each setting's category is its own (SYNCED_SETTINGS, category_of).
     ("settings", Class::Sync(Synced { only: Some(SETTINGS_ONLY), ..synced(Category::Always, Key::Natural(&["key"])) })),
-    // Counts only (decided 2026-12-01): the counts ride on each ended session.
+    // Counts only: the counts ride on each ended session.
     ("blocked_attempts", Class::Local),
     ("unlock_attempts", Class::Local),
     ("tamper_events", Class::Local),
@@ -315,7 +315,7 @@ pub const SYNCED_SETTINGS: &[(&str, Category)] = &[
     ("dnd_on_quiet", Category::Behavior),
     ("close_action", Category::Behavior),
     ("compact_on_focus", Category::Behavior),
-    // Under no switch: one emergency unlock a day across all your devices (2026-12-01; its uptime
+    // Under no switch: one emergency unlock a day across all your devices (its uptime
     // stays local), one weekly email to the partner, and the switches themselves.
     ("emergency_used_at", Category::Always),
     ("partner_weekly_summary", Category::Always),
@@ -1271,7 +1271,7 @@ mod tests {
     }
 
     /// No synced row links to a row whose category can be off while its own is on (the grouping
-    /// decided 2026-12-02): otherwise it would wait for a parent that never comes.
+    /// above): otherwise it would wait for a parent that never comes.
     #[test]
     fn no_category_links_to_one_that_can_be_off_without_it() {
         let covers = |parent: Category, child: Category| parent == child || parent == Category::Always || (parent == Category::Focus && child == Category::History);

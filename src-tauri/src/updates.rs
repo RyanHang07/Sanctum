@@ -1,9 +1,9 @@
-//! Releases (decided 2026-09-30): unsigned NSIS installers on GitHub Releases, updated
+//! Releases: unsigned NSIS installers on GitHub Releases, updated
 //! in place by tauri-plugin-updater (updates are signed with the project's updater key, so
 //! only published builds install). Crash reports stay local: a panic writes a log under app
 //! data, and Setup copies a diagnostics summary to paste into a GitHub issue.
 //!
-//! One-click updates (decided 2026-10-29): Sanctum checks a little after start and every
+//! One-click updates: Sanctum checks a little after start and every
 //! 6 hours, downloads a new version in the background, and says it's ready; one click installs
 //! it and restarts. Never while sealed (the restart would drop enforcement for a moment).
 
@@ -93,7 +93,7 @@ pub fn update_ready(shared: State<Shared>) -> Option<UpdateInfo> {
 
 const UPDATE_WAITS: &str = "Updates wait until the seal ends.";
 
-/// Checked right before installing, and held through it (2026-11-17): the check used to be at
+/// Checked right before installing, and held through it: the check used to be at
 /// the start, before a download, so a seal started meanwhile was cut by the restart.
 fn install_gate(engine: &crate::engine::Engine, sealed: bool) -> Result<crate::engine::Claim<'_>, String> {
     let claim = engine.begin_start().map_err(|_| UPDATE_WAITS.to_string())?;
@@ -157,7 +157,7 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
     let Some(update) = app.updater().map_err(friendly)?.check().await.map_err(friendly)? else {
         return Err("Sanctum is up to date.".into());
     };
-    // Downloaded first, then checked again and held through the install (2026-11-17).
+    // Downloaded first, then checked again and held through the install.
     let bytes = update.download(|_, _| {}, || {}).await.map_err(|e| format!("The update didn't download: {e}"))?;
     let shared = app.state::<Shared>();
     let _claim = install_gate(&shared.engine, shared.sealed())?;

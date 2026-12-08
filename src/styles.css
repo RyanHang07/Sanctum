@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @config "../tailwind.config.ts";
 
-/* Fonts are bundled so the app renders the same offline (SPEC 4.0.3). */
+/* Fonts are bundled so the app renders the same offline. */
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
@@ -111,12 +111,12 @@
   }
 }
 
-/* One switch pauses every CSS loop while the window is hidden (motion spec 9): anything marked
+/* One switch pauses every CSS loop while the window is hidden: anything marked
    .loop, and the keyhole breathe. */
 html[data-window-hidden] .loop,
 html[data-window-hidden] .mark-breathe { animation-play-state: paused; }
 
-/* The torii build (design/screens/HeldPage.dc.html), for the animated mark. Its lengths are
+/* The torii build, for the animated mark. Its lengths are
    authored beats; its curves are the motion tokens (src/theme/extra.json). */
 @keyframes held-leg { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes held-beam { from { opacity: 0; transform: translateY(-4px) scaleX(0.6); } to { opacity: 1; transform: none; } }
@@ -129,11 +129,11 @@ html[data-window-hidden] .mark-breathe { animation-play-state: paused; }
 .held-beam { transform-box: fill-box; transform-origin: center; animation: held-beam 0.5s 0.35s theme(transitionTimingFunction.settle) both; }
 .held-nuki { transform-box: fill-box; transform-origin: center; animation: held-nuki theme(transitionDuration.glide) 0.6s theme(transitionTimingFunction.settle) both; }
 .held-key { transform-box: fill-box; transform-origin: center; animation: held-key 0.5s 0.95s theme(transitionTimingFunction.seat) both; }
-/* Two rings pulse out from the keyhole, timed with the chime (SPEC 4.0.2). */
+/* Two rings pulse out from the keyhole, timed with the chime. */
 .held-ring { transform-box: fill-box; transform-origin: center; animation: held-ring 1.4s 1.2s theme(transitionTimingFunction.glide) both; }
 .held-ring-2 { animation-delay: 1.45s; }
 
-/* Logo motion (design/screens/LogoMotion.dc.html): the sealed idle pulse and the boot splash. */
+/* Logo motion: the sealed idle pulse and the boot splash. */
 .mark-breathe { transform-box: fill-box; transform-origin: center; animation: mark-breathe theme(transitionDuration.breathe) theme(transitionTimingFunction.drift) infinite; }
 .splash-word { animation: splash-word 0.9s 1.3s theme(transitionTimingFunction.glide) both; }
 .splash-out { animation: splash-out 0.35s 2.2s theme(transitionTimingFunction.exit) forwards; }
@@ -145,7 +145,7 @@ html[data-window-hidden] .mark-breathe { animation-play-state: paused; }
    rows rise in through GSAP now: src/lib/gsap.ts RISE_*.) */
 @keyframes check-pop { 0% { transform: scale(0.8); } 60% { transform: scale(1.1); } 100% { transform: scale(1); } }
 
-/* Notes and journal (v0.2): the block editor. Every color is a token. */
+/* Notes and journal: the block editor. Every color is a token. */
 @layer components {
   .note-doc {
     outline: none;
@@ -235,11 +235,11 @@ html[data-window-hidden] .mark-breathe { animation-play-state: paused; }
   .note-doc .ProseMirror-gapcursor::after { border-top-color: theme(colors.text); }
 }
 
-/* Motion (v0.2): a box pops as it's checked, skipped with reduced motion (the global rule above).
-   The glow ring and the goal shimmer went with the flat look (theme audit, 2026-11-17). */
+/* Motion: a box pops as it's checked, skipped with reduced motion (the global rule above).
+   The glow ring and the goal shimmer went with the flat look. */
 .check-pop[aria-checked="true"] { animation: check-pop theme(transitionDuration.enter) theme(transitionTimingFunction.ui); }
 
-/* ---- Focus ring (redesign F5, 2026-11-15; design critique finding 6) --------------------------
+/* ---- Focus ring --------------------------
    One keyboard focus style for every control, in the accent token, so it reads on light and dark
    themes alike (sealed passes 3:1 against app and panel in every theme).
    - Controls: a 2px accent outline, 2px off the edge.

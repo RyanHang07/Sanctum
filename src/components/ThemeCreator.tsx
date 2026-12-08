@@ -10,7 +10,7 @@ import { contrast, toHex } from "../theme/color";
 import { HIT } from "./controls";
 
 // Dev builds only (it lives in the dev panel, which main.tsx mounts under import.meta.env.DEV).
-// A quick theme creator (2026-11-20): start from a theme, change its key colors, see every screen
+// A quick theme creator: start from a theme, change its key colors, see every screen
 // in them live, then copy the palette out as JSON in the shape of src/theme/opencodeThemes.ts.
 
 /** The colors the creator edits, in the order they show. */

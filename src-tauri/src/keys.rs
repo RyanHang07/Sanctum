@@ -1,5 +1,5 @@
-//! Removing a device and moving the account to a new vault key (docs/decisions/2026-12-01-cross-device-sync.md
-//! 3.3 and 3.5b). Each device publishes an X25519 public key, sealed under the vault key so the server
+//! Removing a device and moving the account to a new vault key.
+//! Each device publishes an X25519 public key, sealed under the vault key so the server
 //! can't swap in its own. Removing a device makes the next epoch's key and wraps it:
 //! - to each device that stays, bound to the old key, so only a device that held the old key and holds
 //!   its own secret can open it, and the server can forge neither;
@@ -8,7 +8,7 @@
 //!
 //! The removed device holds only the old key, and the server ends its sign-in in the same call
 //! (`sync_remove`). A device that hadn't published a key under the current epoch gets no wrap: it
-//! joins again with a code (decided 2026-12-02).
+//! joins again with a code.
 
 use crate::vault::{self, Key, Stored};
 use std::collections::HashMap;

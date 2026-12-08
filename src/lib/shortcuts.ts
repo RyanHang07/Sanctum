@@ -1,4 +1,4 @@
-// The app's keyboard shortcuts on each OS, in one table (Mac support, Slice 0, 2026-12-06):
+// The app's keyboard shortcuts on each OS, in one table:
 // which key does what, and how its label reads. A Mac uses Cmd where Windows uses Ctrl, and
 // leaves alone the keys macOS already owns: Ctrl+1–6 (Mission Control's desktops), Ctrl+K
 // (delete to the end of a line in any text field), Cmd+M (Minimize) and F11 (Show Desktop).
@@ -33,7 +33,7 @@ export function actionFor(e: KeyLike, os: OS = platform()): Action | null {
   // With Shift held a Mac reports the capital letter.
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (os === "windows") {
-    // As AppShell has done since 2026-11-24: plain F11, and Ctrl without Alt or the Windows key.
+    // As AppShell has always done: plain F11, and Ctrl without Alt or the Windows key.
     if (key === "F11") return !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey ? "fullscreen" : null;
     if (!e.ctrlKey || e.altKey || e.metaKey) return null;
     return key === "m" ? "compact" : plain(key);

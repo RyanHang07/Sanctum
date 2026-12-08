@@ -180,7 +180,7 @@ describe("the home page says what v0.4.0 does", () => {
   });
 
   // The docs page is a lazy chunk with every guide inlined; compiling it under a full parallel
-  // run took over 10s (2026-11-24), so it loads before the test, which then times the swap alone.
+  // run took over 10s, so it loads before the test, which then times the swap alone.
   beforeAll(async () => {
     await import("../../partner/src/site/Docs");
   }, 60_000);
@@ -222,7 +222,7 @@ describe("the GitHub star button beside Download", () => {
   });
 });
 
-// v0.5.3, the first public Mac build (2026-12-07): the changelog is Releases now, each release
+// v0.5.3, the first public Mac build: the changelog is Releases now, each release
 // offers its Windows installer and, when it has one, its Mac disk image, and the downloads page's
 // Mac card is live and marked early.
 describe("the releases page and the early Mac build", () => {

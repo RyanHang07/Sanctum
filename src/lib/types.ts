@@ -241,7 +241,7 @@ export interface Broke {
   afterMin: number;
 }
 
-/** Start at login: Windows' own startup entry, or a Mac's Login Item, which can wait for approval in System Settings (Slice 7). */
+/** Start at login: Windows' own startup entry, or a Mac's Login Item, which can wait for approval in System Settings. */
 export interface StartupStatus {
   enabled: boolean;
   registered: boolean;
@@ -515,7 +515,7 @@ export interface RemoteSeal {
   writtenAt: number;
 }
 
-/** What Setup shows about sync on this device (live_run.rs Status, decided 2026-12-02). */
+/** What Setup shows about sync on this device (live_run.rs Status). */
 export interface SyncStatus {
   lastSyncedAt: number | null;
   /** Changes from other devices waiting for this device's seal or quiet window to end. */
@@ -687,7 +687,7 @@ export interface GuardStatus {
   /** Times the guard brought Sanctum back mid-seal. */
   restarts: number;
   lastRestartAt: number | null;
-  /** The guard is from another Sanctum version; installing again updates it (2026-11-17). */
+  /** The guard is from another Sanctum version; installing again updates it. */
   outdated?: boolean;
   /** The guard's last problem, e.g. a hosts file it couldn't write; null once it works again. */
   lastError?: string | null;

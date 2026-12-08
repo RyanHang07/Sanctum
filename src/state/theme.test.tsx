@@ -16,7 +16,7 @@ beforeEach(() => {
 
 const shown = () => document.documentElement.dataset.theme;
 
-describe("themes (v0.3)", () => {
+describe("themes", () => {
   it("follows Windows with Sanctum Dark and Sanctum Light, or shows one theme", () => {
     expect(resolve(DEFAULT_PREFS, true).id).toBe("sanctum-dark");
     expect(resolve(DEFAULT_PREFS, false).id).toBe("sanctum-light");
@@ -98,7 +98,7 @@ describe("themes (v0.3)", () => {
     render(<AppearanceSection />);
     const darkGroup = within(screen.getByRole("radiogroup", { name: "Theme in dark mode" }));
     expect(darkGroup.getByRole("radio", { name: "Sanctum Dark" })).toHaveAttribute("aria-checked", "true");
-    // Windows is dark here, so only the dark list shows (2026-11-17).
+    // Windows is dark here, so only the dark list shows.
     expect(screen.queryByRole("radiogroup", { name: "Theme in light mode" })).toBeNull();
 
     const before = shown();

@@ -7,7 +7,7 @@ import { Body, Footer } from "./dialogParts";
 import { EmailSignIn, type SubmitState } from "./EmailSignIn";
 
 // The way in, one body for every place that signs in: the join dialog (first run and This device)
-// and My Account's sign-in dialog (2026-12-03). Email and password lead, with the dialog's primary
+// and My Account's sign-in dialog. Email and password lead, with the dialog's primary
 // button as their submit; Google sits beneath the body.
 
 const FORM = "sanctum-email-sign-in";

@@ -16,7 +16,7 @@ impl Engine {
     /// takes it out. Some(true) when it flipped; None while a seal is starting, which sets its
     /// own rules (under the blocker's lock, its claim already taken) before it's marked active:
     /// a flip then would clear them, leaving a seal with no app blocking, or swap in the quiet
-    /// list. The next tick sees the seal (race review 2026-12-04).
+    /// list. The next tick sees the seal.
     fn flip_outside(&self, want: bool, list: impl FnOnce() -> SealSet) -> Option<bool> {
         if self.outside.load(Ordering::SeqCst) == want {
             return Some(false);
@@ -204,7 +204,7 @@ mod tests {
 
     #[test]
     fn quiet_hours_never_flip_under_a_starting_seal() {
-        // Race review 2026-12-04: the tick's quiet flip landing between a start's set_rules and
+        // The tick's quiet flip landing between a start's set_rules and
         // the seal being marked active cleared the seal's rules for the whole seal.
         let e = Engine::new();
         let claim = e.begin_start().unwrap();

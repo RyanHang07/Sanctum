@@ -11,7 +11,7 @@ import type { Todo } from "../../lib/types";
 export const drag: { item: AgendaItem | null } = { item: null };
 
 // A dragged row can leave the page mid-drag (moved by its own drop), and then its dragend never
-// comes; the window's still does, so nothing stays "held" (2026-11-20).
+// comes; the window's still does, so nothing stays "held".
 if (typeof window !== "undefined") window.addEventListener("dragend", () => void (drag.item = null), true);
 
 export const todoItem = (t: Todo): AgendaItem => ({

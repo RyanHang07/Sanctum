@@ -8,7 +8,7 @@ export interface Prompt {
   text: string;
 }
 
-/** A tab of prompts in Journal settings. Four short ones (2026-11-20), so the list scans. */
+/** A tab of prompts in Journal settings. Four short ones, so the list scans. */
 export interface Theme {
   id: string;
   label: string;
@@ -58,7 +58,7 @@ export const THEMES: Theme[] = [
       p("emo-need", "What do I need more of this week?"),
       p("emo-let-go", "What can I let go of tonight?"),
       p("emo-connected", "Who did I feel connected to today?"),
-      // Gratitude joined Feelings (2026-11-20); its prompts keep their ids.
+      // Gratitude joined Feelings; its prompts keep their ids.
       p("grat-three", "Three things I'm grateful for today"),
       p("grat-person", "Someone I'm glad is in my life, and why"),
       p("grat-small", "A small moment I'd like to remember"),

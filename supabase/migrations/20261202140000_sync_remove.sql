@@ -1,23 +1,23 @@
--- Cross-device sync, phase 3, Slice D: removing a PC (docs/decisions/2026-12-01-cross-device-sync.md
--- 3.3 and 3.5b). Removing a PC marks it revoked, ends its sign-in session, and moves the account
--- to a new vault key, wrapped to each remaining PC's public key and to the recovery key. All of it
--- happens in one call (sync_remove), so a half-done removal can't leave PCs on different keys.
+-- Cross-device sync: removing a device.
+-- Removing a device marks it revoked, ends its sign-in session, and moves the account
+-- to a new vault key, wrapped to each remaining device's public key and to the recovery key. All of it
+-- happens in one call (sync_remove), so a half-done removal can't leave devices on different keys.
 -- END-TO-END ENCRYPTED: keys arrive here only wrapped; the server can't unwrap or forge them.
 
--- Each PC's X25519 public key, sealed under the vault key of `key_epoch` so the server can't
+-- Each device's X25519 public key, sealed under the vault key of `key_epoch` so the server can't
 -- swap in its own, and the sign-in session it syncs under (so removing it can end that session).
 alter table public.sync_devices
   add column public_key text check (public_key ~ '^[0-9a-f]+$' and length(public_key) <= 512),
   add column key_epoch integer check (key_epoch >= 1),
   add column session_id uuid;
 
--- The recovery key's X25519 public key, sealed under the current vault key, so any PC can wrap a
+-- The recovery key's X25519 public key, sealed under the current vault key, so any device can wrap a
 -- new key to the recovery key without knowing it. Changes only with a new epoch.
 alter table public.sync_vaults
   add column recovery_public text check (recovery_public ~ '^[0-9a-f]+$' and length(recovery_public) <= 512);
 
--- Each epoch's key, wrapped for each PC that stays (holder = its device id), and the previous
--- epoch's key sealed under this one (holder = 'back'), so a PC with the newest key can still read
+-- Each epoch's key, wrapped for each device that stays (holder = its device id), and the previous
+-- epoch's key sealed under this one (holder = 'back'), so a device with the newest key can still read
 -- batches and copies made under older ones. Written only by sync_remove.
 create table public.sync_keys (
   user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
@@ -34,8 +34,8 @@ create policy "owner reads own keys" on public.sync_keys
   for select to authenticated
   using (user_id = (select auth.uid()));
 
--- True while the caller's sign-in session still exists. Removing a PC deletes its session, and
--- every sync write checks this, so the removed PC's access token, though not yet expired, can't
+-- True while the caller's sign-in session still exists. Removing a device deletes its session, and
+-- every sync write checks this, so the removed device's access token, though not yet expired, can't
 -- write anything.
 create or replace function public.sync_session_live()
 returns boolean
@@ -63,7 +63,7 @@ alter policy "owner manages own pairings" on public.sync_pairings
   using (user_id = (select auth.uid()) and (select public.sync_session_live()))
   with check (user_id = (select auth.uid()) and (select public.sync_session_live()));
 
--- Devices: read your own; add or update with a live session; never delete (a removed PC's row
+-- Devices: read your own; add or update with a live session; never delete (a removed device's row
 -- stays revoked until it joins again with a code).
 drop policy "owner manages own devices" on public.sync_devices;
 create policy "owner reads own devices" on public.sync_devices
@@ -77,7 +77,7 @@ create policy "owner updates own devices" on public.sync_devices
   using (user_id = (select auth.uid()) and (select public.sync_session_live()))
   with check (user_id = (select auth.uid()) and (select public.sync_session_live()));
 
--- A PC records only its own session, and only sync_remove marks a PC revoked. Joining again
+-- A device records only its own session, and only sync_remove marks a device revoked. Joining again
 -- clears the mark.
 create or replace function public.sync_devices_lock()
 returns trigger
@@ -138,7 +138,7 @@ begin
 end;
 $$;
 
--- Batches go out under the current key only, from a live session of a PC not removed. A PC still
+-- Batches go out under the current key only, from a live session of a device not removed. A device still
 -- on the old key after a removal is refused, picks up the new key, and sends again.
 drop policy "a current PC adds ops" on public.sync_ops;
 create policy "a current PC adds ops" on public.sync_ops
@@ -169,9 +169,9 @@ create policy "owner deletes own sync snapshots" on storage.objects
   for delete to authenticated
   using (bucket_id = 'sync-snapshots' and (storage.foldername(name))[1] = (select auth.uid())::text and (select public.sync_session_live()));
 
--- Removes a PC and moves the account to the next key, in one step.
---   target           the PC to remove (not the caller's own)
---   new_epoch        the current epoch + 1; fails if another PC moved it first
+-- Removes a device and moves the account to the next key, in one step.
+--   target           the device to remove (not the caller's own)
+--   new_epoch        the current epoch + 1; fails if another device moved it first
 --   recovery_wrapped the new key, wrapped to the recovery key's public key
 --   recovery_public  the recovery key's public key, sealed under the new key
 --   keys             [{"holder": "<device id>" | "back", "wrapped": "<hex>"}]

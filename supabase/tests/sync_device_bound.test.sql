@@ -1,4 +1,4 @@
--- Review 2026-12-03, C1, C3, C4: a device acts only through its own row
+-- A device acts only through its own row
 -- (migrations/20261203120000_sync_device_bound.sql). run.ps1 loads stub.sql and every
 -- migration first. Each check prints "ok: ..."; the first failure stops the run.
 \set ON_ERROR_STOP 1

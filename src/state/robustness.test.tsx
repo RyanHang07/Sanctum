@@ -17,7 +17,7 @@ import { CloseDialog } from "../components/CloseDialog";
 import { TrayPanel } from "../windows/TrayPanel";
 import { InterceptWindow } from "../windows/Intercept";
 
-// Robustness pass (2026-11-17): fire-and-forget calls are caught, settings roll back when the save
+// Robustness pass: fire-and-forget calls are caught, settings roll back when the save
 // fails, and a failed save says so.
 
 const initial = { store: useStore.getState(), planner: usePlanner.getState(), calendar: useCalendar.getState(), notes: useNotes.getState() };

@@ -1,5 +1,5 @@
 // Tracker helpers: value formatting, ranges, and chart geometry for
-// design/screens/Tracking.dc.html and Checkin.dc.html.
+// the tracker charts and the check-in.
 import type { Tracker, TrackerDraft, TrackerEntry, TrackerKind } from "./types";
 
 export const RANGES = ["7D", "30D", "90D", "1Y", "All"] as const;
@@ -71,7 +71,7 @@ export const shortDate = (ms: number) => {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 };
 
-// Chart geometry from Tracking.dc.html: a 384 x 196 plot, labels in the left 38px and bottom 20px.
+// Chart geometry: a 384 x 196 plot, labels in the left 38px and bottom 20px.
 export const CHART = { w: 384, h: 196, x0: 42, x1: 378, y0: 10, y1: 172 } as const;
 
 export interface ChartPoint {

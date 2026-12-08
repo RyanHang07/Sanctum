@@ -1,4 +1,4 @@
--- 4b: the browser extension (SPEC 4.4, BACKLOG 4b). Sealed sites and keyword tabs blocked in
+-- The browser extension. Sealed sites and keyword tabs blocked in
 -- the browser count as attempts, and a missing extension mid-seal is logged too.
 
 CREATE TABLE blocked_attempts_new (

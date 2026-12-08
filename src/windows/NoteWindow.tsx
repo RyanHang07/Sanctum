@@ -9,7 +9,7 @@ import { useNotes } from "../state/notes";
 import { DeleteNoteDialog, NoteEditorPane } from "../pages/notes/NoteEditorPane";
 import type { Note } from "../lib/types";
 
-// A note in its own window (2026-11-20): the Notes page's editor for this one note, on the page
+// A note in its own window: the Notes page's editor for this one note, on the page
 // color with the app's padding. No list, no sidebar. Its title is the window's title.
 
 /** The window title for a note: its title, or "Note" (as note_windows.rs names it). */

@@ -2,7 +2,7 @@ import { Button } from "../../components/Button";
 import { needsAccess, useAccess, useAccessibility } from "../../state/accessibility";
 import { StatusDot } from "./status";
 
-// "Needs Accessibility" (Mac support, Slice 3): on a Mac without the permission, beside the
+// "Needs Accessibility": on a Mac without the permission, beside the
 // settings that read window titles (title keywords, private titles). Nothing on Windows or once
 // it's on; the status is re-read while it shows, so it goes as soon as the switch is turned on.
 

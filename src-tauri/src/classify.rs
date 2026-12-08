@@ -34,7 +34,7 @@ fn user_source() -> String {
 pub const BROWSERS: &[&str] = &[
     "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "opera_gx.exe", "vivaldi.exe", "arc.exe",
     "comet.exe", "zen.exe", "librewolf.exe", "waterfox.exe", "iexplore.exe",
-    // A Mac, by bundle id (Slice 1, 2026-12-07). Safari waits on Slice 5: it can't run
+    // A Mac, by bundle id. Safari isn't one: it can't run
     // Sanctum's extension, so how a seal treats it is still to decide.
     "com.google.chrome", "com.microsoft.edgemac", "org.mozilla.firefox", "com.brave.browser", "com.operasoftware.opera",
     "com.operasoftware.operagx", "com.vivaldi.vivaldi", "company.thebrowser.browser", "ai.perplexity.comet", "app.zen-browser.zen",
@@ -65,7 +65,7 @@ pub fn title_matches_domain(title: &str, domain: &str) -> bool {
 
 fn rule_matches(r: &ClassRule, exe: &str, title: &str) -> bool {
     match r.match_kind.as_str() {
-        // A catalog app's rule matches it under its name on either OS (Slice 1).
+        // A catalog app's rule matches it under its name on either OS.
         "exe" => r.pattern.eq_ignore_ascii_case(exe) || appid::same_app(&r.pattern.to_lowercase(), &exe.to_lowercase()),
         "title" => !r.pattern.is_empty() && title.to_lowercase().contains(&r.pattern.to_lowercase()),
         "domain" => is_browser(exe) && title_matches_domain(title, &r.pattern),
@@ -241,7 +241,7 @@ pub fn catalog_rules() -> Vec<(&'static str, String, &'static str)> {
             let host = url.split("://").nth(1).unwrap_or(url).trim_start_matches("www.").split('/').next().unwrap_or("").to_string();
             push("domain", host, "productive");
         }
-        // Both names of an app, so a Mac seeds rules it can match (Slice 1).
+        // Both names of an app, so a Mac seeds rules it can match.
         for field in ["app", "macApp"] {
             if let Some(app) = it[field].as_str() {
                 push("exe", app.to_string(), "productive");
@@ -283,7 +283,7 @@ mod tests {
         assert!(title_matches_domain("Home / x.com - Google Chrome", "x.com"));
     }
 
-    // Mac support, Slice 1 (2026-12-07).
+    // A Mac.
     #[test]
     fn a_rule_on_a_catalog_app_matches_it_on_either_os() {
         let c = Classifier { user: vec![rule("exe", "code.exe", "productive"), rule("exe", "com.example.custom", "distracting")], ..Default::default() };
@@ -298,7 +298,7 @@ mod tests {
         for id in ["com.google.chrome", "com.microsoft.edgemac", "org.mozilla.firefox", "com.brave.browser", "company.thebrowser.browser", "com.vivaldi.vivaldi"] {
             assert!(is_browser(id), "{id}");
         }
-        // Safari waits on Slice 5: it can't run Sanctum's extension.
+        // Safari isn't one: it can't run Sanctum's extension.
         assert!(!is_browser("com.apple.safari"));
         let c = Classifier { user: vec![rule("domain", "youtube.com", "distracting")], ..Default::default() };
         assert_eq!(c.classify("com.google.chrome", "Shorts - YouTube"), "distracting");

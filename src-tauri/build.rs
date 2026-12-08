@@ -1,7 +1,7 @@
 fn main() {
     // Bring-your-own services, read from the environment or the gitignored src-tauri/.env at
-    // build time (docs/self-hosting.md): the Google OAuth client for Calendar (SPEC 4.3), and the
-    // Supabase project and partner page for the optional account (SPEC 4.6). Missing values build
+    // build time (docs/self-hosting.md): the Google OAuth client for Calendar, and the
+    // Supabase project and partner page for the optional account. Missing values build
     // fine; Setup then says the feature isn't set up in this build. SANCTUM_INSTANCE names a test
     // build that keeps its own Credential Manager entries (scripts/synctest/README.md).
     println!("cargo:rerun-if-changed=.env");

@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { EVENTS, native, onNative } from "../lib/native";
 import type { DayStat, DayStatus } from "../lib/types";
 
-// Streak marks under each day in Week (Week.dc.html) and a dot in Month.
+// Streak marks under each day in Week and a dot in Month.
 
 const STYLE: Partial<Record<DayStatus, { label: string; dot: string; box: string }>> = {
-  // Kept is the second color everywhere (decision log 2026-11-15); in progress stays the accent.
+  // Kept is the second color everywhere; in progress stays the accent.
   kept: { label: "Kept", dot: "bg-second", box: "border-second-line bg-second-tint" },
   broken: { label: "Broken", dot: "bg-broken", box: "border-broken-line bg-broken-tint" },
   missed: { label: "Missed", dot: "bg-check-line", box: "border-line-input" },

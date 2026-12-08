@@ -1,7 +1,7 @@
-//! Pairing a device and handing it the first copy (docs/decisions/2026-12-01-cross-device-sync.md,
-//! 2.3). Both devices are signed in to the same account. The device that syncs shows a 6-digit code;
+//! Pairing a device and handing it the first copy.
+//! Both devices are signed in to the same account. The device that syncs shows a 6-digit code;
 //! the joining device types it. The two run SPAKE2 through a `pairings` row, so the code itself is
-//! never sent, and one wrong code burns the pairing. No approval step (decided 2026-12-01): the
+//! never sent, and one wrong code burns the pairing. No approval step: the
 //! code works once and lasts 5 minutes.
 //!
 //! Everything here talks to the server through [`Server`], so the whole flow runs in tests
@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use spake2::{Ed25519Group, Identity, Password, Spake2};
 
 pub const PAIRING_MS: i64 = 5 * 60_000;
-/// A join snapshot nobody collected is deleted after this (decided 2026-12-01).
+/// A join snapshot nobody collected is deleted after this.
 pub const JOIN_SNAPSHOT_MS: i64 = 24 * 3_600_000;
 /// How often a device that syncs refreshes the recovery snapshot.
 pub const RECOVERY_EVERY_MS: i64 = 20 * 3_600_000;
@@ -479,7 +479,7 @@ pub fn fetch(server: &dyn Server, arrived: &Arrived) -> Result<Vec<u8>, String> 
     }
 }
 
-/// After a join: the join snapshot is deleted (decided 2026-12-01). The recovery copy stays.
+/// After a join: the join snapshot is deleted. The recovery copy stays.
 pub fn joined(server: &dyn Server, arrived: &Arrived) {
     if !arrived.recovery {
         let _ = server.delete(&Kind::Join.paths(&arrived.snapshot));

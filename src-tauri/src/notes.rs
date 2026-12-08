@@ -1,4 +1,4 @@
-//! Notes (decided 2026-09-30): titled notes, unrelated to the day's plan. Autosaved as you type,
+//! Notes: titled notes, unrelated to the day's plan. Autosaved as you type,
 //! pinned notes first, then the most recently edited. Stored locally only.
 //! v0.2: a note is a block document (`doc`, the editor's JSON) plus `body`, its plain text,
 //! which search, previews, and exports read. Notes from before have only a body.

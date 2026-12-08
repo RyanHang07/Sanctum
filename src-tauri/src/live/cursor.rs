@@ -21,7 +21,7 @@ pub fn set_cursor(conn: &Connection, to: i64) -> rusqlite::Result<()> {
 
 /// Reads the cursor and lets go of the database before `send` runs (it's a network call: the
 /// ack). In an `if let`, the guard would live through the whole block, and every command
-/// waiting on the database would wait on the server too (race review 2026-12-04).
+/// waiting on the database would wait on the server too.
 pub fn with_cursor(db: &std::sync::Mutex<Connection>, send: impl FnOnce(i64)) {
     use crate::engine::Locked;
     let cursor = cursor(&db.locked());

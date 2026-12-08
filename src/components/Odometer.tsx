@@ -3,7 +3,7 @@ import { DUR, EASE, gsap, useGSAP } from "../lib/gsap";
 import { useMotion } from "../lib/useMotion";
 import { cellOf, cellY, rollPlan, skeletonOf, stripOf, type Direction } from "../lib/odometer";
 
-// The shared digit roll (motion spec §1.5): live minutes, time left, the streak, tracker totals
+// The shared digit roll: live minutes, time left, the streak, tracker totals
 // and the intercept countdown. Each digit is a column seen through a masked window, so a change
 // reads as a counter turning, not a fade. Screen readers get the plain text.
 
@@ -13,7 +13,7 @@ const isDigit = (c: string) => c >= "0" && c <= "9";
  *  clip: a hidden inline-block takes its bottom edge as its baseline, so the strip's last digit
  *  can't stretch the line it sits in. That edge is 0.15em under the glyphs' own baseline (Geist's
  *  metrics at line-height 1), so each window sits that much lower: the figure's baseline is then
- *  its digits' baseline, and a label lined up on it sits level with them (2026-12-03). */
+ *  its digits' baseline, and a label lined up on it sits level with them. */
 const SINK = "align-[-0.15em]";
 const COL = `inline-block h-[1em] overflow-hidden ${SINK} [mask-image:linear-gradient(transparent,black_22%,black_78%,transparent)]`;
 const CELL = "block h-[1em] leading-none";
@@ -40,7 +40,7 @@ function Column({ col, digit, direction }: { col: number; digit: number; directi
 function Figure({ text, direction, which }: { text: string; direction: Direction; which: "new" | "old" }) {
   let col = 0;
   return (
-    // Inline, not flex (2026-11-18): as flex items the columns took their baseline from the first
+    // Inline, not flex: as flex items the columns took their baseline from the first
     // digit of the shifted strip, and the figure sat a line below the words beside it.
     <span data-figure={which} className="whitespace-nowrap [grid-area:1/1]">
       {Array.from(text).map((c, i) =>

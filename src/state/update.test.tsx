@@ -18,7 +18,7 @@ beforeEach(() => {
   useStore.setState(initial.store, true);
 });
 
-describe("one-click updates (v0.3)", () => {
+describe("one-click updates", () => {
   it("shows a downloaded update and installs it with one click", async () => {
     mockUpdates.available = { version: "0.3.0", notes: "Themes." };
     let stop = () => {};

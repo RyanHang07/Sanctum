@@ -8,7 +8,7 @@ import { resetPrompted } from "../../state/schedule";
 import { mockControls, resetMockBackend } from "../../lib/mockBackend";
 import { finish, moment, seek, setReducedMotion } from "../../test/motion";
 
-// v0.4 Week (ProtoWeek.dc.html, flat: no glow): day states, done and slipped items, folds,
+// v0.4 Week (flat: no glow): day states, done and slipped items, folds,
 // no left-edge accents, the View switch and the week-step motion.
 
 const initialStore = useStore.getState();

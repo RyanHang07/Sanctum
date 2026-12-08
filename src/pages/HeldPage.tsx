@@ -15,9 +15,8 @@ import { CheckIcon, PlusIcon } from "../components/icons";
 import { HEADLINE, brokeLine, heldLine } from "./headlines";
 import { addDays, routineDoneOn, todayKey } from "../lib/planner";
 
-// Full-page takeover when a session completes (SPEC 4.0.2, design/gate-canvas/project/Held.dc.html
-// and HeldBroken.dc.html). Stays until dismissed. A clean page on the app color (redesign
-// 2026-11-16: no backdrop) holding one card: the mark, one headline and one fact line set left,
+// Full-page takeover when a session completes. Stays until dismissed. A clean page on the app
+// color (no backdrop) holding one card: the mark, one headline and one fact line set left,
 // a hairline, then a footer row with "Add a note" on the left and Done / Enter again on the
 // right. The session review opens inside the card, above the footer, only when asked.
 
@@ -29,7 +28,7 @@ export function heldFacts(h: Pick<HeldStats, "focusMinutes" | "profileName" | "a
 }
 
 /**
- * The held build's authored beats, in seconds (motion spec §5 and §6). The build is one scene
+ * The held build's authored beats, in seconds. The build is one scene
  * timed by hand, so its lengths sit between the shared tokens; each is named once here.
  */
 const HELD_BEAT = {
@@ -47,7 +46,7 @@ const HELD_BEAT = {
 } as const;
 
 /**
- * The held build (motion spec §5 and §6), one timeline that owns sound and motion on one clock.
+ * The held build, one timeline that owns sound and motion on one clock.
  * The gate assembles, the keyhole seats, and then either two second-color rings settle around it
  * with the chime (held), or a crack runs down through the second-color keyhole from the nuki as
  * the falling notes play (broken). The text and the actions rise in, and "Add a note" rises
@@ -159,9 +158,9 @@ function useCounterOf(task: TaskLink) {
 
 /**
  * The session's task, checked off from here. It sits on the card itself, not behind
- * Add a note, so finishing a session always offers it (2026-11-20). Already done shows as done.
+ * Add a note, so finishing a session always offers it. Already done shows as done.
  * A routine of several sessions a day marks this one ("1 of 3"); a counter routine takes an
- * amount instead, since only its total checks it off (2026-11-24).
+ * amount instead, since only its total checks it off.
  */
 function TaskDone({ task, marked, mark }: { task: TaskLink; marked: boolean; mark: () => Promise<void> }) {
   const counter = useCounterOf(task);
@@ -208,7 +207,7 @@ function TaskDone({ task, marked, mark }: { task: TaskLink; marked: boolean; mar
   );
 }
 
-/** A counter routine's session: add what it came to, toward the day's goal (2026-11-24). */
+/** A counter routine's session: add what it came to, toward the day's goal. */
 function CounterTask({ task, routine }: { task: TaskLink; routine: Routine }) {
   const { loaded, total, goal, met, unit } = useCounterDay(routine, task.date);
   useEffect(() => {
@@ -312,7 +311,7 @@ function WrapUp({ held, wrap, setWrap, mark }: { held: HeldStats; wrap: Wrap; se
             <button key={v} type="button" role="radio" aria-checked={wrap.result === v} className={chipClass(wrap.result === v)} onClick={() => {
               const result = wrap.result === v ? null : v;
               setWrap({ ...wrap, result });
-              // "Done" means the task is done: check it off too (2026-11-20), once per session.
+              // "Done" means the task is done: check it off too, once per session.
               if (result === "done") void mark();
             }}>
               {label}
@@ -381,7 +380,7 @@ function Parked({ sessionId }: { sessionId: number }) {
   );
 }
 
-/** The footer's left-hand buttons wear Done's style (decided 2026-11-16): outlined, full text. */
+/** The footer's left-hand buttons wear Done's style: outlined, full text. */
 const SIDE = "gap-[10px] text-text";
 
 export function HeldPage({ held }: { held: HeldStats }) {
@@ -391,7 +390,7 @@ export function HeldPage({ held }: { held: HeldStats }) {
   const [wrap, setWrap] = useState<Wrap>({ result: null, rating: null, leftOff: "" });
   const [reviewOpen, setReviewOpen] = useState(false);
   // This session's task is checked off once, whether from its row or from Done: a second press
-  // must not count a second session (2026-11-24). A counter is never checked off from here.
+  // must not count a second session. A counter is never checked off from here.
   const marking = useRef(false);
   const [marked, setMarked] = useState(false);
   const counter = usePlanner((p) =>
@@ -449,7 +448,7 @@ export function HeldPage({ held }: { held: HeldStats }) {
     },
     { scope: root, dependencies: [held.sessionId, held.broken] },
   );
-  // "Add a note" opens like Pending (decided 2026-11-16): the space grows to its height, then
+  // "Add a note" opens like Pending: the space grows to its height, then
   // what's inside cascades in. Closing is instant.
   const reviewRef = useRef<HTMLDivElement>(null);
   useGSAP(
@@ -466,7 +465,7 @@ export function HeldPage({ held }: { held: HeldStats }) {
     },
     { scope: root, dependencies: [reviewOpen] },
   );
-  // Closing mirrors opening (decided 2026-11-16): the contents fade out, then the space folds shut.
+  // Closing mirrors opening: the contents fade out, then the space folds shut.
   const toggleReview = () => {
     if (!reviewOpen) return setReviewOpen(true);
     if (closing) return;

@@ -1,4 +1,4 @@
--- Cross-device sync: each device row belongs to one sign-in (review 2026-12-03, C1, C3, C4).
+-- Cross-device sync: each device row belongs to one sign-in.
 -- A device acts only through its own row: the row it is bound to by its sign-in session. Keys,
 -- removal, the vault and snapshot files need that binding, so a device that was removed (its
 -- session ended by sync_remove) and signs in again can't patch another device's public key,

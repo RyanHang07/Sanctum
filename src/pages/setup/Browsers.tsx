@@ -30,7 +30,7 @@ function useBrowsers(): BrowserStatus | null {
 /** Browsers on this device, or with the extension talking to Sanctum. */
 const present = (s: BrowserStatus) => s.browsers.filter((b) => b.installed || b.connected);
 
-/** Green once any browser is connected; red while browsers are found but none is (2026-11-20). */
+/** Green once any browser is connected; red while browsers are found but none is. */
 export function browserTone(s: BrowserStatus | null): ConnectionTone {
   const list = s ? present(s) : [];
   if (!list.length) return "off";
@@ -42,7 +42,7 @@ export function useBrowserStatus(): ConnectionTone {
   return browserTone(useBrowsers());
 }
 
-/** Safari on a Mac: it can't run the extension, so a seal that needs it hides Safari (2026-12-07). */
+/** Safari on a Mac: it can't run the extension, so a seal that needs it hides Safari. */
 const SAFARI = "com.apple.safari";
 
 export function browserHint(b: BrowserInfo): string {
@@ -54,7 +54,7 @@ export function browserHint(b: BrowserInfo): string {
 }
 
 function BrowserRow({ b }: { b: BrowserInfo }) {
-  // Each browser says itself: green connected, red not (2026-11-20). Private windows off shows in the hint.
+  // Each browser says itself: green connected, red not. Private windows off shows in the hint.
   // Safari can't connect, so it reads as unsupported (a ring) until a seal holds it (red).
   const safari = b.exe === SAFARI;
   const tone: ConnectionTone = b.connected && !b.missing ? "ok" : safari && !b.missing ? "off" : "attention";
@@ -136,7 +136,7 @@ export function BrowsersSection({ titled = false }: { titled?: boolean } = {}) {
 
   return (
     <Section title="Browser Extension" titled={titled}>
-      {/* What it is and where to read more, in place of a status line (2026-11-20): each
+      {/* What it is and where to read more, in place of a status line: each
           browser below carries its own green or red dot. */}
       <ExtensionIntro open={open} onToggle={anyConnected ? toggle : undefined} />
       <div ref={rows}>

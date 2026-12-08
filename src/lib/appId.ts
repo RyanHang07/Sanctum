@@ -1,4 +1,4 @@
-// What names an app (Mac support, Slice 1, 2026-12-07). Mirrors src-tauri/src/appid.rs:
+// What names an app. Mirrors src-tauri/src/appid.rs:
 // Windows names an app by its lowercase exe name, a Mac by its lowercase bundle id, both are
 // valid everywhere (they sync), and the catalog links an app's names on the two.
 

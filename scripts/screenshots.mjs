@@ -181,7 +181,7 @@ try {
   await sleep(500);
   await shot(page, "notes");
 
-  // The journal (v0.2): set up with evening prompts, today's page written.
+  // The journal: set up with evening prompts, today's page written.
   await page.evaluate(async () => {
     const { native } = window.__m;
     await native.setSetting("journal_setup", JSON.stringify({ done: true, prompts: ["refl-well", "focus-tempted"], perDay: 0 }));

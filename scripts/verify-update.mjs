@@ -1,4 +1,4 @@
-// Checks a release the way an installed copy of Sanctum will use it (2026-11-24): latest.json
+// Checks a release the way an installed copy of Sanctum will use it: latest.json
 // names this version, every installer link downloads an installer when asked the way the
 // updater asks (Accept: application/octet-stream, as GitHub API asset links need since
 // tauri-action v1), and each signature verifies against the updater key in tauri.conf.json.

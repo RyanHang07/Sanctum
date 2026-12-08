@@ -7,7 +7,7 @@ export interface SiteRule {
 
 export interface Rules {
   sealed: boolean;
-  /** Pause mode (v0.3.1): not sealed, but flagged sites ask first. */
+  /** Pause mode: not sealed, but flagged sites ask first. */
   pause?: boolean;
   /** A seal (not quiet hours or a break): the sealed page can park a thought. */
   session?: boolean;

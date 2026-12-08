@@ -1,4 +1,4 @@
-// A custom app from the other OS (Mac support, Slice 1, 2026-12-07). Distractions and launch
+// A custom app from the other OS. Distractions and launch
 // rules sync, so a list can hold an app this device can't run: its row says where it lives.
 
 import { appOnOs, osOfApp } from "./appId";

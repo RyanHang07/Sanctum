@@ -11,11 +11,11 @@ const mockImages = new Map<number, string>();
 let mockImageId = 1;
 export const mockNoteImageUrl = (id: number) => mockImages.get(id) ?? null;
 
-// Notes in their own window, in the preview (2026-11-20). The app opens a Tauri window; here a
+// Notes in their own window, in the preview. The app opens a Tauri window; here a
 // pop-up opens on the same page at #/note/<id>. The mock backend lives per page, so the pop-up
 // has its own mock data: it starts with a copy of the note (handed over in localStorage). Each
 // save, pin and delete is relayed to the other windows over a BroadcastChannel, which apply it
-// to their copy and send sanctum://notes, as the app does between its windows (2026-11-20).
+// to their copy and send sanctum://notes, as the app does between its windows.
 /** id -> the pop-up, or null in tests (jsdom opens no windows). */
 const mockNoteWindows = new Map<number, Window | null>();
 let noteWindowPoll: ReturnType<typeof setInterval> | null = null;

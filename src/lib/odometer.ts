@@ -1,4 +1,4 @@
-// The odometer's plan (motion spec §1.5), kept pure so it can be tested without a DOM.
+// The odometer's plan, kept pure so it can be tested without a DOM.
 //
 // Each digit of the formatted figure ("1h 18m") is a column holding an 11-cell strip. Counting
 // up, cell i shows digit i and cell 10 repeats 0, so 9 → 0 turns forward into cell 10 and then

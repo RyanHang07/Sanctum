@@ -4,13 +4,13 @@ import { weekStart, todayKey } from "../lib/planner";
 import type { Recap } from "../lib/types";
 import { useStore } from "./store";
 
-// The weekly recap (decided 2026-10-29): once a week, the first time you open Sanctum
+// The weekly recap: once a week, the first time you open Sanctum
 // (Monday or later), last week in a few lines. Never a system notification; closing it (or
-// opening Stats from it) means it's seen until next week. Off by default (decided 2026-11-16):
+// opening Stats from it) means it's seen until next week. Off by default:
 // Setup › Goals › "Weekly recap" turns it on. With it off, the week is still marked seen and
 // the partner's weekly summary still goes out; only the dialog stays away. Shown as a centered
-// dialog like the check-in (2026-11-16): one line of figures over the week as a strip (layout C,
-// 2026-11-17), and one optional line.
+// dialog like the check-in: one line of figures over the week as a strip,
+// and one optional line.
 
 const SEEN = "recap_seen_week";
 /** "1" shows the weekly recap dialog; anything else (unset included) keeps it off. */

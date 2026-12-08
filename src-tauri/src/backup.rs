@@ -178,7 +178,7 @@ pub(crate) fn info(path: &Path) -> Option<FileInfo> {
     })
 }
 
-/// A read-only connection of its own for exports and backups (2026-11-17). They used to hold the
+/// A read-only connection of its own for exports and backups. They used to hold the
 /// app's connection, and its lock, through VACUUM INTO and the file writes, which stalled the
 /// engine tick and every command behind it. In WAL mode this reads one consistent snapshot
 /// while the app keeps writing.
@@ -250,7 +250,7 @@ pub fn backup_list(app: AppHandle) -> Result<Vec<FileInfo>, String> {
     Ok(list)
 }
 
-/// Safety copies of each kind kept (2026-11-17, the user's call): "Backups before updates" and
+/// Safety copies of each kind kept: "Backups before updates" and
 /// the "before restore" snapshots used to pile up forever.
 pub const KEEP: usize = 3;
 
@@ -300,10 +300,10 @@ fn is_link(m: &std::fs::Metadata) -> bool {
     m.file_type().is_symlink()
 }
 
-/// Settings that describe this device's standing, not its data (2026-11-17): Start over and Restore
+/// Settings that describe this device's standing, not its data: Start over and Restore
 /// keep them, so an older backup can't forget the partner link or give back today's emergency
 /// unlock.
-/// This device's sync device id is one of them (2026-12-01): a backup doesn't make this a new device.
+/// This device's sync device id is one of them: a backup doesn't make this a new device.
 pub(crate) const CARRIED: &[&str] = &[crate::cloud::K_PARTNER_LINKED, crate::cloud::K_PARTNER_NAME, "emergency_used_at", "emergency_used_uptime", crate::sync::K_DEVICE];
 
 pub(crate) fn carried_settings(conn: &rusqlite::Connection) -> Vec<(&'static str, String)> {
@@ -340,7 +340,7 @@ pub async fn backup_restore(app: AppHandle, path: String) -> Result<(), String> 
         }
         check_backup(&source)?;
         let shared = app.state::<Shared>();
-        // Held for the whole restore (2026-11-17), so no seal starts part way.
+        // Held for the whole restore, so no seal starts part way.
         let _claim = shared.engine.begin_start().map_err(|_| "Restoring waits until the seal ends.".to_string())?;
         if shared.sealed() {
             return Err("Restoring waits until the seal ends.".into());

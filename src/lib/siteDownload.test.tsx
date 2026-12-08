@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { platformOf } from "../../partner/src/site/platform";
 import { macAsset } from "../../partner/src/site/releases";
 
-// The site's downloads (2026-12-06): the home page suggests the download for the visitor's
+// The site's downloads: the home page suggests the download for the visitor's
 // device, the Mac build stays "in testing" until a release carries its .dmg, /download shows
 // both with the visitor's marked, and the top bar's Download goes there.
 

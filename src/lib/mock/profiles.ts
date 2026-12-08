@@ -17,7 +17,7 @@ const SAMPLE_APPS: InstalledApp[] = [
   { name: "Visual Studio Code", exe: "code.exe", launch: "C:\\Mock\\Visual Studio Code.lnk", running: true },
   { name: "Zoom", exe: "zoom.exe", launch: "C:\\Mock\\Zoom.lnk", running: false },
 ];
-/** A Mac lists bundle ids (Slice 7's app picker in Activity). */
+/** A Mac lists bundle ids (the app picker in Activity). */
 const MAC_SAMPLE_APPS: InstalledApp[] = [
   { name: "Discord", exe: "com.hnc.discord", launch: "/Applications/Discord.app", running: true },
   { name: "Obsidian", exe: "md.obsidian", launch: "/Applications/Obsidian.app", running: false },

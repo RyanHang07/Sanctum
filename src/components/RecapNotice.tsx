@@ -25,7 +25,7 @@ const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 const WEEKDAY = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
 
 /**
- * The week at a glance (layout C, 2026-11-17): a bar per day, its height that day's focus. Kept
+ * The week at a glance: a bar per day, its height that day's focus. Kept
  * days fill in the accent, other days in the quiet line color, rest days are a dashed slot. The
  * best day's letter is in the second color. The bars grow up in turn once the dialog is in.
  */

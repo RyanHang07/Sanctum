@@ -1,4 +1,4 @@
--- Milestone 3: session engine + app blocking.
+-- Session engine + app blocking.
 -- A running session has ended_at = NULL. last_seen_at is written every 10s so a restart can tell
 -- how long Sanctum was down; gap_ms accumulates that downtime. broken_at is set when a gap
 -- exceeds 60s: the seal resumes, but the session can no longer finish as completed.
@@ -9,7 +9,7 @@ ALTER TABLE sessions ADD COLUMN gap_ms INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE sessions ADD COLUMN broken_at INTEGER;
 ALTER TABLE sessions ADD COLUMN attempts_blocked INTEGER NOT NULL DEFAULT 0;
 
--- One row per blocked launch (grouped per app per tick), for the intercept count and stats (M5).
+-- One row per blocked launch (grouped per app per tick), for the intercept count and stats.
 CREATE TABLE blocked_attempts (
   id         INTEGER PRIMARY KEY,
   session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,

@@ -41,7 +41,7 @@ pub fn plan(rules: &[Rule], running: &HashSet<String>, resolve: impl FnMut(&Rule
 
 /// Decides what to do for each launch rule on `os`. `running` holds its lowercase app ids;
 /// `resolve` finds a launch target for an app rule (saved path, else the app scan), asked with
-/// the app's id on `os`. Profiles sync (Slice 1, 2026-12-07): a catalog app named by the other
+/// the app's id on `os`. Profiles sync: a catalog app named by the other
 /// OS's id opens under this one's, and a custom app from the other OS is left out, not missing.
 pub fn plan_for(os: Os, rules: &[Rule], running: &HashSet<String>, mut resolve: impl FnMut(&Rule) -> Option<String>) -> Vec<Step> {
     rules
@@ -110,7 +110,7 @@ mod tests {
         );
     }
 
-    // Mac support, Slice 1 (2026-12-07): profiles sync, so a profile made on Windows opens on a
+    // Profiles sync, so a profile made on Windows opens on a
     // Mac and the other way round.
     #[test]
     fn a_catalog_app_opens_under_this_oss_name() {

@@ -7,7 +7,7 @@
 //!   blocked in every browser, with or without the extension. Links and keywords stay with the
 //!   extension, and so do sites with Allow pages (the hosts file can't open one page).
 //! - relaunches Sanctum into your session if its process is gone. The seal resumes and the
-//!   restart is logged as a tamper event; it doesn't break the seal (decided 2026-09-30).
+//!   restart is logged as a tamper event; it doesn't break the seal.
 //! - when you've turned it on (off by default), closes sealed apps you started as
 //!   administrator. Sanctum itself can't close those; the guard runs as SYSTEM and can. They
 //!   close without a chance to save.
@@ -55,7 +55,7 @@ pub fn hosts_domains(conn: &Connection) -> rusqlite::Result<Vec<String>> {
 }
 
 /// The hosts block this tick should hold. A failed read is an Err, never "no block"
-/// (2026-11-17: it used to read as no sites and took the block out mid-seal); the caller leaves
+/// (it used to read as no sites and took the block out mid-seal); the caller leaves
 /// the hosts file as it is and tries again next tick.
 pub fn seal_block(conn: &Connection, sealed: bool) -> rusqlite::Result<Option<String>> {
     if !sealed {
@@ -80,7 +80,7 @@ pub fn close_elevated_on(conn: &Connection) -> bool {
 }
 
 /// How long past its planned end (plus idle) an unended session still counts as sealed. The app
-/// ends sessions itself; this only covers it being slow or gone (2026-11-17).
+/// ends sessions itself; this only covers it being slow or gone.
 pub const GRACE_MS: i64 = 15 * 60_000;
 
 /// The newest session with no end, with what the guard needs to know when it should be over.
@@ -98,7 +98,7 @@ pub struct OpenSession {
 }
 
 impl OpenSession {
-    /// When the guard stops treating this session as sealed (2026-11-17: an unended row used to
+    /// When the guard stops treating this session as sealed (an unended row used to
     /// hold the seal, the hosts block, and the relaunches forever).
     pub fn holds_until(&self) -> i64 {
         let seen = self.last_seen_at.unwrap_or(self.started_at);
@@ -137,7 +137,7 @@ pub fn sealed(conn: &Connection, now: i64) -> rusqlite::Result<Option<i64>> {
 }
 
 /// The guard's clock for one seal: wall time, but never ahead of the monotonic clock since the
-/// guard first saw that seal, so setting the clock forward can't end it early (2026-11-17).
+/// guard first saw that seal, so setting the clock forward can't end it early.
 pub struct SealClock {
     session: i64,
     wall: i64,
@@ -158,7 +158,7 @@ impl SealClock {
 
 /// Relaunches within one seal. After this many in a row without Sanctum ever showing up running,
 /// the guard stops until the next seal, so a Sanctum that can't start isn't relaunched all seal
-/// long (2026-11-17). The 5-in-10-minutes Backoff still applies on top.
+/// long. The 5-in-10-minutes Backoff still applies on top.
 pub const MAX_UNSEEN_RELAUNCHES: u32 = 5;
 
 #[derive(Default)]
@@ -206,7 +206,7 @@ pub fn block_for(domains: &[String]) -> Option<String> {
     Some(lines.join("\r\n"))
 }
 
-/// The hosts file with our block swapped in (or taken out). Works on bytes (2026-11-17): every
+/// The hosts file with our block swapped in (or taken out). Works on bytes: every
 /// line outside the block is kept byte for byte, so a file that isn't UTF-8 or uses LF endings
 /// comes back as it was. Our block goes at the end after one blank line, in the file's own line
 /// endings; taking it out also takes that blank line, so in then out restores the original.
@@ -215,7 +215,7 @@ pub fn with_block(hosts: &[u8], block: Option<&str>) -> Vec<u8> {
     let lines: Vec<&[u8]> = hosts.split_inclusive(|&b| b == b'\n').collect();
     let mut out: Vec<u8> = Vec::with_capacity(hosts.len() + 512);
     // A BEGIN waiting for its END: the blank line taken from before it, and its lines so far.
-    // One that never meets its END isn't our block (2026-11-17: everything after it used to be
+    // One that never meets its END isn't our block (everything after it used to be
     // dropped); its lines go back as they were.
     let mut open: Option<(&[u8], Vec<&[u8]>)> = None;
     let put_back = |out: &mut Vec<u8>, (blank, held): (&[u8], Vec<&[u8]>)| {
@@ -274,7 +274,7 @@ fn trim(line: &[u8]) -> &[u8] {
 }
 
 /// One pass over the hosts file: read it, swap the block, write it only if it changed. A failed
-/// read writes nothing (2026-11-17: it used to read as empty and write back only our block,
+/// read writes nothing (it used to read as empty and write back only our block,
 /// wiping the user's entries). A missing file has nothing to lose and reads as empty.
 pub fn apply_hosts(
     read: impl FnOnce() -> std::io::Result<Vec<u8>>,
@@ -344,7 +344,7 @@ pub fn blocked_in(hosts: &str) -> usize {
     n
 }
 
-/// How long the database may stay unreadable before the guard takes its block out (2026-11-17).
+/// How long the database may stay unreadable before the guard takes its block out.
 /// A migration this guard doesn't know, or Sanctum removed with the guard left behind, used to
 /// keep a block written mid-seal in the hosts file for good.
 pub const UNREADABLE_FOR: Duration = Duration::from_secs(600);
@@ -377,7 +377,7 @@ pub enum HostsNote {
 }
 
 /// A failed hosts write goes to last-error.txt once, not every tick, and comes out once a write
-/// works again (2026-11-17: failures used to vanish).
+/// works again (failures used to vanish).
 #[derive(Default)]
 pub struct HostsErrors {
     last: Option<String>,
@@ -400,7 +400,7 @@ impl HostsErrors {
     }
 }
 
-/// The guard's version, written beside its exe at install (2026-11-17).
+/// The guard's version, written beside its exe at install.
 const VERSION_FILE: &str = "version.txt";
 
 /// The installed guard is from another Sanctum. Its exe is a copy taken at install and nothing
@@ -450,7 +450,7 @@ fn guard_dir() -> PathBuf {
     data_dir().join("guard")
 }
 
-/// The guard's folders (2026-11-17): SYSTEM and Administrators write, Users only read and run,
+/// The guard's folders: SYSTEM and Administrators write, Users only read and run,
 /// nothing inherited. %ProgramData% lets any user create files, so an inherited ACL let a
 /// standard user plant a DLL or a pre-made sanctum-guard.exe that then ran as SYSTEM.
 pub const GUARD_SDDL: &str = "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)";
@@ -513,7 +513,7 @@ fn secure_guard_dir() -> Result<PathBuf, String> {
 }
 
 /// System32's own copy of a tool: the guard runs as SYSTEM, so never a bare name the search
-/// path resolves (2026-11-17).
+/// path resolves.
 #[cfg(windows)]
 fn system_exe(name: &str) -> PathBuf {
     use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
@@ -671,7 +671,7 @@ fn install(a: &Args) -> Result<(), String> {
     if let Some(s) = &existing {
         stop_and_wait(s);
     }
-    // Deleted and made again with its own ACL (2026-11-17), then the exe goes in under a temp
+    // Deleted and made again with its own ACL, then the exe goes in under a temp
     // name and is moved into place, so nothing made there beforehand survives.
     let dir = secure_guard_dir()?;
     let exe = dir.join("sanctum-guard.exe");
@@ -807,7 +807,7 @@ mod service {
     /// The connection, the running seal, and the hosts block it needs; None when a read fails
     /// (missing tables, a schema this guard doesn't know, a locked file).
     fn read_seal(db: &Path, clock: &mut Option<SealClock>) -> Option<(Connection, Option<i64>, Option<String>)> {
-        // Opened per tick and closed before the wait (2026-11-17): a connection held between
+        // Opened per tick and closed before the wait: a connection held between
         // ticks kept the database files open, so Start over and Restore couldn't replace them.
         let c = open_db(db).ok()?;
         let session = open_session(&c).ok()?.and_then(|o| {
@@ -974,7 +974,7 @@ pub struct GuardStatus {
     /// Times the guard brought Sanctum back mid-seal, and the last one (ms).
     pub restarts: i64,
     pub last_restart_at: Option<i64>,
-    /// Installed from another version of Sanctum (2026-11-17). Installing again (one admin
+    /// Installed from another version of Sanctum. Installing again (one admin
     /// prompt) puts this version's guard in place; Sanctum never prompts for it on its own.
     pub outdated: bool,
     /// What the guard last couldn't do (update the hosts file, or an install), if anything.
@@ -1033,7 +1033,7 @@ pub fn status(conn: &Connection) -> GuardStatus {
 }
 
 /// Logs that the guard had to bring Sanctum back (called at startup with RESTART_ARG).
-/// The resume's boot clock applies (2026-11-17): a clock set forward before the kill can't make
+/// The resume's boot clock applies: a clock set forward before the kill can't make
 /// the seal look over and the restart go unlogged.
 pub fn log_restart(conn: &Connection, now: i64, uptime: u64) -> rusqlite::Result<()> {
     let (now, _) = crate::session::boot_clock(conn, now, uptime);

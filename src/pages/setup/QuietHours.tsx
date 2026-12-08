@@ -12,9 +12,9 @@ import { osCopy } from "../../lib/platformCopy";
 import { useStore } from "../../state/store";
 import type { QuietConfig } from "../../lib/types";
 
-// Setup › Distractions › Quiet hours (decided 2026-09-30): the Distractions list blocked on a
+// Setup › Distractions › Quiet hours: the Distractions list blocked on a
 // schedule, outside focus sessions. Soft: a 15-minute pause with a reason, and streaks don't move.
-// A row of When it blocks (decided 2026-11-16): a summary until you open it.
+// A row of When it blocks: a summary until you open it.
 
 const selectClass =
   "h-control w-full cursor-pointer appearance-none rounded-control border border-line-input bg-raised pl-[10px] pr-7 text-body text-text transition-colors duration-ui ease-ui hover:border-check-line focus-visible:border-sealed disabled:cursor-not-allowed disabled:opacity-50";

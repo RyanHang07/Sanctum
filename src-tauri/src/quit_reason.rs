@@ -1,4 +1,4 @@
-//! Why the OS is asking Sanctum to quit (Mac support, Slice 0, 2026-12-06). A Mac sends the same
+//! Why the OS is asking Sanctum to quit. A Mac sends the same
 //! quit Apple event for Dock › Quit as for logging out, restarting and shutting down; the event's
 //! reason ('why?') tells them apart. A seal refuses the first, never the others: refusing a log
 //! out leaves "Sanctum interrupted log out" on screen.

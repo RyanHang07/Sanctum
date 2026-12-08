@@ -1,4 +1,4 @@
-//! Stats in depth (decided 2026-10-29): the Sessions, Activity, and Day tabs, and the
+//! Stats in depth: the Sessions, Activity, and Day tabs, and the
 //! weekly recap. Sessions are kept for good; raw activity only for its retention window (30
 //! days by default), so Activity and Day reach back that far.
 //!
@@ -46,7 +46,7 @@ pub struct SessionRow {
     pub left_off: Option<String>,
 }
 
-// The stored count, not a COUNT of blocked_attempts: those rows go after 90 days (2026-11-17), the
+// The stored count, not a COUNT of blocked_attempts: those rows go after 90 days, the
 // session's own total stays.
 const SESSION_COLS: &str = "s.id, s.profile_id, COALESCE(NULLIF(s.profile_name, ''), p.name, 'Focus'), s.started_at, s.ended_at, s.planned_minutes,
      MAX(0, MIN(s.planned_minutes * 60000, s.ended_at - s.started_at - s.idle_ms) - s.gap_ms), s.idle_ms, COALESCE(s.outcome, 'completed'),
@@ -139,7 +139,7 @@ pub fn session_detail(conn: &Connection, id: i64) -> rusqlite::Result<Option<Ses
                 "clock" => "The clock changed",
                 "guard" => "Protection stopped",
                 "extension" => "A browser ran without the extension",
-                "shutdown" => "The PC went off",
+                "shutdown" => "This device went off",
                 _ => "Sanctum was closed",
             };
             Ok(Moment { at: r.get(0)?, what: what.into() })
@@ -270,7 +270,7 @@ pub fn reclassify(conn: &mut Connection, kind: &str, pattern: &str, category: &s
     }
     let pattern = match kind {
         "exe" => {
-            // An exe name or a Mac bundle id, as classify::add takes (Slice 1).
+            // An exe name or a Mac bundle id, as classify::add takes.
             crate::appid::normalize(pattern).ok_or_else(|| format!("{} is not an app name.", pattern.trim().to_lowercase()))?
         }
         "domain" => crate::profiles::normalize_domain(pattern).ok_or_else(|| format!("{} is not a site.", pattern.trim()))?,
@@ -425,7 +425,7 @@ pub struct Recap {
     pub best_day_min: i64,
     pub most_tempting: Option<String>,
     pub sessions: i64,
-    /// The week's seven days, Monday first, for the recap's week strip (2026-11-17).
+    /// The week's seven days, Monday first, for the recap's week strip.
     pub daily: Vec<stats::DayStat>,
 }
 
@@ -592,7 +592,7 @@ mod tests {
         let a = session(&conn, deep, at(d, 9, 0), 60, "completed");
         let b = session(&conn, study, at(d, 14, 0), 45, "broken");
         conn.execute("INSERT INTO blocked_attempts (session_id, ts, exe, kind) VALUES (?1, ?2, 'discord.exe', 'app'), (?1, ?2, 'discord.exe', 'app')", params![a, at(d, 9, 5)]).unwrap();
-        // record_attempt keeps the session's own count too; the list reads that (2026-11-17).
+        // record_attempt keeps the session's own count too; the list reads that.
         conn.execute("UPDATE sessions SET attempts_blocked = 2 WHERE id = ?1", [a]).unwrap();
         conn.execute("INSERT INTO tamper_events (session_id, ts, kind) VALUES (?1, ?2, 'clock')", params![b, at(d, 14, 10)]).unwrap();
 

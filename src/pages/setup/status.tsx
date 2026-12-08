@@ -9,7 +9,7 @@ import { useMotion } from "../../lib/useMotion";
 export type ConnectionTone = "ok" | "attention" | "off";
 
 /**
- * Working is green (ok), needing something is red (danger), both 2026-11-20; off (not set up) is a
+ * Working is green (ok), needing something is red (danger); off (not set up) is a
  * hollow ring. The app's Open state uses the same green.
  */
 export function StatusDot({ tone }: { tone: ConnectionTone }) {

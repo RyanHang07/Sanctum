@@ -1,7 +1,7 @@
 //! App discovery for the picker: Start menu shortcuts a person would launch, Microsoft Store
 //! apps, plus apps with a window open right now (their real exe, which is what sealing
 //! matches on).
-//! A Mac (Slice 4, 2026-12-07) lists the apps in its app folders and the ones running, by
+//! A Mac lists the apps in its app folders and the ones running, by
 //! bundle id, through macapps.rs. Other platforms return nothing.
 
 use crate::blocker;

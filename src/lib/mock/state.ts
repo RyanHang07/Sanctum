@@ -48,7 +48,7 @@ export interface MockState {
     lease?: { syncedBy: string | null; otherAccount: boolean; focusOff: boolean; unchecked: boolean };
   };
   browsers: BrowserStatus;
-  /** The same on a Mac (Slice 5): browsers by bundle id, then Safari, which can't run the extension. */
+  /** The same on a Mac: browsers by bundle id, then Safari, which can't run the extension. */
   macBrowsers: BrowserStatus;
   guard: { installed: boolean; decline: boolean; restarts: number[]; outdated: boolean; lastError: string | null };
   notes: Note[];

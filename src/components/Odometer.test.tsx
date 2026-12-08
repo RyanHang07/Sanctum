@@ -76,7 +76,7 @@ describe("Odometer", () => {
   it("puts its baseline on its digits, and stays where it was inside a line of text", () => {
     // Each window sinks by the 0.15em its bottom edge runs under the glyphs, so a label lined up on
     // the figure sits level with the digits; the whole figure rises by the same amount, so a figure
-    // inside a sentence doesn't move (2026-12-03).
+    // inside a sentence doesn't move.
     const { container } = render(<Odometer text="42m" />);
     const root = container.querySelector("[data-odo]")!;
     expect(root).toHaveClass("align-[-0.05em]");

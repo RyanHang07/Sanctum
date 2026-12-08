@@ -19,10 +19,10 @@ import { DayTab } from "./DayTab";
 import { DAY_NOTE, DayChart, FocusRuler } from "./Ruler";
 
 // Stats: the streak, focus by day against the goal, what tempted you, and where the time went.
-// Tabs (decided 2026-10-29): Overview, then Sessions, Activity, and Day go deeper (SessionsTab,
-// ActivityTab, DayTab). The Ruler direction (ProtoStats.dc.html): Bars are "Focused" in the accent, a
+// Tabs: Overview, then Sessions, Activity, and Day go deeper (SessionsTab,
+// ActivityTab, DayTab). The Ruler direction: Bars are "Focused" in the accent, a
 // kept day carries a second-color mark, the daily goal is a dashed second-color line, and a day's
-// details show in one fixed spot on hover or keyboard focus. No best-day mark (decided).
+// details show in one fixed spot on hover or keyboard focus. No best-day mark.
 
 const RANGES: readonly SegmentOption<StatsRange>[] = [
   { value: "week", label: "Week" },
@@ -41,19 +41,19 @@ function Summary({ o, paused, targetMin }: { o: StatsOverview; paused: PauseSumm
   // This week's target lives here, not on Home: the main screens stay quiet.
   const left = targetMin === null ? null : o.focusMin >= targetMin ? "Target met." : `${minutes(targetMin - o.focusMin)} to go.`;
   const note = targetMin === null ? "focused" : `focused of ${minutes(targetMin)}. ${left}`;
-  // A narrow tile keeps what's left; the ruler under it already marks the target (2026-12-01).
+  // A narrow tile keeps what's left; the ruler under it already marks the target.
   const shortNote = left ?? note;
   return (
     <div
       data-testid="stats-summary"
       className="grid shrink-0 overflow-hidden rounded-panel border border-line bg-panel"
-      // A tile is never narrower than its figure (2026-11-24: "5 of 30" ran into the next tile).
+      // A tile is never narrower than its figure ("5 of 30" ran into the next tile).
       // The focused tile may narrow to its figure: its note and ruler are size-contained, so they
-      // never widen it, and the summary never clips it (2026-12-03).
+      // never widen it, and the summary never clips it.
       style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(min-content, 1fr)) minmax(min-content, 2fr)` }}
     >
       {cells.map(([v, k], i) => (
-        <div key={k} data-stat={k} // Figures hang from the tile's top edge, so they share one line when a label wraps (2026-12-01).
+        <div key={k} data-stat={k} // Figures hang from the tile's top edge, so they share one line when a label wraps.
           className={`flex min-w-[96px] flex-col justify-start gap-[6px] px-[18px] py-4 ${i ? "border-l border-line" : ""}`}>
           <span data-testid="stat-value" className="flex h-6 items-center whitespace-nowrap font-mono text-[24px] font-medium leading-none tracking-[-0.02em]">
             <Odometer text={v} />
@@ -62,8 +62,8 @@ function Summary({ o, paused, targetMin }: { o: StatsOverview; paused: PauseSumm
         </div>
       ))}
       <div data-stat="Focused" className="flex min-w-0 flex-col gap-2 border-l border-line px-[18px] py-4">
-        {/* Narrow, the figure and what's left share one line and the ruler takes its own below (2026-12-03). */}
-        {/* The note sits on the figure's baseline at every width (2026-12-03): the Odometer's
+        {/* Narrow, the figure and what's left share one line and the ruler takes its own below. */}
+        {/* The note sits on the figure's baseline at every width: the Odometer's
             baseline is its digits' own. */}
         <div data-testid="focus-head" className="flex items-baseline gap-2">
           <span data-testid="focus-value" className="flex h-6 shrink-0 items-center whitespace-nowrap font-mono text-[24px] font-medium leading-none tracking-[-0.02em]">
@@ -136,7 +136,7 @@ function Heatmap({
           const quiet = d.status === "future" || d.status === "none";
           const note = d.status === "kept" ? null : DAY_NOTE[d.status];
           // On a kept day's fill, its step's own text color: dark on a light fill, light on a dark
-          // one, so the number and time read in every theme (2026-11-24).
+          // one, so the number and time read in every theme.
           const ink = d.status === "kept" ? HEAT_INK[shade(d.focusMin, o.goalMin)] : quiet ? "text-muted" : "text-text";
           return (
             <button
@@ -291,7 +291,7 @@ export function StatsPage() {
         <h1 className="page-title m-0 whitespace-nowrap">Stats</h1>
         <Segmented label="Stats" options={TABS} value={tab} onChange={setTab} panels="stats" />
       </div>
-      {/* The tab's panel swaps in place: no fade or rise (motion spec §8). */}
+      {/* The tab's panel swaps in place: no fade or rise. */}
       <TabPanel key={tab} base="stats" value={tab} className="@container flex min-h-0 grow flex-col gap-4">
         {tab === "overview" ? <Overview onOpenDay={openDay} /> : null}
         {tab === "sessions" ? <SessionsTab onOpenDay={openDay} /> : null}
@@ -384,7 +384,7 @@ function Overview({ onOpenDay }: { onOpenDay: (key: string) => void }) {
       {o ? (
         <>
           <Summary o={o} paused={paused} targetMin={range === "week" && target?.week === from ? target.targetMin : null} />
-          {/* A narrow page stacks the chart over the panels and scrolls; a wide one sets them side by side (2026-12-01). */}
+          {/* A narrow page stacks the chart over the panels and scrolls; a wide one sets them side by side. */}
           <div
             data-testid="stats-body"
             className="flex min-h-0 grow flex-col gap-4 overflow-y-auto @[720px]:grid @[720px]:grid-cols-[minmax(0,1fr)_280px] @[720px]:overflow-visible"

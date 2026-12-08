@@ -1,4 +1,4 @@
-/* The site (v0.2; flat since the v0.4 redesign): home, docs, changelog, legal, and the partner
+/* The site (flat since the v0.4 redesign): home, docs, changelog, legal, and the partner
    pages in one frame. Dark is the app's own palette (design/tokens.css); light is Sanctum Light's
    (src/theme/themes.ts), so the site's light and dark are the app's. A link from the app paints
    the person's own theme over both (site/theme.ts). The theme's plain page color everywhere: no
@@ -517,7 +517,7 @@ a.more:hover {
   max-width: 440px;
 }
 
-/* The downloads page (2026-12-06): a card per platform, this device's marked and first. */
+/* The downloads page: a card per platform, this device's marked and first. */
 .downloads {
   max-width: 860px;
   margin: 0 auto;
@@ -697,7 +697,7 @@ a.more:hover {
   font-weight: 500;
 }
 
-/* The GitHub star button beside Download (2026-11-18): ghost, with the count after a hairline. */
+/* The GitHub star button beside Download: ghost, with the count after a hairline. */
 .site-stars {
   gap: 6px;
 }

@@ -1,4 +1,4 @@
-//! Windows Do Not Disturb while sealed (decided 2026-09-30). Windows has no public API for
+//! Windows Do Not Disturb while sealed. Windows has no public API for
 //! it, so this flips the same internal switch the Action Center uses: the WNF state
 //! WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED (0 off, 1 priority only, 2 alarms only). It can
 //! stop working after a Windows update; every failure is silent and Setup shows the status.
@@ -114,8 +114,8 @@ pub fn on_seal(app: &AppHandle, sealed: bool) {
     hold(app, sealed, enabled(app));
 }
 
-/// Requests to change Do not disturb, applied one at a time with the last one winning
-/// (2026-11-17). Each used to get a thread of its own, so a seal started and ended quickly could
+/// Requests to change Do not disturb, applied one at a time with the last one winning.
+/// Each used to get a thread of its own, so a seal started and ended quickly could
 /// run "off" before "on" and leave it on.
 pub struct Latest {
     seq: AtomicU64,

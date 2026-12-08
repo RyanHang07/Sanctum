@@ -1,4 +1,4 @@
-// Open-source notices (v0.3): every library the app and the site ship, with its version and
+// Open-source notices: every library the app and the site ship, with its version and
 // license, for the site's /legal page. Read from what's installed (npm) and locked (Cargo), so
 // it matches the build. Run after changing dependencies: npm run notices
 import { execFileSync } from "node:child_process";

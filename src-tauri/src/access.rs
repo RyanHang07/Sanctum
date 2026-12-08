@@ -1,4 +1,4 @@
-//! Accessibility on a Mac (Mac support, Slice 3, 2026-12-07): whether Sanctum may read window
+//! Accessibility on a Mac: whether Sanctum may read window
 //! titles and minimize single windows, and the one-time notice when an update took it away
 //! (unsigned builds get a new identity, so macOS forgets the switch).
 //!

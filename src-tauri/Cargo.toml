@@ -34,7 +34,7 @@ base64 = "0.23"
 image = { version = "0.25", default-features = false, features = ["png"] }
 chacha20poly1305 = "0.10"
 spake2 = "0.4"
-# X25519 for handing a new vault key to each PC that stays when one is removed (phase 3).
+# X25519 for handing a new vault key to each device that stays when one is removed.
 curve25519-dalek = "4.1"
 hkdf = "0.12"
 zeroize = "1"
@@ -73,10 +73,10 @@ objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventManager", "NSAppleEventDescriptor", "NSBundle", "NSString", "NSArray", "NSEnumerator", "NSDictionary", "NSFileManager", "NSValue", "NSGeometry", "NSURL", "NSData"] }
 # The front app, running apps, hiding and activating them (macapps.rs).
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSWorkspace", "NSRunningApplication", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphicsContext", "objc2-core-graphics"] }
-# Touch ID or the Mac password for the journal lock (Slice 6).
+# Touch ID or the Mac password for the journal lock.
 objc2-local-authentication = { version = "0.3", default-features = false, features = ["std", "LAContext", "block2"] }
 block2 = "0.6"
-# Start at login as a Login Item (Slice 7).
+# Start at login as a Login Item.
 objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

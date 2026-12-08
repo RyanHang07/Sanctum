@@ -44,7 +44,7 @@ pub const BROWSERS: &[(&str, &str, &str)] = &[
     ("Brave", "brave.exe", "BraveSoftware\\Brave-Browser"),
 ];
 
-/// Chromium browsers on a Mac (Slice 5, 2026-12-07): name, bundle id, and the folder under
+/// Chromium browsers on a Mac: name, bundle id, and the folder under
 /// ~/Library/Application Support where each reads its NativeMessagingHosts. Comet's folder and
 /// Arc's are unverified on hardware.
 pub const MAC_BROWSERS: &[(&str, &str, &str)] = &[
@@ -57,7 +57,7 @@ pub const MAC_BROWSERS: &[(&str, &str, &str)] = &[
 ];
 
 /// Safari can't run the extension until a signed build ships a Safari Web Extension, so a seal
-/// that needs the extension holds it (decided 2026-12-07).
+/// that needs the extension holds it.
 pub const SAFARI: &str = "com.apple.safari";
 
 /// The browsers Sanctum registers with on `os`: name, app id, and where its host goes (registry
@@ -216,7 +216,7 @@ fn reload_stale(inner: &mut Inner, sealed: bool) {
     });
 }
 
-/// How long one line to a bridge may take (2026-11-17). Sends happen under `inner`, and the
+/// How long one line to a bridge may take. Sends happen under `inner`, and the
 /// engine tick waits on that lock, so a stalled bridge must fail fast and be dropped.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -327,7 +327,7 @@ pub fn start(app: &AppHandle, app_data: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Connections still owing their auth line, at most this many at once (2026-11-17). Any local
+/// Connections still owing their auth line, at most this many at once. Any local
 /// process can connect, and each used to hold a thread for up to 10 s before saying anything.
 const MAX_HANDSHAKES: usize = 8;
 /// How long the bridge has to send its auth line; it sends it right after connecting.
@@ -543,7 +543,7 @@ pub fn register(app_data: &Path) -> std::io::Result<()> {
     let dir = app_data.join("bridge");
     std::fs::create_dir_all(&dir)?;
     let current = std::env::current_exe()?;
-    // A Mac doesn't lock a running binary, so the host is the one inside the .app (Slice 5).
+    // A Mac doesn't lock a running binary, so the host is the one inside the .app.
     let exe = if cfg!(target_os = "macos") { current.clone() } else { dir.join(BRIDGE_EXE) };
     let stale = match (std::fs::metadata(&current), std::fs::metadata(&exe)) {
         (Ok(a), Ok(b)) => a.len() != b.len() || a.modified().ok() > b.modified().ok(),
@@ -600,7 +600,7 @@ mod reg {
     }
 }
 
-/// A Mac (Slice 5): `key` is the browser's support folder; a folder means it has run here.
+/// A Mac: `key` is the browser's support folder; a folder means it has run here.
 #[cfg(target_os = "macos")]
 mod reg {
     use std::path::{Path, PathBuf};
@@ -669,7 +669,7 @@ fn extension_dir(app: &AppHandle) -> PathBuf {
     } else {
         app.path().resource_dir().map(|r| r.join("extension")).unwrap_or_default()
     };
-    // On a Mac the bundled copy is inside the .app, out of the folder picker's reach (Slice 5).
+    // On a Mac the bundled copy is inside the .app, out of the folder picker's reach.
     let dir = match app.path().app_data_dir() {
         Ok(data) if cfg!(target_os = "macos") && !cfg!(debug_assertions) => {
             let out = data.join("extension");

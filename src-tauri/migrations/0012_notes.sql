@@ -1,4 +1,4 @@
--- Free-form notes (decided 2026-09-30): titled plain text, pinned to the top or not. Local only.
+-- Free-form notes: titled plain text, pinned to the top or not. Local only.
 CREATE TABLE notes (
   id         INTEGER PRIMARY KEY,
   title      TEXT    NOT NULL DEFAULT '',

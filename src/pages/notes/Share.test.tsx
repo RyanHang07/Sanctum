@@ -16,7 +16,7 @@ beforeEach(() => {
   useNotes.setState(initialNotes, true);
 });
 
-describe("share crypto (v0.2)", () => {
+describe("share crypto", () => {
   it("round-trips with the link's key, and nothing else opens it", async () => {
     const key = newShareKey();
     expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -36,7 +36,7 @@ describe("share crypto (v0.2)", () => {
   });
 });
 
-describe("sharing a note (v0.2)", () => {
+describe("sharing a note", () => {
   it("asks you to sign in first", async () => {
     await native.saveNote({ title: "Plan", body: "secret" });
     render(<NotesPage />);

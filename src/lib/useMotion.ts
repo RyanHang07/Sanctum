@@ -2,7 +2,7 @@ import { useRef, useSyncExternalStore, type RefObject } from "react";
 import { gsap, useGSAP } from "./gsap";
 import { useWindowShown } from "./windowShown";
 
-// One hook, two switches (motion spec §1.4): Windows' "reduce motion" and whether the window can
+// One hook, two switches: Windows' "reduce motion" and whether the window can
 // be seen. The global reduced-motion rule in styles.css shortens CSS animations only; GSAP's
 // inline tweens need this.
 

@@ -5,7 +5,7 @@ import { platform } from "../../lib/platform";
  * Setup's side list, in one place for Setup and the command bar, so a section is called one
  * thing everywhere.
  *
- * Regrouped for sync (decided 2026-12-01): My Account at the top with no group header,
+ * Regrouped for sync: My Account at the top with no group header,
  * holding sign-in, sync, the calendar and your data; App Guard and Browser Extension become
  * Blocking; Sounds joins Appearance; Do not disturb joins Behavior; the Tomorrow options join
  * Goals.
@@ -27,7 +27,7 @@ export const SETUP_TABS: Tab[] = [
   { id: "behaviour", group: "App", label: "Behavior", blurb: "How Sanctum starts, closes and stays quiet." },
 ];
 
-/** The line under a tab's name. A Mac has no App Guard until signing (decided 2026-12-06), so
+/** The line under a tab's name. A Mac has no App Guard until signing, so
  *  Blocking holds the extension alone there. */
 export function blurbOf(t: Tab): string {
   return t.id === "protection" && platform() === "mac" ? "The browser extension." : t.blurb;

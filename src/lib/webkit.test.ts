@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import config from "../../vite.config";
 
-// Mac support (2026-12-07): on a Mac the UI runs in WKWebView, Safari's engine (macOS 13+, so
+// Mac support: on a Mac the UI runs in WKWebView, Safari's engine (macOS 13+, so
 // Safari 16+), not WebView2. These keep the CSS that Safari needs from being dropped again.
 
 function files(dir: string): string[] {

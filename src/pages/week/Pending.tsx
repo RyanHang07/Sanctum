@@ -160,7 +160,7 @@ export function PendingTab() {
       if (!open || !list.current) return;
       const el = list.current;
       const rows = Array.from(el.children);
-      // Two beats (decided 2026-11-16): the panel opens to its height, then the rows cascade in.
+      // Two beats: the panel opens to its height, then the rows cascade in.
       run(() =>
         gsap
           .timeline({ id: "pending-cascade" })

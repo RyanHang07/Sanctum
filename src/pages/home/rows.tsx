@@ -21,7 +21,7 @@ export function TaskRow({ t, current, linked, canLink, tag, drag }: { t: AgendaI
   const over = drag.over?.key === t.key ? drag.over.after : null;
   const selected = useSelectedKey() === t.key;
   const sel = selectProps(t, selected);
-  // A one-time item drags only once it's selected (2026-11-20): a stray press-and-move on
+  // A one-time item drags only once it's selected: a stray press-and-move on
   // another row does nothing. Routines aren't selected; they reorder as before.
   const held = selected || !selectable(t);
   const grabbable = (movable || crossDay) && held;
@@ -41,7 +41,7 @@ export function TaskRow({ t, current, linked, canLink, tag, drag }: { t: AgendaI
       }}
       onDragStart={(e) => {
         if (!held) return void e.preventDefault();
-        // Also the shared drag, so the other day's tab can take it (2026-11-20).
+        // Also the shared drag, so the other day's tab can take it.
         if (crossDay) dayDrag.item = t;
         if (movable) drag.start(e, t);
         else if (crossDay) {
@@ -93,7 +93,7 @@ export function TaskRow({ t, current, linked, canLink, tag, drag }: { t: AgendaI
           {linked ? "For focus" : "Focus"}
         </button>
       ) : null}
-      {/* Narrow rows give the title the room: Focus goes first, then the type, then the time (2026-11-20). */}
+      {/* Narrow rows give the title the room: Focus goes first, then the type, then the time. */}
       {tag ? <span className="hidden h-5 shrink-0 items-center rounded-[4px] border border-line-input px-[7px] text-micro text-text-2 @[300px]:flex">{tag}</span> : null}
       {/* No time, no time column: the tag sits at the far right. */}
       {t.time ? <span className="hidden w-[46px] shrink-0 text-right font-mono text-micro text-muted @[220px]:block">{shortTime(t.time)}</span> : null}
@@ -146,7 +146,7 @@ export function useReorder(items: readonly AgendaItem[], save: (moved: AgendaIte
     return e.clientY > r.top + r.height / 2;
   };
   // A row dropped on the other day's tab leaves the list mid-drag, so its own dragend never
-  // comes and it would stay dimmed when it returns (2026-11-20). Any drag's end clears it.
+  // comes and it would stay dimmed when it returns. Any drag's end clears it.
   useEffect(() => {
     if (!dragging) return;
     const clear = () => {
@@ -203,7 +203,7 @@ export function useReorder(items: readonly AgendaItem[], save: (moved: AgendaIte
 }
 
 /**
- * The tabs variant's header (2026-11-20): Today and Tomorrow as the column's own headings, body
+ * The tabs variant's header: Today and Tomorrow as the column's own headings, body
  * size, with one underline that slides to the picked day. Tomorrow carries a second-color dot
  * when anything is before noon, from either tab. Each tab takes a dropped item and moves it to
  * its day.
@@ -219,7 +219,7 @@ export function DayTabs({ tab, onTab, today, todayDate, tomorrow }: { tab: "toda
   const line = useRef<HTMLSpanElement>(null);
   useSlidingIndicator(root, line, tab);
   // The dot bumps and settles when tomorrow gains something (a day reset, an item added), so the
-  // change is noticed; it sits still on first paint (2026-11-20). Reduced motion: it just appears.
+  // change is noticed; it sits still on first paint. Reduced motion: it just appears.
   const dot = useRef<HTMLSpanElement>(null);
   const seen = useRef(morning);
   const { run } = useMotion(root);

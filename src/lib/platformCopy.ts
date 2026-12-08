@@ -1,7 +1,7 @@
-// Copy that names the OS, in one place (Mac support, Slice 0). Screens read these instead of
+// Copy that names the OS, in one place. Screens read these instead of
 // writing "Windows" themselves; platformCopy.test.ts scans the screens to keep it that way.
 //
-// Windows strings read as they did before 2026-12-06.
+// Windows strings read as they did before Mac support.
 
 import { platform, type OS } from "./platform";
 
@@ -33,11 +33,11 @@ export interface PlatformCopy {
   extensionPickFolder: string;
   /** Browser Extension, with no browser found: the ones that work. */
   extensionBrowsers: string;
-  /** The close button's choice that keeps Sanctum running, its line, and where it keeps running (Slice 7). */
+  /** The close button's choice that keeps Sanctum running, its line, and where it keeps running. */
   trayKeep: string;
   trayKeepDesc: string;
   trayWhere: string;
-  /** The close dialog's button for that choice (2026-12-07: a Mac doesn't minimize to the menu bar). */
+  /** The close dialog's button for that choice (a Mac doesn't minimize to the menu bar). */
   trayKeepButton: string;
   /** Behavior's On login choice that opens no window. */
   trayStart: string;

@@ -1,4 +1,4 @@
-/** The three app states from SPEC 4.0. The store is the single source of truth. */
+/** The three app states. The store is the single source of truth. */
 export type AppState = "open" | "sealed" | "event";
 export const APP_STATES: readonly AppState[] = ["open", "sealed", "event"];
 

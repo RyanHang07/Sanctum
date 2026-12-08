@@ -74,7 +74,7 @@ describe("session lifecycle", () => {
     expect(within(row).getAllByRole("button").map((b) => b.textContent)).toEqual(["Start the wait", "Never mind, stay sealed"]);
   });
 
-  it("break-seal ladder: reason and wait, retype, then solo it ends the session (no cooldown, v0.1.3)", async () => {
+  it("break-seal ladder: reason and wait, retype, then solo it ends the session (no cooldown)", async () => {
     await sealed();
     const t0 = Date.now();
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -257,7 +257,7 @@ describe("intercept overlay", () => {
     keyword: null,
   };
 
-  it("matches Blocked.dc.html and returns after 5 seconds", () => {
+  it("shows the blocked overlay and returns after 5 seconds", () => {
     vi.useFakeTimers();
     const onBack = vi.fn();
     render(<SealedAppCard p={payload} onBack={onBack} onBreak={() => {}} />);

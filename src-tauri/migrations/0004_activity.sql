@@ -1,4 +1,4 @@
--- Milestone 4: activity + idle tracking (SPEC 4.7, 4.8).
+-- Activity + idle tracking.
 -- sessions.idle_ms: idle time during the seal; the end time moves later by this much.
 -- classification_rules.source: 'catalog' rows are seeded defaults, 'user' rows were added in Setup.
 

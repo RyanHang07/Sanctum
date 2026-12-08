@@ -102,7 +102,7 @@ export function QuickAddPanel({ anchor, date, initial = "", onClose }: { anchor:
     .filter(Boolean)
     .join(" · ");
 
-  // One save at a time: a second Enter while the first is saving adds nothing (2026-12-02).
+  // One save at a time: a second Enter while the first is saving adds nothing.
   const saving = useRef(false);
   const add = async () => {
     if (!title || saving.current) return;
@@ -115,7 +115,7 @@ export function QuickAddPanel({ anchor, date, initial = "", onClose }: { anchor:
     } finally {
       saving.current = false;
     }
-    // Added: the panel closes (2026-11-20), so the day shows what you just put on it.
+    // Added: the panel closes, so the day shows what you just put on it.
     if (ok) onClose();
   };
 

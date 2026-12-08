@@ -1,6 +1,6 @@
--- Cross-device sync, phase 3: live changes (docs/decisions/2026-12-01-cross-device-sync.md, 3.1).
+-- Cross-device sync: live changes.
 -- END-TO-END ENCRYPTED: each row is one batch of changes sealed under the vault key, bound to
--- the account, the PC that sent it, the key's epoch and the batch id. The server sees which PC
+-- the account, the device that sent it, the key's epoch and the batch id. The server sees which device
 -- sent a batch, when, and its size. Nothing here can read a routine, a note or a window title.
 
 create table public.sync_ops (
@@ -21,7 +21,7 @@ create policy "owner reads own ops" on public.sync_ops
   for select to authenticated
   using (user_id = (select auth.uid()));
 
--- Only a PC of this account that hasn't been removed can add changes.
+-- Only a device of this account that hasn't been removed can add changes.
 create policy "a current PC adds ops" on public.sync_ops
   for insert to authenticated
   with check (
@@ -32,7 +32,7 @@ create policy "a current PC adds ops" on public.sync_ops
     )
   );
 
--- The server's clock, never the PC's: readers wait for recent batches to settle by it.
+-- The server's clock, never the device's: readers wait for recent batches to settle by it.
 create or replace function public.sync_ops_stamp()
 returns trigger
 language plpgsql
@@ -48,5 +48,5 @@ create trigger sync_ops_stamp
   before insert on public.sync_ops
   for each row execute function public.sync_ops_stamp();
 
--- How far each PC has read, so compaction knows what every PC already has.
+-- How far each device has read, so compaction knows what every device already has.
 alter table public.sync_devices add column last_op_id bigint not null default 0 check (last_op_id >= 0);

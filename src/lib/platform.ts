@@ -1,4 +1,4 @@
-// Which computer the window runs on (Mac support, Slice 0, 2026-12-06). Read once when this
+// Which computer the window runs on. Read once when this
 // module loads, before the first paint, so a Mac never shows Windows copy for a frame. The
 // browser dev preview can force one with ?platform=mac or ?platform=windows.
 

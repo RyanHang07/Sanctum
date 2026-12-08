@@ -29,7 +29,7 @@ function Filter() {
   return <Segmented label="Show" options={OPTIONS} value={v} onChange={setV} />;
 }
 
-describe("Segmented (design critique finding 10)", () => {
+describe("Segmented", () => {
   it("is a tablist only when it controls panels, with each tab tied to its panel", () => {
     render(<Tabs />);
     const list = screen.getByRole("tablist", { name: "Range" });

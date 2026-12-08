@@ -1,7 +1,7 @@
 //! The sync loop: a `sanctum-sync` thread that sends this device's changes and applies
 //! the others'. It checks for local edits every few seconds, and sends and receives every minute,
 //! when the main window gains focus, and when a seal ends. Network calls never hold the database
-//! lock. Hidden in release builds until phase 3 ships, like the rest of sync.
+//! lock. Hidden in release builds until it ships, like the rest of sync.
 
 use crate::cmd::Text;
 use crate::engine::Locked;
@@ -17,13 +17,13 @@ use tauri::{AppHandle, Emitter, Manager};
 
 /// How often a local edit is looked for: it goes out within this.
 const TICK: Duration = Duration::from_secs(5);
-/// Changes from the other devices, at least this often (decided 2026-12-01).
+/// Changes from the other devices, at least this often.
 const POLL: Duration = Duration::from_secs(60);
 const FOCUS_GAP: Duration = Duration::from_secs(30);
 const BATCH: usize = 500;
 /// Batches sent or read in one pass, so one pass can't run forever.
 const PASSES: usize = 20;
-/// Changes landed per database hold when a pull brings many (race review 2026-12-04).
+/// Changes landed per database hold when a pull brings many.
 const APPLY_CHUNK: usize = 500;
 pub const EVENT: &str = "sanctum://synced";
 pub const STATUS_EVENT: &str = "sanctum://sync-status";
@@ -36,7 +36,7 @@ pub const CUT_OFF: &str = "Your other devices changed the sync key while this on
 /// Part of the server's refusal to add a device without a code (sync_devices_lock).
 const NEEDS_CODE: &str = "Join with a code from it.";
 
-/// What Setup shows about sync on this device (decided 2026-12-02).
+/// What Setup shows about sync on this device.
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
@@ -141,8 +141,8 @@ pub fn seal_changed(app: &AppHandle) {
 }
 
 /// The window gained focus: a full pass, unless one started in the last `FOCUS_GAP`. Switching
-/// in and out of the window started a full pass (6 or more requests) every time (race review
-/// 2026-12-04); the minute's poll still runs.
+/// in and out of the window started a full pass (6 or more requests) every time;
+/// the minute's poll still runs.
 pub fn wake_on_focus(app: &AppHandle) {
     if let Some(s) = app.try_state::<State>() {
         if focus_wakes(*s.full_at.locked()) {
@@ -198,8 +198,8 @@ pub fn spawn(app: AppHandle) {
                         last_full = Some(Instant::now());
                     }
                     // Waiting on the user (sign in, join with a code, catch up) backs off like a
-                    // failure: each 5 s tick was a full pass, ~50k requests a day (race review
-                    // 2026-12-04). Signing in or joining wakes it at once.
+                    // failure: each 5 s tick was a full pass, ~50k requests a day.
+                    // Signing in or joining wakes it at once.
                     if backs_off(&app.state::<State>().status()) {
                         fails = fails.saturating_add(1);
                         failed_at = Some(Instant::now());
@@ -245,7 +245,7 @@ fn signed_out(e: &str) -> bool {
 }
 
 /// Why sync can't run right now, from the sign-in error. A lost sign-in pauses it and keeps the
-/// vault key, so signing in again resumes with no new code (decided 2026-12-02).
+/// vault key, so signing in again resumes with no new code.
 fn connect(app: &AppHandle) -> Result<Option<(Supabase, vault::Stored)>, String> {
     let shared = app.state::<Shared>();
     let Some(owner) = vault::owner() else { return Ok(None) };

@@ -37,7 +37,7 @@ export function seedDevProfiles(): Promise<void> {
 
 let plannerRun: Promise<void> | null = null;
 
-/** Dev builds only: sample routines from Home.dc.html, so schedule-driven focus has something to show. */
+/** Dev builds only: sample routines, so schedule-driven focus has something to show. */
 export function seedDevPlanner(): Promise<void> {
   if (!import.meta.env.DEV || import.meta.env.MODE === "test") return Promise.resolve();
   plannerRun ??= (async () => {
@@ -137,13 +137,13 @@ export function seedDevStats(): void {
 }
 
 /**
- * Browser preview only (no Tauri): trackers from Tracking.dc.html with a few months of
+ * Browser preview only (no Tauri): sample trackers with a few months of
  * entries, a weigh-in, and an evening wrap-up. A real install starts with none.
  */
 let seeding: Promise<void> | null = null;
 
 export function seedDevTrackers(): Promise<void> {
-  // Once per page: two callers at once both saw an empty list and seeded twice (theme audit).
+  // Once per page: two callers at once both saw an empty list and seeded twice.
   return (seeding ??= seedTrackers().catch((e: unknown) => {
     seeding = null;
     throw e;

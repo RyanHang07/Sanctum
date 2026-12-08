@@ -13,7 +13,7 @@ import { OriginLabel } from "./Origin";
 import { usePlanner } from "../../state/planner";
 import { atGoal, goalDirection, goalText, trackerChart, type RulerTick, todayTotal } from "./chart";
 
-// Trackers (gate-canvas ProtoTrackers.dc.html): one chart per tracker (never two
+// Trackers: one chart per tracker (never two
 // metrics on one axis), drawn on rulers. The left ruler is the value axis; the bottom ruler has a
 // tick per day (week, month), and a day at goal gets a taller tick and label in the second color.
 // A new entry rolls the figure, and if it reaches the goal, today's tick grows to full height.
@@ -44,7 +44,7 @@ function ChartCard({ t: tracker, list, history, range }: { t: Tracker; list: Tra
   const root = useRef<HTMLElement>(null);
   const { run } = useMotion(root);
   const [hover, setHover] = useState<number | null>(null);
-  // A counter routine's tracker (2026-11-24): days add up, the figure is today's total, and the
+  // A counter routine's tracker: days add up, the figure is today's total, and the
   // routine's daily goal stands in when the tracker has none of its own.
   const counter = usePlanner((s) => s.routines.find((r) => r.trackerId === tracker.id && r.goalAmount !== null));
   const t = useMemo(() => (counter ? { ...tracker, goal: tracker.goal ?? counter.goalAmount, sum: true } : tracker), [tracker, counter]);
@@ -92,10 +92,10 @@ function ChartCard({ t: tracker, list, history, range }: { t: Tracker; list: Tra
         {/* The odometer's digit strips have no useful baseline, so the figure sits on the row's bottom edge instead. */}
         <h2 className="m-0 min-w-0 truncate pb-[4px] text-[15px] font-semibold leading-none">{t.name}</h2>
         <span className="shrink-0 pb-[4px] text-meta leading-none text-muted">{goalText(t, dir)}</span>
-        {/* gap-1.5: the unit sits a step apart from the figure, not against it (2026-12-03). */}
+        {/* gap-1.5: the unit sits a step apart from the figure, not against it. */}
         <span className="ml-auto flex shrink-0 items-end gap-1.5" aria-live="polite">
           <Odometer text={current} className="font-mono text-[22px] font-medium tracking-[-0.02em] text-text" />
-          {/* Lifted onto the digits' baseline: the odometer's box runs 4px below its glyphs (2026-11-24). */}
+          {/* Lifted onto the digits' baseline: the odometer's box runs 4px below its glyphs. */}
           {unit && (last || counter) ? <span className="pb-[4px] text-meta leading-none text-muted">{unit}</span> : null}
         </span>
       </div>
@@ -189,7 +189,7 @@ function ChartCard({ t: tracker, list, history, range }: { t: Tracker; list: Tra
         <span className="min-w-0 truncate">{counter ? `${current} today` : rangeNote(t, list)}</span>
         <span className="flex min-w-0 items-center gap-3">
           {hasGoal ? <span className="truncate text-muted">{`${c.hitDays} of ${c.days} ${c.days === 1 ? "day" : "days"} at goal`}</span> : null}
-          {/* Where its entries come from, in the footer's corner (2026-11-24). */}
+          {/* Where its entries come from, in the footer's corner. */}
           <OriginLabel trackerId={t.id} />
         </span>
       </div>
@@ -198,10 +198,10 @@ function ChartCard({ t: tracker, list, history, range }: { t: Tracker; list: Tra
 }
 
 const SOURCE = { checkin: "Check-in", manual: "Logged" } as const;
-/** An entry's source as read: a counter routine's entries say Routine, not Logged (2026-11-24). */
+/** An entry's source as read: a counter routine's entries say Routine, not Logged. */
 const sourceOf = (e: TrackerEntry, counters: ReadonlySet<number>) => (e.source === "manual" && counters.has(e.trackerId) ? "Routine" : SOURCE[e.source]);
 const COLS = "grid-cols-[90px_110px_minmax(0,1fr)_90px_28px]";
-/** One tracker: no Tracker column; Change and Goal take its place (decided 2026-11-16). */
+/** One tracker: no Tracker column; Change and Goal take its place. */
 const ONE_COLS = "grid-cols-[90px_minmax(0,1fr)_80px_110px_28px]";
 
 /** "+0.4" / "−1.2" against the entry before it; numbers and scales only. */
@@ -236,7 +236,7 @@ function DeleteEntry({ t, e }: { t: Tracker; e: TrackerEntry }) {
 }
 
 /**
- * The entries, filtered by tracker (decided 2026-11-16): All keeps the log of everything, newest
+ * The entries, filtered by tracker: All keeps the log of everything, newest
  * first; one tracker shows its own history with how each entry moved and where it stands
  * against the goal, so it reads as that tracker's record rather than an audit log.
  */
@@ -287,7 +287,7 @@ function EntryTable({ trackers, list, limit }: { trackers: Tracker[]; list: Trac
               }`}
             >
               {/* Sized to the medium-weight name either way, so picking one never resizes it and the
-                  box glides the whole way (2026-11-17), as Segmented does. */}
+                  box glides the whole way, as Segmented does. */}
               <span
                 data-label={o.label}
                 className="inline-flex flex-col after:invisible after:h-0 after:overflow-hidden after:font-medium after:content-[attr(data-label)]"

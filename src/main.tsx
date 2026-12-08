@@ -16,7 +16,7 @@ const InterceptWindow = lazyView(() => import("./windows/Intercept").then((m) =>
 const DevStateToggle = import.meta.env.DEV ? lazy(() => import("./components/DevStateToggle").then((m) => ({ default: m.DevStateToggle }))) : null;
 
 // One bundle serves every window; the Tauri window config picks the view by hash. A note in its
-// own window (2026-11-20) is #/note/<id>.
+// own window is #/note/<id>.
 const view = window.location.hash.replace(/^#\/?/, "");
 const noteId = noteIdFromView(view);
 

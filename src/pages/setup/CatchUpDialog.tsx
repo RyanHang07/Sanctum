@@ -6,7 +6,7 @@ import { useSingleFlight } from "../../lib/useSingleFlight";
 import { DEVICES } from "../headlines";
 import { Body, Footer } from "./dialogParts";
 
-// --- Catch up after a long time away (decided 2026-12-02) ---
+// --- Catch up after a long time away ---
 
 export function CatchUpDialog({ onClose, reload = () => window.location.reload() }: { onClose: () => void; reload?: () => void }) {
   const [error, setError] = useState<string | null>(null);

@@ -8,7 +8,7 @@ import { clock } from "../../lib/time";
 import type { DayView } from "../../lib/types";
 import { appLabel, CATEGORY, duration, OUTCOME } from "./parts";
 
-// Stats › Day (decided 2026-10-29): one strip from the day's first activity to its last,
+// Stats › Day: one strip from the day's first activity to its last,
 // colored productive / neutral / distracting, with each focus session as a band above it
 // (broken ones outlined). Hover a stretch to see what it was; the day's biggest apps and sites
 // are listed below.

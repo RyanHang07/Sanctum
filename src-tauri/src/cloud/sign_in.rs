@@ -61,8 +61,7 @@ pub fn parse_callback(request_line: &str, expected: &str) -> Callback {
     get("code").map(Callback::Code).unwrap_or(Callback::Failed("No sign-in code came back.".into()))
 }
 
-/// Text for the callback page. An error from the query string is shown there, so it's escaped
-/// (security review 2026-12-01).
+/// Text for the callback page. An error from the query string is shown there, so it's escaped.
 fn escape(text: &str) -> String {
     text.chars()
         .map(|c| match c {
@@ -165,8 +164,8 @@ fn signed_in(app: &AppHandle, t: TokenReply) -> Result<(), String> {
 
 // --- Email and password --------------------------------------------------------
 //
-// Confirmation and reset use the 6-digit code from Supabase's email, typed into Sanctum (decided
-// 2026-12-01): it works when the email is read on a phone and needs no local port. Replies never
+// Confirmation and reset use the 6-digit code from Supabase's email, typed into Sanctum:
+// it works when the email is read on a phone and needs no local port. Replies never
 // say whether an address has an account, and neither the password nor the code is ever logged
 // or echoed back.
 

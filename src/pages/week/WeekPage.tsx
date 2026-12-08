@@ -18,7 +18,7 @@ import { useStore, type WeekView } from "../../state/store";
 import { addDays, addMonths, daysLabel, daysTitle, fromKey, monthGrid, moveId, shortTime, todayKey, weekKeys, weekStart, type AgendaItem } from "../../lib/planner";
 import type { CalEvent, Routine, Todo } from "../../lib/types";
 
-// Week tab (design/screens/Week.dc.html): 7 day columns of one-time items plus routine cards,
+// Week tab: 7 day columns of one-time items plus routine cards,
 // and a separate Routines view for everything that repeats.
 
 type View = WeekView;
@@ -45,7 +45,7 @@ function rangeTitle(start: string) {
 /** The words under a card's title: its time, then what it is or how it went. */
 function cardMeta(item: AgendaItem, when: When, tag: string | undefined): string {
   const parts: string[] = [];
-  // An event names its calendar, so it reads as an event without hovering (decided 2026-11-16).
+  // An event names its calendar, so it reads as an event without hovering.
   if (item.kind === "event") parts.push(item.time ? shortTime(item.time) : "all day", ...(item.event?.calendarName ? [item.event.calendarName] : []));
   else if (item.kind === "routine" && (item.sessionsTarget ?? 1) > 1) parts.push(`${item.sessionsDone ?? 0}/${item.sessionsTarget}`);
   else if (item.time) parts.push(shortTime(item.time));
@@ -59,7 +59,7 @@ function cardMeta(item: AgendaItem, when: When, tag: string | undefined): string
 }
 
 /**
- * One card in a day (ProtoWeek.dc.html). Past and today sit on a raised surface; future items are
+ * One card in a day. Past and today sit on a raised surface; future items are
  * outlined, only planned. A Google Calendar event has no box. Done items are struck through;
  * past ones left undone keep a hollow box and dim, so what slipped stays visible. No left-edge
  * accent: the profile's name in the meta line says an item seals a profile.
@@ -242,7 +242,7 @@ function DayColumn({ date, items, today, stat, onOpen, fixed = false }: { date: 
   );
 }
 
-/** "Synced with Google Calendar" (Week.dc.html), or a way to connect or reconnect. */
+/** "Synced with Google Calendar", or a way to connect or reconnect. */
 function SyncStatus() {
   const status = useCalendar((s) => s.status);
   if (!status?.configured) return null;
@@ -264,7 +264,7 @@ function SyncStatus() {
 
 /**
  * The seven days and Pending. Stepping to another week slides the days 16 px in the direction of
- * travel and settles (motion spec §8: the direction is the information). Reduced motion: no move.
+ * travel and settles. Reduced motion: no move.
  */
 function WeekView({ start, onOpen }: { start: string; onOpen: (i: AgendaItem) => void }) {
   const days = useMemo(() => weekKeys(start), [start]);
@@ -402,7 +402,7 @@ function RoutinesView({ onOpen }: { onOpen: (r: Routine) => void }) {
   );
 }
 
-// --- List view: easier to read, modeled on the user's weekly agenda page ---
+// --- List view: easier to read, a weekly agenda ---
 
 
 function ListRow({ item, when, meta, onOpen }: { item: AgendaItem; when: When; meta?: string; onOpen: () => void }) {
@@ -415,7 +415,7 @@ function ListRow({ item, when, meta, onOpen }: { item: AgendaItem; when: When; m
     <div
       data-kind={item.kind}
       data-state={item.kind === "event" ? undefined : item.done ? "done" : slipped ? "slipped" : "open"}
-      // One-time items drag to another day here too (2026-11-20); routines stay on their days.
+      // One-time items drag to another day here too; routines stay on their days.
       {...dragProps(item)}
       className={`group flex h-[30px] items-center gap-[10px] rounded-control px-1 transition-colors duration-ui ease-ui hover:bg-raised ${canMove(item) ? "cursor-grab active:cursor-grabbing" : ""}`}
     >
@@ -458,7 +458,7 @@ function QuickAdd({ date, label }: { date: string; label: string }) {
   );
 }
 
-/** A day's routines in the list, folded under one row with how many are done (2026-11-20). */
+/** A day's routines in the list, folded under one row with how many are done. */
 function ListRoutines({ date, when, items, onOpen }: { date: string; when: When; items: AgendaItem[]; onOpen: (i: AgendaItem) => void }) {
   // Shares the Week view's open days, so a day opened in one is open in the other.
   const open = useStore((s) => s.weekRoutinesOpen.includes(date));

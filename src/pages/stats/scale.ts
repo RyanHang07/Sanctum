@@ -1,6 +1,6 @@
 import type { DayStat } from "../../lib/types";
 
-// The scales behind Stats' Ruler direction (ProtoStats.dc.html): thin ticks along an axis,
+// The scales behind Stats' Ruler direction: thin ticks along an axis,
 // majors in the second color and minors in the line color. Pure, so the maths is tested alone.
 
 export interface Tick {

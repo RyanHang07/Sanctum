@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 export type ButtonVariant = "primary" | "raised" | "ghost" | "tint" | "quiet" | "danger" | "danger-quiet" | "danger-plain";
 export type ButtonSize = "sm" | "md" | "lg" | "cta" | "cell";
 
-// Hover, press, and disabled states for every button in the app (BACKLOG: hover polish).
+// Hover, press, and disabled states for every button in the app.
 // Hover only lifts one step on the neutral scale; color still only ever means a state.
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-sealed text-sealed-on font-semibold enabled:hover:brightness-110 enabled:active:brightness-95",

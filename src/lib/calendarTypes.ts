@@ -1,5 +1,5 @@
-// Google Calendar types (src-tauri/src/gcal), moved out of types.ts to keep it under its cap
-// (2026-12-07). types.ts re-exports them, so imports stay as they were.
+// Google Calendar types (src-tauri/src/gcal), moved out of types.ts to keep it under its cap.
+// types.ts re-exports them, so imports stay as they were.
 
 /** Google Calendar connection (src-tauri/src/gcal/mod.rs). */
 export interface GcalStatus {
@@ -23,7 +23,7 @@ export interface GcalStatus {
   unchecked: boolean;
 }
 
-/** An event Sanctum made on its calendar that nothing in Sanctum links to anymore (2026-11-30). */
+/** An event Sanctum made on its calendar that nothing in Sanctum links to anymore. */
 export interface GcalLeftover {
   id: string;
   title: string;

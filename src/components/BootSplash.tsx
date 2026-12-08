@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatedMark } from "./AnimatedMark";
 
-// Boot splash (design/screens/LogoMotion.dc.html, 2.2 s): the pillars rise, the beam settles,
+// Boot splash (2.2 s): the pillars rise, the beam settles,
 // the crossbar slides in, the keyhole drops into place, then the wordmark. Once per launch.
 
 let played = false;

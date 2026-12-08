@@ -1,4 +1,4 @@
--- One list of distractions for every focus session (decided 2026-09-29), replacing per-profile
+-- One list of distractions for every focus session, replacing per-profile
 -- seals and allowlist mode. Flagged = blocked while sealed and counted as distracting time.
 
 CREATE TABLE distractions (

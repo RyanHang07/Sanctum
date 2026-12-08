@@ -1,4 +1,4 @@
--- 4d: Today + Week, local half (SPEC 4.12). Routines are the spec's daily_goals, extended with
+-- Today + Week, local half. Routines are daily goals, extended with
 -- weekdays, an optional time, and a duration. One-time items are todos, now linkable to a profile.
 -- days_mask: bit 0 = Sunday ... bit 6 = Saturday (JavaScript getDay order). 127 = every day.
 -- time: 'HH:MM' local, NULL = anytime that day.

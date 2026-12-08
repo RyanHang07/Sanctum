@@ -29,9 +29,9 @@ import { useAccessibility } from "../../state/accessibility";
 import { OpenAccessButton } from "../setup/NeedsAccess";
 import { StatusDot } from "../setup/status";
 
-// First run (design/screens/Onboarding.dc.html): welcome, profiles, distractions,
+// First run: welcome, profiles, distractions,
 // goals, calendar, browser, done. The partner and the watchdog join later. A Mac adds an optional
-// Accessibility step after distractions (Mac support, Slice 3); Windows has no such step.
+// Accessibility step after distractions; Windows has no such step.
 
 const STEPS = ["Welcome", "Profiles", "Distractions", "Goals", "Look", "Calendar", "Browser", "Ready"] as const;
 type Step = (typeof STEPS)[number] | "Accessibility";
@@ -44,7 +44,7 @@ const STARTER = ["Discord", "YouTube", "Instagram", "TikTok"];
 
 type Picks = Record<string, string[]>;
 
-/** A step title: one plain sentence from ONBOARDING in ../headlines (the 2026-11-15 headline
+/** A step title: one plain sentence from ONBOARDING in ../headlines (the headline
  *  rule: one weight, one color, no italic payoff), with a muted line under it. */
 export function Headline({ title, sub }: { title: string; sub: string }) {
   return (
@@ -265,7 +265,7 @@ function GoalsStep() {
 }
 
 /**
- * What a focus event looks like in Week (Week.dc.html): the event mark, the title, and the time
+ * What a focus event looks like in Week: the event mark, the title, and the time
  * with the profile it seals. No left-edge accent; the profile's name says it. An example only, so
  * it's hidden from screen readers and can't be pressed.
  */
@@ -315,7 +315,7 @@ function CalendarStep({ profile }: { profile: string }) {
 }
 
 function BrowserStep() {
-  // A Mac has no Protection until signing (decided 2026-12-06).
+  // A Mac has no Protection until signing.
   const sub = `The extension blocks your distracting sites, links, and keyword tabs.${hasProtection() ? " Protection blocks sites in every browser and keeps Sanctum open while you're sealed." : ""}`;
   return (
     <>
@@ -432,7 +432,7 @@ export function Onboarding() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // The close dialog owns Enter while it's open.
-      // Not from a field or a focused button: Enter there types or presses it, and only that (2026-12-02).
+      // Not from a field or a focused button: Enter there types or presses it, and only that.
       if (e.key !== "Enter" || isEditableTarget(e.target) || isPressTarget(e.target)) return;
       if (!useStore.getState().closeDialogOpen && !joining) void next();
     };

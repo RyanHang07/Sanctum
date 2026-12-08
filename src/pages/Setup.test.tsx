@@ -484,7 +484,7 @@ describe("Setup's list", () => {
     expect(headers).toEqual(["Focus", "Protection", "Tracking", "App"]);
     // General is gone; its settings live in Goals, Appearance, Behavior, and My Account.
     expect(nav.queryByRole("tab", { name: "General" })).toBeNull();
-    // My Account's name is bolder than the rest, selected or not (2026-12-03).
+    // My Account's name is bolder than the rest, selected or not.
     expect(nav.getByText("My Account")).toHaveClass("font-semibold");
     expect(nav.getByText("Profiles")).not.toHaveClass("font-semibold");
   });
@@ -602,7 +602,7 @@ describe("Partner", () => {
     await openTab("Partner");
     let partner = within(await screen.findByRole("region", { name: "Partner" }));
     expect(partner.getByTestId("partner-status")).toHaveTextContent("No partner. Early unlocks need only you.");
-    // No partner reads red: the dot and the words (2026-11-20).
+    // No partner reads red: the dot and the words.
     expect(partner.getByTestId("partner-status")).toHaveAttribute("data-tone", "attention");
     expect(partner.getByText("No partner.")).toHaveClass("text-danger-text");
     expect(partner.getByText("Sign in to add a partner")).toBeInTheDocument();
@@ -656,7 +656,7 @@ describe("Streak settings", () => {
   });
 });
 
-describe("Start with Windows (v0.1.4)", () => {
+describe("Start with Windows", () => {
   it("shows Windows' startup switch and changes it", async () => {
     await renderSetup(false);
     await openTab("Behavior");

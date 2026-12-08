@@ -108,7 +108,7 @@ fn start(app: &AppHandle, profile_id: i64, minutes: i64, task: Option<session::T
     let seal = seal_set(&shared, Some(&profile));
     let mut active = {
         let conn = shared.db.locked();
-        // One transaction (2026-11-17): a failed task or plan write leaves no unended row behind.
+        // One transaction: a failed task or plan write leaves no unended row behind.
         let tx = conn.unchecked_transaction().text()?;
         let mut a = session::start(&tx, profile.id, &profile.name, minutes, session::now_ms()).text()?;
         // A task is optional; a malformed one is dropped rather than refusing the seal.
@@ -117,7 +117,7 @@ fn start(app: &AppHandle, profile_id: i64, minutes: i64, task: Option<session::T
             a.task = Some(session::TaskLink { title: t.title.trim().to_string(), ..t });
         }
         a.plan = crate::focus::seal_plan(&tx, a.id, a.profile_id).text()?;
-        // The first heartbeat carries the uptime, for the resume clock (2026-11-17).
+        // The first heartbeat carries the uptime, for the resume clock.
         session::heartbeat_at(&tx, a.id, a.started_at, crate::tamper::uptime_ms()).text()?;
         tx.commit().text()?;
         a
@@ -143,7 +143,7 @@ fn start(app: &AppHandle, profile_id: i64, minutes: i64, task: Option<session::T
 
 /// Ends the running session as unlocked early: the ladder finished, or the emergency unlock.
 /// Only unlock.rs calls this; there's no command that skips the ladder.
-/// `session_id` is the seal the ladder ran for (2026-11-17): a different one running now is
+/// `session_id` is the seal the ladder ran for: a different one running now is
 /// left alone. A database that won't take the end doesn't keep the seal on: it ends in memory,
 /// the write is retried, and the window hears (EV_SEAL_ERROR).
 pub fn end_unlocked(app: &AppHandle, session_id: i64, reason: &str, level: i64) -> Result<(), String> {
@@ -180,7 +180,7 @@ pub fn focus_minutes_since(shared: State<Shared>, since: i64) -> Result<i64, Str
 /// Picks up an unfinished session after a restart or crash.
 pub fn resume_on_startup(app: &AppHandle) {
     let shared = app.state::<Shared>();
-    // The boot clock (2026-11-17): a clock set forward while Sanctum was down can't end the seal.
+    // The boot clock: a clock set forward while Sanctum was down can't end the seal.
     let (resumed, downtime) = session::resume_after_boot(&shared.db.locked(), session::now_ms(), crate::tamper::uptime_ms());
     // Downtime broke the seal (the device went off, or Sanctum was closed): it's tamper, so the
     // partner hears, and the window says why once it's up.
@@ -223,7 +223,7 @@ pub(super) fn session_sweep(app: &AppHandle) -> Option<Intercept> {
     // What's in front before anything goes down: an app that couldn't be closed counts only then.
     let front = winutil::foreground().map(|f| f.pid);
     // What couldn't be closed (usually run as administrator) still can't be used: its windows go
-    // back down every pass (2026-11-20). It used to be skipped, which left it open beside the seal.
+    // back down every pass. It used to be skipped, which left it open beside the seal.
     for b in &blocked {
         if !b.left.is_empty() {
             winutil::minimize_windows_of(&b.left);
@@ -256,7 +256,7 @@ pub(super) fn session_sweep(app: &AppHandle) -> Option<Intercept> {
 }
 
 /// Whether a blocked app counts as an attempt (logged, and the card shown): it was just closed,
-/// or it couldn't be closed and you brought it to the front (2026-11-21). One sitting in the tray
+/// or it couldn't be closed and you brought it to the front. One sitting in the tray
 /// is kept down without a card every 30 seconds or a padded attempt count.
 fn is_attempt(closed: bool, left: &[u32], front: Option<u32>) -> bool {
     closed || front.is_some_and(|pid| left.contains(&pid))
@@ -265,7 +265,7 @@ fn is_attempt(closed: bool, left: &[u32], front: Option<u32>) -> bool {
 pub(super) fn complete(app: &AppHandle) {
     let shared = app.state::<Shared>();
     let engine = &shared.engine;
-    // The row ends before memory does (2026-11-17): taking the seal first and ignoring a failed
+    // The row ends before memory does: taking the seal first and ignoring a failed
     // write showed Open while the row stayed unended. A write that fails leaves the seal running
     // and the next tick tries again, but only for so long (`give_up_on_close`): then the seal
     // ends in memory, the write is queued, and the window hears.

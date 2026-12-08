@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { copyFor } from "./platformCopy";
 
-// Mac support, Slice 0 (2026-12-06): copy that names the OS lives in one module, and a Mac
+// Mac support: copy that names the OS lives in one module, and a Mac
 // never reads "Windows".
 
 describe("copy that names the OS", () => {
@@ -78,7 +78,7 @@ describe("no screen names Windows itself", () => {
     expect(found).toEqual([]);
   });
 
-  // Slice 4 found ".exe" examples the scan for "Windows" missed.
+  // ".exe" examples slipped past the scan for "Windows".
   it("no placeholder names an .exe", () => {
     const found: string[] = [];
     for (const f of screenFiles()) {

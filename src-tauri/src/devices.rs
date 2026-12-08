@@ -1,6 +1,5 @@
-//! Setup › Devices and the first-run join step (docs/decisions/2026-12-01-cross-device-sync.md,
-//! phase 2): turn sync on, add a device with a 6-digit code, join with one, or come back with the
-//! recovery key. Hidden from release builds until live sync ships (decided 2026-12-01); debug
+//! Setup › Devices and the first-run join step: turn sync on, add a device with a 6-digit code, join with one, or come back with the
+//! recovery key. Hidden from release builds until live sync ships; debug
 //! builds show it for testing.
 
 use crate::cmd::Text;
@@ -59,7 +58,7 @@ pub(crate) fn this_pc(conn: &rusqlite::Connection) -> (String, String) {
     (id, name)
 }
 
-/// A computer's own name as the device's name (Mac support, Slice 0): trimmed, without the
+/// A computer's own name as the device's name: trimmed, without the
 /// ".local" a Mac's host name ends in; None when nothing is left.
 ///
 /// Curly apostrophes, spaces and any script are kept: "Ryan’s MacBook Pro".
@@ -131,7 +130,7 @@ fn stored_off(conn: &rusqlite::Connection) -> Vec<String> {
     crate::sync::stored_off(conn).unwrap_or_default().into_iter().map(|c| c.id().to_string()).collect()
 }
 
-/// Turns a category on or off for the whole account (decided 2026-12-02). The switch is a
+/// Turns a category on or off for the whole account. The switch is a
 /// synced setting, so every device follows it; changes made while one is off wait and go when it's
 /// back on.
 #[tauri::command]
@@ -164,7 +163,7 @@ fn stripped_at(app: &AppHandle) -> Result<(Vec<u8>, pairing::Covers), String> {
     let open = shared.activity.tracker.locked().open_row();
     let scratch = std::env::temp_dir().join(format!("sanctum-sync-{}-{}.db", std::process::id(), now()));
     // Only the copy needs the database; stripping and reading it happen after the lock is let
-    // go, so the window's commands don't wait on them (race review 2026-12-04).
+    // go, so the window's commands don't wait on them.
     let covers = {
         let conn = shared.db.locked();
         let covers = crate::live::covers(&conn).text()?;
@@ -264,7 +263,7 @@ pub struct RemovedPc {
     pub cut_off: Vec<String>,
 }
 
-/// Removes another device (decided 2026-12-02): it's signed out and stops syncing, keeps its data, and
+/// Removes another device: it's signed out and stops syncing, keeps its data, and
 /// the account moves to a new key that it can't open.
 #[tauri::command]
 pub async fn devices_remove(app: AppHandle, id: String) -> Result<RemovedPc, String> {
@@ -353,7 +352,7 @@ pub enum OfferState {
 }
 
 /// Checked while the code is on screen. Once the other device answers, this device hands over the key
-/// and a fresh copy of its data (no approval step, decided 2026-12-01).
+/// and a fresh copy of its data (no approval step).
 #[tauri::command]
 pub async fn devices_offer_poll(app: AppHandle) -> Result<OfferState, String> {
     blocking(move || {
@@ -520,7 +519,7 @@ pub async fn devices_join_cancel(app: AppHandle) -> Result<(), String> {
 }
 
 /// "Replace this device's data": downloads the copy, backs this device up, and replaces everything here.
-/// No merge (decided 2026-12-01). The window reloads after, as Restore does.
+/// No merge. The window reloads after, as Restore does.
 #[tauri::command]
 pub async fn devices_join_confirm(app: AppHandle) -> Result<(), String> {
     let handle = app.clone();
@@ -546,7 +545,7 @@ pub async fn devices_join_confirm(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// A device away past compaction (decided 2026-12-02): backs this device up, then takes the recovery copy
+/// A device away past compaction: backs this device up, then takes the recovery copy
 /// as a join does. What changed here while away stays in that backup and isn't sent.
 #[tauri::command]
 pub async fn sync_catch_up(app: AppHandle) -> Result<(), String> {
@@ -650,7 +649,7 @@ impl Drop for Remove {
     }
 }
 
-/// Keeps the standing recovery copy about a day old while this device syncs (decided 2026-12-01).
+/// Keeps the standing recovery copy about a day old while this device syncs.
 pub fn spawn_recovery(app: AppHandle) {
     // The server's recovery_at is compared with this device's clock. If that clock runs far ahead,
     // every check would look due, so this device also waits an hour between its own uploads.
@@ -695,7 +694,7 @@ mod tests {
     use rusqlite::Connection;
     use std::path::Path;
 
-    // Mac support, Slice 0 (2026-12-06): a Mac has no COMPUTERNAME, so every Mac was "This device".
+    // A Mac has no COMPUTERNAME, so every Mac was "This device".
     #[test]
     fn a_host_name_becomes_a_device_name() {
         assert_eq!(clean_host_name("Ryans-MacBook-Pro.local").as_deref(), Some("Ryans-MacBook-Pro"));

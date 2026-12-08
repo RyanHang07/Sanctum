@@ -11,7 +11,7 @@ import { ExitFade } from "../lib/exitFade";
  */
 export const HIT = "relative before:absolute before:left-1/2 before:top-1/2 before:h-[max(100%,24px)] before:w-[max(100%,24px)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']";
 
-/** On/off switch from Setup.dc.html (32x18 track, white knob, cobalt when on), with a 24px-tall
+/** On/off switch (32x18 track, white knob, cobalt when on), with a 24px-tall
  *  hit area (HIT). */
 export function Switch({
   checked,
@@ -46,7 +46,7 @@ const CHECK_BOX = "box-border flex h-4 w-4 shrink-0 items-center justify-center 
 const checkTone = (done: boolean, partial: boolean) =>
   done ? "border border-sealed bg-sealed" : partial ? "border border-sealed bg-sealed/25" : "border-[1.5px] border-check-line";
 
-/** The tick draws itself (motion spec §10.1); a partly done routine shows a small square instead. */
+/** The tick draws itself; a partly done routine shows a small square instead. */
 function CheckGlyph({ done, partial }: { done: boolean; partial: boolean }) {
   if (partial && !done) return <span className="h-[6px] w-[6px] rounded-[2px] bg-sealed" />;
   return (
@@ -132,7 +132,7 @@ export const panelId = (base: string, value: string) => `${base}-panel-${value}`
 
 /**
  * One highlight that slides between a row of options, the way the sidebar's indicator glides
- * between pages (motion spec §8). Each option carries `data-indicator-item={key}`; the
+ * between pages. Each option carries `data-indicator-item={key}`; the
  * indicator is an absolutely positioned element at the root's top left (the root is
  * `relative`), moved to the active option's offset and size: x and width, and y and height for
  * a row that wraps. The first placement, a resize, and every move under reduced motion or a
@@ -158,7 +158,7 @@ export function useSlidingIndicator(
     }
     const to = { x: item.offsetLeft, y: item.offsetTop, width: item.offsetWidth, height: item.offsetHeight, autoAlpha: 1 };
     // One tween per change; a new one takes over mid-glide (overwrite).
-    // Quick and front-loaded (2026-11-17): most of the way in the first frames, then it settles.
+    // Quick and front-loaded: most of the way in the first frames, then it settles.
     if (glide && live && placed.current) gsap.to(el, { ...to, duration: DUR.enter, ease: EASE.snap, overwrite: true });
     else gsap.set(el, { ...to, overwrite: true });
     placed.current = true;
@@ -178,7 +178,7 @@ export function useSlidingIndicator(
   useEffect(() => {
     const node = root.current;
     if (!node || typeof ResizeObserver === "undefined") return;
-    // Mid-glide, a layout change re-aims the glide instead of cutting it short (2026-11-17).
+    // Mid-glide, a layout change re-aims the glide instead of cutting it short.
     const ro = new ResizeObserver(() => place.current(!!indicator.current && gsap.isTweening(indicator.current)));
     ro.observe(node);
     for (const child of Array.from(node.children)) ro.observe(child);
@@ -188,12 +188,12 @@ export function useSlidingIndicator(
 
 /** A segmented control's outer height (26px options, 2px padding, 1px border), for a button set beside one. */
 export const SEGMENTED_HEIGHT = "h-control";
-/** A segmented option's padding and text, shared with a button set beside the control. Roomier since
- *  2026-11-17 so every filter reads as a sturdy control. */
+/** A segmented option's padding and text, shared with a button set beside the control. Roomy
+ *  so every filter reads as a sturdy control. */
 export const SEGMENT_TEXT = "px-[12px] text-meta";
 
 /**
- * Segmented control (design critique finding 10). One look, two meanings:
+ * Segmented control. One look, two meanings:
  * - with `panels` (an id base), it switches what a panel shows: a `tablist` of `tab`s, each
  *   `aria-controls` its `<TabPanel>`. Arrow keys, Home and End move and select (one tab stop).
  * - without, it is a filter or a mode: an `aria-pressed` button group.
@@ -269,7 +269,7 @@ export function Segmented<T extends string>({
           >
             {/* The width is the medium-weight label's (an invisible ::after copy), picked or not, so
                 picking an option never resizes it: a resize re-measures the indicator in place and
-                cut the glide short (2026-11-17). */}
+                cut the glide short. */}
             <span
               data-label={typeof o.label === "string" ? o.label : undefined}
               className="inline-flex flex-col after:invisible after:h-0 after:overflow-hidden after:font-medium after:content-[attr(data-label)]"
@@ -422,7 +422,7 @@ export function Dialog({
           role={alert ? "alertdialog" : "dialog"}
           aria-modal="true"
           aria-label={label}
-          // Never taller than the window below its top: a long dialog scrolls inside (viewport audit, 2026-12-03).
+          // Never taller than the window below its top: a long dialog scrolls inside.
           style={{ width, top, maxHeight: `calc(100% - ${top + 16}px)` }}
           className="absolute left-1/2 flex -translate-x-1/2 animate-rise-in flex-col overflow-y-auto overscroll-contain rounded-dialog border border-line-input bg-panel shadow-dialog outline-none"
         >

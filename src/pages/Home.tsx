@@ -49,7 +49,7 @@ export function Home() {
     <div ref={root} className="flex h-full flex-col gap-[22px] overflow-y-auto overflow-x-hidden px-8 pb-[22px] pt-[26px]">
       <div className="flex min-h-control flex-wrap items-center gap-2 text-meta">
         <span className={`min-w-[160px] flex-1 text-body transition-colors duration-drain ease-ui ${open ? "text-muted" : "text-text"}`}>{formatDate(new Date())}</span>
-        {/* Sealed, the streak, search and Customize step aside (decided 2026-11-16) and come back
+        {/* Sealed, the streak, search and Customize step aside and come back
             when the seal ends, the streak already counting it. An event keeps them. */}
         <div
           data-testid="home-tools"

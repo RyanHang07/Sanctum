@@ -5,7 +5,7 @@ import { useFocusToday } from "../../state/session";
 import { minutes } from "../../lib/time";
 import type { DayStat, StatsOverview } from "../../lib/types";
 
-/** A day's cell in the strip: 6 by 12, the decided day states. Kept is the second color. */
+/** A day's cell in the strip: 6 by 12, the day states. Kept is the second color. */
 function DayCell({ d, today, focused, goal, met }: { d: DayStat; today: boolean; focused: number; goal: number; met: boolean }) {
   const base = "relative box-border block h-3 w-[6px] rounded-[2px]";
   if (today && (d.status === "today" || d.status === "kept")) {
@@ -73,7 +73,7 @@ export function StreakChip({ o, delay }: { o: StatsOverview | null; delay: numbe
       className="group relative flex h-control shrink-0 items-center gap-[10px] rounded-control border border-line bg-panel px-[10px] text-meta text-text transition-colors duration-ui ease-ui hover:border-line-input"
     >
       <Odometer text={String(n)} delay={delay} className="font-mono font-medium" />
-      {/* The dot sits in its own slot, the same gap on each side (2026-11-21). */}
+      {/* The dot sits in its own slot, the same gap on each side. */}
       <span className="flex items-center gap-[6px]">
         <span className="text-muted">day streak</span>
         {/* Never miss twice: yesterday was missed, so today keeps it alive. */}

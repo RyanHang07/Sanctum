@@ -14,9 +14,9 @@ use tauri::{AppHandle, Manager};
 
 const POLL_EVERY: Duration = Duration::from_secs(4);
 const EMERGENCY_KEY: &str = "emergency_used_at";
-/// Uptime when the emergency unlock was last used here (2026-11-17), so a clock set forward can't
+/// Uptime when the emergency unlock was last used here, so a clock set forward can't
 /// bring it back before midnight. Stays on this device; `emergency_used_at` syncs, so one unlock a
-/// day counts across all your devices (2026-12-01). Stored as `<used at>:<uptime>`, so a use on
+/// day counts across all your devices. Stored as `<used at>:<uptime>`, so a use on
 /// another device never borrows this device's uptime.
 const EMERGENCY_UPTIME_KEY: &str = "emergency_used_uptime";
 
@@ -33,8 +33,8 @@ fn uptime_at(last_used: Option<i64>, stored: Option<&str>) -> Option<u64> {
 pub struct Unlock {
     ladder: Ladder,
     /// The partner's name when one is linked; None means the solo path. Starts from the link
-    /// remembered in settings and is only cleared by a lookup that reached the server
-    /// (2026-11-17), so offline or signed out never reads as solo.
+    /// remembered in settings and is only cleared by a lookup that reached the server,
+    /// so offline or signed out never reads as solo.
     partner: Option<String>,
     last_poll: Option<Instant>,
     /// Why level 3 fell back to the solo cooldown.
@@ -44,7 +44,7 @@ pub struct Unlock {
 #[derive(Default)]
 pub struct State {
     current: Mutex<Option<Unlock>>,
-    /// A partner answer check is on the network (2026-11-17): a slow one used to queue a call
+    /// A partner answer check is on the network: a slow one used to queue a call
     /// per view poll behind it. Polls meanwhile skip the check and show what's known.
     checking: AtomicBool,
     /// Held while ladder_open looks the partner up; a second open waits on it and reuses the
@@ -119,7 +119,7 @@ fn view(u: &Unlock, shared: &Shared, now: i64) -> LadderView {
     }
 }
 
-/// Who the partner is after a lookup (2026-11-17). Only an answer from the server can say
+/// Who the partner is after a lookup. Only an answer from the server can say
 /// "none"; a lookup that couldn't reach it keeps what's known, or what settings remember.
 pub(crate) fn resolve_partner(current: Option<String>, lookup: cloud::PartnerLookup, remembered: Option<String>) -> Option<String> {
     match lookup {
@@ -129,7 +129,7 @@ pub(crate) fn resolve_partner(current: Option<String>, lookup: cloud::PartnerLoo
     }
 }
 
-/// An answer that was asked for one session and one request still applies (2026-11-17): the
+/// An answer that was asked for one session and one request still applies: the
 /// session may have ended and another started, or the request been cancelled and re-sent.
 pub(crate) fn still_applies(ladder: &Ladder, session_id: i64, request_id: Option<&str>) -> bool {
     ladder.session_id == session_id
@@ -142,7 +142,7 @@ pub(crate) fn still_applies(ladder: &Ladder, session_id: i64, request_id: Option
 /// Runs `f` on the running session's ladder, creating it on first use.
 fn with_ladder<T>(app: &AppHandle, f: impl FnOnce(&mut Unlock, i64) -> Result<T, String>) -> Result<(T, LadderView), String> {
     let shared = app.state::<Shared>();
-    // The seal's monotonic clock (2026-11-17): the waits used to read the wall clock, so setting
+    // The seal's monotonic clock: the waits used to read the wall clock, so setting
     // it forward skipped them.
     let Some((id, now)) = shared.engine.session_clock() else { return Err("No session is running.".into()) };
     let mut guard = shared.unlock.current.locked();
@@ -220,7 +220,7 @@ fn poll(app: &AppHandle) -> Result<LadderView, String> {
     // Held through an approval's finish, so a second poll can't end the session again.
     if let Some(((session_id, id), _claim)) = check {
         let answer = cloud::unlock_request_status(app, &id);
-        // Only for the session and request it was asked for (2026-11-17).
+        // Only for the session and request it was asked for.
         let Some((approved, view)) = with_same(app, session_id, Some(&id), |u, now| {
             u.last_poll = Some(Instant::now());
             let expired = u.ladder.expires_at().is_some_and(|t| now >= t);
@@ -370,7 +370,7 @@ pub fn emergency_unlock(app: AppHandle, reason: String) -> Result<(), String> {
     if reason.is_empty() {
         return Err("Say what the emergency is.".into());
     }
-    // Marked used before the seal ends (2026-11-17, L8), so a crash in between can't give it back.
+    // Marked used before the seal ends, so a crash in between can't give it back.
     {
         let conn = shared.db.locked();
         let _ = db::set_setting(&conn, EMERGENCY_KEY, &now.to_string());

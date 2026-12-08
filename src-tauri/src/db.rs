@@ -51,7 +51,7 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
     ("0036_sync_switch_per_category", include_str!("../migrations/0036_sync_switch_per_category.sql")),
 ];
 
-/// Every table SPEC 5.1 requires.
+/// Every table the schema requires.
 pub const EXPECTED_TABLES: &[&str] = &[
     "activity",
     "blocked_attempts",
@@ -91,12 +91,12 @@ pub fn files(path: &Path) -> [PathBuf; 3] {
     ["", "-wal", "-shm"].map(|ext| PathBuf::from(format!("{}{ext}", path.display())))
 }
 
-/// Startup's open (2026-11-17): before pending migrations run on an existing database, its files
+/// Startup's open: before pending migrations run on an existing database, its files
 /// are copied to `backups` with the time `stamp`, and a failure comes back as a message that
 /// says where that copy is, instead of a panic. No copy, no migration.
 pub fn open_at_launch(path: &Path, backups: &Path, stamp: &str) -> Result<Connection, String> {
     finish_interrupted_replace(path);
-    // 2026-11-17: data from a newer Sanctum used to open as is. Read-only first, so the file is
+    // Data from a newer Sanctum used to open as is. Read-only first, so the file is
     // left exactly as it was.
     if path.exists() {
         let peek = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)
@@ -138,7 +138,7 @@ fn copy_files(path: &Path, dir: &Path) -> std::io::Result<()> {
 /// Swaps the database at `path` for a new one (Start over, Restore). `fill` puts the new file at
 /// `path` (or nothing, for a fresh one) and `setup` runs on the opened result. The old files are
 /// renamed aside first and only deleted once the new database is open; on any failure they're
-/// put back and `conn` is reopened on them (2026-11-17: it used to be left on an empty in-memory
+/// put back and `conn` is reopened on them (it used to be left on an empty in-memory
 /// database when Windows refused to delete a file another process held open).
 pub fn replace(
     conn: &mut Connection,
@@ -149,7 +149,7 @@ pub fn replace(
     // Close the live connection so its files can move.
     drop(std::mem::replace(conn, Connection::open_in_memory().text()?));
     let live = files(path);
-    // A name of their own (2026-11-17): a fixed `.old` was deleted by the next replace, even when
+    // A name of their own: a fixed `.old` was deleted by the next replace, even when
     // a failed put-back had left the only copy of the data there.
     let tag = format!("{}-{}", chrono::Local::now().format("%Y%m%d%H%M%S%f"), std::process::id());
     let aside = live.clone().map(|p| PathBuf::from(format!("{}.old-{tag}", p.display())));
@@ -230,7 +230,7 @@ pub fn finish_interrupted_replace(path: &Path) {
     }
 }
 
-/// Moves `old` back to `from`, waiting out a short hold (2026-11-17): the guard opens the new
+/// Moves `old` back to `from`, waiting out a short hold: the guard opens the new
 /// file for a few milliseconds each tick, and one try used to leave the data stranded aside.
 fn put_back(old: &Path, from: &Path) -> bool {
     for i in 0..20 {
@@ -249,7 +249,7 @@ fn put_back(old: &Path, from: &Path) -> bool {
     false
 }
 
-/// Bumped each time Start over or Restore swaps the database (2026-11-17), so work that began on
+/// Bumped each time Start over or Restore swaps the database, so work that began on
 /// the old one (a calendar sync) can tell and drop its writes instead of landing in the new one.
 #[derive(Default)]
 pub struct Generation(AtomicU64);

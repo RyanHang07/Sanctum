@@ -10,16 +10,16 @@ import { usePlanner } from "../state/planner";
 import { canMove, dragProps } from "./week/drag";
 import { selectProps, useSelectedKey } from "./itemSelect";
 
-// Tomorrow on Today (2026-11-20): with the setting on (Setup › Behavior › Tomorrow on Today),
+// Tomorrow on Today: with the setting on (Setup › Behavior › Tomorrow on Today),
 // Today's list has a Today | Tomorrow switch. Tomorrow lists the next day's own items (no
-// routines, 2026-12-07) in time order, checks
+// routines) in time order, checks
 // off like today, and takes items dropped on its tab. The tab carries a second-color dot when
 // tomorrow has anything open, or (Setup › Behavior › Mark tomorrow) only what starts before a
 // chosen time, and those rows carry the same mark. Off by default.
 
 /**
  * Which day Today's list shows, and a counter that replays the reset refresh. A store rather
- * than local state so the dev panel can drive both (2026-11-20); the app only ever moves `tab`
+ * than local state so the dev panel can drive both; the app only ever moves `tab`
  * from the tabs and never bumps `resets`. `blank`: dev tools only, shows tomorrow as empty
  * (previewing the dot arriving at a reset).
  */
@@ -37,7 +37,7 @@ export const cutoffLabel = (before: string) => (before === "12:00" ? "noon" : sh
 
 /**
  * Open before done; timed items first by time, then the rest in their order. Routines are left
- * out (2026-12-07): Tomorrow lists only what's planned for that day; routines show on Today.
+ * out: Tomorrow lists only what's planned for that day; routines show on Today.
  */
 function ordered(items: AgendaItem[]): AgendaItem[] {
   return items.filter((i) => i.kind !== "routine").sort(
@@ -50,7 +50,7 @@ function TomorrowRow({ item, before }: { item: AgendaItem; before: string | null
   const morning = before !== null && marked(item, before);
   const toggle = usePlanner((s) => s.toggle);
   const selected = useSelectedKey() === item.key;
-  // Only the selected row drags (2026-11-20), so a stray press-and-move does nothing.
+  // Only the selected row drags, so a stray press-and-move does nothing.
   const drag = selected ? dragProps(item) : {};
   return (
     <div
@@ -68,7 +68,7 @@ function TomorrowRow({ item, before }: { item: AgendaItem; before: string | null
       {item.kind === "event" ? (
         <EventMark size={16} />
       ) : (
-        // Tomorrow's items check off here too (2026-11-20), the same as today's.
+        // Tomorrow's items check off here too, the same as today's.
         <Check checked={item.done} done={item.done} label={item.title} onToggle={() => void toggle(item)} />
       )}
       <span className={`min-w-0 grow truncate ${item.done ? "text-muted line-through" : "text-text"}`} title={item.title}>

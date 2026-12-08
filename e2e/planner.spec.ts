@@ -36,7 +36,7 @@ test.describe("Quick add", () => {
   });
 
   test("Enter pressed twice fast adds the task once", async ({ app }) => {
-    // Fixed 2026-12-02 (was: QuickAdd's add() has no in-flight guard, so a second Enter saves again).
+    // Fixed (was: QuickAdd's add() has no in-flight guard, so a second Enter saves again).
     const field = await quickAdd(app);
     await field.fill("Pay rent");
     await field.evaluate((el) => {

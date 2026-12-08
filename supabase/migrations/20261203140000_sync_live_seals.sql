@@ -1,4 +1,4 @@
--- Cross-device sync: live seals on your other devices (decided 2026-12-03, 3.5f).
+-- Cross-device sync: live seals on your other devices.
 -- Each device row carries a live note: while that device is sealed, a small ciphertext sealed
 -- under the vault key like an op (the session's sync id, profile, start, planned end, focus so
 -- far, idle, the writer's clock). The other devices read it with the device list they already

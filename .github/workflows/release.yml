@@ -2,10 +2,10 @@ name: Release
 
 # Push a tag like v0.2.0 (matching the version in tauri.conf.json and Cargo.toml) to build the
 # Windows installer and the Mac .dmg and publish them, with latest.json for the in-app updater.
-# Neither is code-signed yet (Windows decided 2026-09-30; Mac ad-hoc until an Apple Developer ID,
-# 2026-12-07): SmartScreen warns once on Windows, and a Mac needs Open Anyway the first time.
+# Neither is code-signed yet (the Mac build is ad-hoc signed until an Apple Developer ID):
+# SmartScreen warns once on Windows, and a Mac needs Open Anyway the first time.
 #
-# Mac support Slice 8 (2026-12-07): one draft release, the Windows build and then the Mac build
+# Mac support: one draft release, the Windows build and then the Mac build
 # upload into it (each adds its entry to latest.json, so one at a time), and it's published only
 # once both installed copies' updates check out. The Mac runs only here (tags and test runs) and
 # in macos.yml on main, never on branches or pull requests.
@@ -155,7 +155,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/verify-update.mjs "${{ needs.draft.outputs.tag }}" --platform windows-x86_64,darwin-aarch64
-      # Published as soon as it checks out (decided 2026-10-29): installed copies see it within hours.
+      # Published as soon as it checks out: installed copies see it within hours.
       - name: Publish the release
         if: needs.draft.outputs.publish == 'true'
         shell: bash

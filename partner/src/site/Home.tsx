@@ -16,9 +16,9 @@ import journal from "../../../docs/screenshots/journal.png";
 import stats from "../../../docs/screenshots/stats.png";
 import trackers from "../../../docs/screenshots/trackers.png";
 
-// The home page (v0.2 site; flat and quiet since v0.4): what Sanctum is, shown with the app's own
-// screenshots, and the download. Copy follows SPEC.md, docs/guide, and CHANGELOG.md v0.4.0.
-// Headlines are one plain sentence (design/README.md). Sections rise in as they scroll into view,
+// The home page (flat and quiet since v0.4): what Sanctum is, shown with the app's own
+// screenshots, and the download. Copy follows docs/guide and CHANGELOG.md.
+// Headlines are one plain sentence. Sections rise in as they scroll into view,
 // their parts 40ms apart (site/motion.ts).
 
 function Shot({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
@@ -45,7 +45,7 @@ function Feature({ label, title, children, media, flip = false, id }: { label: s
 }
 
 /**
- * The download for this visitor (2026-12-06): the Windows installer on Windows, the Mac disk image
+ * The download for this visitor: the Windows installer on Windows, the Mac disk image
  * on a Mac once a release has one (early from v0.5.3: Apple silicon, macOS 13.3 or later; in testing
  * until then), and the downloads page for everyone else, and while GitHub hasn't answered for a Mac.
  */

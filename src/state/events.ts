@@ -70,7 +70,7 @@ export function connectNativeEvents(): () => void {
       });
     }),
     // The seal's end couldn't be written (a full or read-only disk). Rust ended it anyway and keeps
-    // retrying the save; say so once, plainly, so the user knows why (stability audit, 2026-11-17).
+    // retrying the save; say so once, plainly, so the user knows why.
     onNative<{ sessionId: number; what: "complete" | "unlock"; message: string }>(EVENTS.sealError, (e) => {
       store().showNotice({
         lead: "The seal ended, but it wasn't saved.",

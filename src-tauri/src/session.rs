@@ -270,14 +270,14 @@ pub fn heartbeat(conn: &Connection, id: i64, now: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// The heartbeat, with the uptime it was taken at (2026-11-17), so a restart in the same boot
+/// The heartbeat, with the uptime it was taken at, so a restart in the same boot
 /// can tell real time passed from the wall clock being set forward (`resume_clock`).
 pub fn heartbeat_at(conn: &Connection, id: i64, now: i64, uptime: u64) -> rusqlite::Result<()> {
     conn.execute("UPDATE sessions SET last_seen_at = ?1, last_seen_uptime = ?2 WHERE id = ?3", params![now, uptime as i64, id])?;
     Ok(())
 }
 
-/// The wall time to resume at (2026-11-17). In the same boot (uptime hasn't gone back), it's
+/// The wall time to resume at. In the same boot (uptime hasn't gone back), it's
 /// never later than the last heartbeat plus the uptime since: setting the clock forward and
 /// then killing Sanctum used to end the seal early. Across a reboot it's the wall clock.
 pub fn resume_clock(raw_now: i64, uptime: u64, last_seen: Option<i64>, last_seen_uptime: Option<i64>) -> i64 {
@@ -306,7 +306,7 @@ pub fn resume_after_boot(conn: &Connection, raw_now: i64, uptime: u64) -> (Optio
 }
 
 /// Logs one blocked launch and returns the session's attempt count.
-/// One transaction (2026-11-17), so the log and the count can't drift apart.
+/// One transaction, so the log and the count can't drift apart.
 pub fn record_attempt(conn: &Connection, id: i64, exe: &str, kind: &str, now: i64) -> rusqlite::Result<i64> {
     let tx = conn.unchecked_transaction()?;
     tx.execute(
@@ -335,7 +335,7 @@ pub fn log_tamper(conn: &Connection, id: i64, kind: &str, now: i64) -> rusqlite:
     tx.commit()
 }
 
-/// Runs a write, and once more if it fails (2026-11-17). Both failures are logged; the
+/// Runs a write, and once more if it fails. Both failures are logged; the
 /// second is returned.
 pub fn write_twice<T>(what: &str, mut write: impl FnMut() -> rusqlite::Result<T>) -> rusqlite::Result<T> {
     write()
@@ -382,7 +382,7 @@ pub struct Downtime {
 impl Downtime {
     pub fn detail(&self) -> &'static str {
         match self.kind {
-            "shutdown" => "the PC was shut down or restarted mid-seal",
+            "shutdown" => "the device was shut down or restarted mid-seal",
             "clock" => "the system clock was set forward mid-seal",
             _ => "Sanctum was closed mid-seal",
         }
@@ -433,7 +433,7 @@ fn unended_row(conn: &Connection) -> rusqlite::Result<Option<Unended>> {
 
 /// `resume`, also reporting a seal the downtime just broke. `booted_at` is when Windows last
 /// started (now minus uptime), which tells a shutdown from a closed or crashed Sanctum.
-/// One transaction (2026-11-17): a failure part way leaves the rows as they were.
+/// One transaction: a failure part way leaves the rows as they were.
 #[cfg(test)]
 pub fn resume_at(conn: &Connection, now: i64, booted_at: Option<i64>) -> rusqlite::Result<(Option<Active>, Option<Downtime>)> {
     resume_jumped(conn, now, booted_at, 0)
@@ -557,7 +557,7 @@ pub fn unended(conn: &Connection, now: i64, jumped_ms: i64) -> rusqlite::Result<
     }))
 }
 
-/// Startup's resume (2026-11-17). A failed resume used to read as "nothing running", so the
+/// Startup's resume. A failed resume used to read as "nothing running", so the
 /// window showed Open while the guard held the block. Now it's tried twice, and then the raw
 /// unended row seals until its planned end.
 #[cfg(test)]

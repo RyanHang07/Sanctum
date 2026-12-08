@@ -43,7 +43,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: /^Today/ })).not.toHaveAttribute("aria-description");
   });
 
-  it("hides the version in the rail, even on hover, so the button stays put (v0.3.3)", () => {
+  it("hides the version in the rail, even on hover, so the button stays put", () => {
     renderSidebar({ settings: { ...initial.settings, sidebarCollapsed: true } });
     const version = screen.getByText(/^v\d+\.\d+$/);
     expect(version.className).toContain("max-w-0");
@@ -51,7 +51,7 @@ describe("Sidebar", () => {
     expect(version).toHaveAttribute("aria-hidden", "true");
   });
 
-  describe("active indicator (motion spec §8)", () => {
+  describe("active indicator", () => {
     const ROW = 34;
     let restore: PropertyDescriptor | undefined;
     beforeEach(() => {

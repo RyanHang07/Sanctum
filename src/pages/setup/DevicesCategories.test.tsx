@@ -20,7 +20,7 @@ async function open() {
   return within(await screen.findByRole("region", { name: "What syncs" }));
 }
 
-describe("what syncs (decided 2026-12-02)", () => {
+describe("what syncs", () => {
   it("lists every category on, with History nested under Focus and planning", async () => {
     const section = await open();
     const switches = section.getAllByRole("switch");

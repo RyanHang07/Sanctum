@@ -64,7 +64,7 @@ function useShortcuts() {
     const onKey = (e: KeyboardEvent) => {
       const action = actionFor(e);
       if (!action) return;
-      // F11 fills the screen and gives it back, as in any Windows app (2026-11-24).
+      // F11 fills the screen and gives it back, as in any Windows app.
       if (action === "fullscreen") {
         e.preventDefault();
         void native.toggleFullscreen();
@@ -81,7 +81,7 @@ function useShortcuts() {
         e.preventDefault();
         s.navigate(action.slice(4) as TabId);
       } else if (action === "enterFocus" && s.appState === "open") {
-        // Not from a field: Ctrl+Enter while typing a note or a title stays with the text (2026-12-02).
+        // Not from a field: Ctrl+Enter while typing a note or a title stays with the text.
         if (isEditableTarget(e.target)) return;
         e.preventDefault();
         void enterFocus();
@@ -106,7 +106,7 @@ const SWAP_BEAT = DUR.ui;
 const SWAPPING = "data-swapping";
 
 /**
- * Moving between screens (2026-11-16, with the arches): the old screen fades out quickly
+ * Moving between screens (with the arches): the old screen fades out quickly
  * (SWAP_OUT), a short beat passes with only the still arches showing (SWAP_BEAT), then the new
  * screen rises in, a short fade up from 6px (RISE_FROM / RISE_TO), the same motion Pending's rows
  * cascade with. 120 + 120 + 240 = 480ms. The arches never move; only the content does.
@@ -279,7 +279,7 @@ export function AppShell() {
           className="relative h-full data-swapping:overflow-hidden data-swapping:[&_*]:[scrollbar-color:transparent_transparent]"
         >
           {/* Pages stop growing at the page token (1600px) and center: a 4K window doesn't stretch a
-              routine row across 3600px (viewport audit, 2026-12-03). */}
+              routine row across 3600px. */}
           <div key={shown} className="mx-auto h-full w-full max-w-page">
             {/* One page failing keeps the sidebar, the seal's timer and End early; a new tab starts clean. */}
             <ErrorBoundary kind="page">

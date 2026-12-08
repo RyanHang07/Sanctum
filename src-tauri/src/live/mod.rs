@@ -1,4 +1,4 @@
-//! Live sync, phase 3 (docs/decisions/2026-12-01-cross-device-sync.md, 3.1 and 3.2).
+//! Live sync.
 //!
 //! Each device sends what changed here as encrypted batches of entries, and applies the other devices'
 //! batches field by field: the newer clock wins. Clocks are hybrid logical clocks (wall time, a

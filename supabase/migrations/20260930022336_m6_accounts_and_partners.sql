@@ -1,4 +1,4 @@
--- Sanctum M6: optional accounts and the accountability partner (SPEC 4.6, 5.2).
+-- Sanctum: optional accounts and the accountability partner.
 -- RLS on every table. PINs are only touched by Edge Functions (service role).
 
 create table public.profiles_user (
@@ -141,7 +141,7 @@ $$;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- Removing a partner needs that partner's approval (SPEC 4.6), so the user can only ask.
+-- Removing a partner needs that partner's approval, so the user can only ask.
 create or replace function public.request_partner_removal()
 returns void language sql security definer set search_path = public as $$
   update partnerships set status = 'removal_requested'

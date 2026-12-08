@@ -1,4 +1,4 @@
--- v0.3.1 (decided 2026-10-30): research-backed additions to the seal.
+-- v0.3.1: research-backed additions to the seal.
 -- A seal's intent: what will be done (a specific goal) and the if-then plan for temptation.
 ALTER TABLE sessions ADD COLUMN goal TEXT;
 ALTER TABLE sessions ADD COLUMN plan TEXT;

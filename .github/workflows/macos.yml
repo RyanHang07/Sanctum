@@ -1,6 +1,6 @@
 name: macOS
 
-# macOS groundwork (v0.3, decided 2026-10-29): Sanctum builds and runs on a Mac, with the
+# macOS groundwork: Sanctum builds and runs on a Mac, with the
 # Windows-only parts (Protection, Windows Hello, Do Not Disturb, the app picker's Windows
 # sources, the taskbar) stubbed to say they aren't there yet. No Mac to test on, so this is
 # the check: it compiles, the tests pass, and an unsigned Sanctum.app comes out.

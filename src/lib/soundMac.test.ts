@@ -1,6 +1,6 @@
 import { encodeWav, soundRoute } from "./sound";
 
-// Mac support Slice 8 (2026-12-07): WKWebView won't start Web Audio until the window has been
+// Mac support: WKWebView won't start Web Audio until the window has been
 // clicked, so on a Mac a cue is rendered offline and played by the app through macOS.
 
 describe("where a cue plays", () => {

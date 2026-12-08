@@ -124,7 +124,7 @@ describe("DayChart motion", () => {
     rerender(chart(overview(later)));
     const today = bar(DATES[6]!);
     // The bar sits at its new height and scales up into it from the old one: a transform, so no
-    // frame reflows the chart (viewport audit, 2026-12-03).
+    // frame reflows the chart.
     expect(today.style.height).toBe(`${(126 / 240) * 100}%`);
     seek("stats-bars", 0);
     expect(Number(gsap.getProperty(today, "scaleY"))).toBeCloseTo(42 / 126);

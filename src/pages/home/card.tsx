@@ -8,7 +8,7 @@ export function at(t: number | Date): string {
   return shortTime(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
 }
 
-/** The card's top slot (2026-11-17): one 44px strip in every state, so the row below never moves
+/** The card's top slot: one 44px strip in every state, so the row below never moves
  *  as the card changes state. Open shows what's next, Sealed and In event what the cells don't. */
 export const SLOT = "flex h-11 shrink-0 items-center gap-3 rounded-control border pl-3 pr-1";
 export const CHIP = "shrink-0 rounded-[4px] px-[6px] py-[2px] text-micro font-medium";

@@ -8,7 +8,7 @@ import { useStore } from "../../state/store";
 import { DEVICES } from "../headlines";
 import { Body, Footer } from "./dialogParts";
 
-// --- Remove a device (decided 2026-12-02) ---
+// --- Remove a device ---
 
 /** "Laptop", "Laptop and Tablet", "Laptop, Tablet and Desk". */
 export function namesLine(names: string[]): string {

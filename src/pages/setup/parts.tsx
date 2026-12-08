@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { gsap, RISE_FROM, RISE_STAGGER, RISE_TO } from "../../lib/gsap";
 import { useMotion } from "../../lib/useMotion";
 
-// Building blocks for Setup sections (design/screens/Setup.dc.html).
+// Building blocks for Setup sections.
 
 /**
  * A box of settings. `titled={false}` is for a box that would repeat its section's name: the

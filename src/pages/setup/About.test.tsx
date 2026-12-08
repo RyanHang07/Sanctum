@@ -65,7 +65,7 @@ describe("Start over", () => {
       </>,
     );
     const section = within(screen.getByRole("region", { name: "Start over" }));
-    // The confirmation folds open (2026-11-20): shut at rest, open on Start over.
+    // The confirmation folds open: shut at rest, open on Start over.
     const folds = () => section.getAllByTestId("fold");
     expect(folds().every((f) => !f.hasAttribute("data-open"))).toBe(true);
     fireEvent.click(section.getByRole("button", { name: "Start over" }));

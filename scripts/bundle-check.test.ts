@@ -4,7 +4,7 @@ import { join } from "node:path";
 // @ts-expect-error: a plain .mjs script, no types
 import { BUDGET, MOCK_MARKERS, check, startupFiles } from "./bundle-check.mjs";
 
-// The window bundle guard (debloat plan, Phase A): CI builds the app and runs this check
+// The window bundle guard: CI builds the app and runs this check
 // (node scripts/bundle-check.mjs); these tests keep the check itself honest without a build.
 
 const root = join(__dirname, "..");
@@ -56,7 +56,7 @@ describe("bundle check", () => {
   });
 
   it("looks for strings the mock backend and dev seed really have", () => {
-    // The mock's domains live in src/lib/mock (debloat plan, Phase C); mockBackend.ts is their entry.
+    // The mock's domains live in src/lib/mock; mockBackend.ts is their entry.
     const files = ["src/lib/mockBackend.ts", "src/lib/devSeed.ts", ...readdirSync(join(root, "src/lib/mock")).map((f) => `src/lib/mock/${f}`)];
     const mock = files.map((p) => readFileSync(join(root, p), "utf8")).join("\n");
     for (const m of MOCK_MARKERS as string[]) expect(mock, m).toContain(m);

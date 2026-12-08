@@ -1,5 +1,5 @@
 /**
- * The frame the daily check-in and the weekly recap share (decided 2026-11-17): the same width,
+ * The frame the daily check-in and the weekly recap share: the same width,
  * the same place and the same least height, so the two moments read as one kind of thing. A short
  * check-in sits at that height like the recap; a long one grows past it until the window caps it
  * and its questions scroll.

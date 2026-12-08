@@ -22,7 +22,7 @@ const TAB_ICONS: Record<TabId, ReactNode> = {
 };
 
 const PILL: Record<AppState, { label: string; box: string; dot: string }> = {
-  // Open is the enabled green (2026-11-20), the same dot as the tray and the extension.
+  // Open is the enabled green, the same dot as the tray and the extension.
   open: { label: "Open", box: "border-line-input bg-transparent text-text", dot: "bg-ok ring-[3px] ring-ok-tint" },
   sealed: {
     label: "Sealed",
@@ -38,7 +38,7 @@ const PILL: Record<AppState, { label: string; box: string; dot: string }> = {
 
 const version = "v" + pkg.version.split(".").slice(0, 2).join(".");
 
-/** Fades what the rail hides; the sidebar's own width clips it (decided 2026-11-16). */
+/** Fades what the rail hides; the sidebar's own width clips it. */
 const fade = (collapsed: boolean) => `transition-opacity duration-enter ease-ui ${collapsed ? "pointer-events-none opacity-0" : "opacity-100"}`;
 
 /**
@@ -61,7 +61,7 @@ export function StatePill({ state, meta, compact = false }: { state: AppState; m
       </span>
       <span aria-hidden={compact || undefined} className={`flex min-w-0 grow items-center gap-[10px] ${fade(compact)}`}>
         <span className="shrink-0 whitespace-nowrap text-meta font-medium">{p.label}</span>
-        {/* The same text as the state, in the quieter color, and it shortens to fit (2026-11-21):
+        {/* The same text as the state, in the quieter color, and it shortens to fit:
             the mono "Quiet to 8:00 AM" ran past the box. */}
         {meta ? (
           <span data-testid="state-meta" title={meta} className="ml-auto min-w-0 truncate text-meta font-medium text-muted">
@@ -74,7 +74,7 @@ export function StatePill({ state, meta, compact = false }: { state: AppState; m
 }
 
 /**
- * The fold button. When the window is too narrow to open the sidebar (decided 2026-11-16), it
+ * The fold button. When the window is too narrow to open the sidebar, it
  * fades and shrinks away, out of the tab order, and comes back the same way when there's room.
  */
 function CollapseButton({ collapsed, onClick, hidden = false, className = "" }: { collapsed: boolean; onClick: () => void; hidden?: boolean; className?: string }) {
@@ -100,16 +100,16 @@ function CollapseButton({ collapsed, onClick, hidden = false, className = "" }: 
 }
 
 /**
- * The nav rows, with one active indicator that glides between them (motion spec §8). The
- * indicator draws the active row's background; the active icon takes the second color
- * (decided). Under reduced motion or a hidden window it jumps. It reads the active row's
+ * The nav rows, with one active indicator that glides between them. The
+ * indicator draws the active row's background; the active icon takes the second color.
+ * Under reduced motion or a hidden window it jumps. It reads the active row's
  * offsetTop, so the same code serves the 220px sidebar and the 60px rail.
  */
 function NavList({ collapsed }: { collapsed: boolean }) {
   const appState = useStore((s) => s.appState);
   const activeTab = useStore((s) => s.activeTab);
   const navigate = useStore((s) => s.navigate);
-  // A dot on Setup only when sync needs you (decided 2026-12-02).
+  // A dot on Setup only when sync needs you.
   const syncDot = useSyncStatus((s) => syncNeedsYou(s.status));
   useEffect(() => void useSyncStatus.getState().load(), []);
   const root = useRef<HTMLDivElement>(null);
@@ -186,7 +186,7 @@ function NavList({ collapsed }: { collapsed: boolean }) {
 }
 
 /**
- * App sidebar (design/screens/Sidebar.dc.html). Collapses to an icon rail (Ctrl B); the
+ * App sidebar. Collapses to an icon rail (Ctrl B); the
  * choice is remembered. Collapsed, labels move into tooltips and the pill becomes its dot.
  */
 export function Sidebar({ pillMeta }: { pillMeta?: string }) {

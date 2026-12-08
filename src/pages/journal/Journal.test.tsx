@@ -32,7 +32,7 @@ beforeEach(() => {
 
 const editorOf = () => (document.querySelector(".note-doc") as unknown as { editor: Editor }).editor;
 
-describe("journal prompts (v0.2)", () => {
+describe("journal prompts", () => {
   it("draws the same prompts for a day, different ones across days, in pick order", () => {
     const setup = { done: true, prompts: PROMPTS.slice(0, 8).map((p) => p.id), perDay: 3 };
     const a = promptsFor(setup, "2026-10-29");
@@ -58,13 +58,13 @@ describe("journal prompts (v0.2)", () => {
   });
 });
 
-describe("journal page (v0.2)", () => {
+describe("journal page", () => {
   it("is the page on first visit (no dialog): one screen, the lock, and Start writing", async () => {
     const page = render(<JournalPage />);
     let setup = within(await screen.findByRole("region", { name: "Journal setup" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button", { name: "Journal settings" })).toBeNull();
-    // No prompts step on first run (2026-11-17): just the lock, with one line on what it does.
+    // No prompts step on first run: just the lock, with one line on what it does.
     expect(setup.queryByRole("tablist", { name: "Themes" })).toBeNull();
     expect(setup.getByRole("heading", { level: 3 })).toHaveTextContent("Lock Your Journal (Optional)");
     expect(setup.getByTestId("journal-protection")).toHaveTextContent(PROTECTION);
@@ -181,7 +181,7 @@ describe("journal page (v0.2)", () => {
     expect(setup.getByRole("button", { name: "Save" })).toBeInTheDocument();
     const themes = setup.getByRole("tablist", { name: "Themes" });
     const tabs = within(themes).getAllByRole("tab");
-    // Four short tabs and the prompts: no quick picks, no blurbs (2026-11-20).
+    // Four short tabs and the prompts: no quick picks, no blurbs.
     expect(tabs.map((t) => t.textContent?.replace(/\d+$/, ""))).toEqual(["Plan", "Reflect", "Feelings", "Focus"]);
     expect(setup.queryByRole("group", { name: "Quick picks" })).toBeNull();
     expect(setup.queryByText(/Pages open blank/)).toBeNull();
@@ -245,7 +245,7 @@ const setUp = () => act(() => useJournal.getState().saveSetup({ done: true, prom
 const writePage = (date: string, body: string) =>
   mockJournal.days.set(date, { date, doc: JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: body }] }] }), body, updatedAt: Date.now() });
 
-describe("journal look back (v0.5)", () => {
+describe("journal look back", () => {
   it("finds the same day a month and a year back, skipping days a short month lacks", () => {
     expect(monthsBack("2026-11-16", 1)).toBe("2026-10-16");
     expect(monthsBack("2026-11-16", 12)).toBe("2025-11-16");
@@ -332,7 +332,7 @@ describe("journal look back (v0.5)", () => {
   });
 });
 
-describe("journal motion (v0.5)", () => {
+describe("journal motion", () => {
   it("slides the strip's highlight to the picked day", async () => {
     await setUp();
     await act(async () => void render(<JournalPage />));

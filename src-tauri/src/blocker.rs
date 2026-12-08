@@ -19,7 +19,7 @@ const PROTECTED: &[&str] = &[
     "shellexperiencehost.exe", "textinputhost.exe", "applicationframehost.exe", "lockapp.exe",
     "runtimebroker.exe", "systemsettings.exe", "securityhealthsystray.exe", "dllhost.exe", "narrator.exe",
     "magnify.exe", "osk.exe", "tabtip.exe", "msedgewebview2.exe", "sanctum.exe", "sanctum-bridge.exe",
-    // A Mac, by bundle id (Mac support, Slice 1, 2026-12-07): the desktop, the Dock, the login
+    // A Mac, by bundle id: the desktop, the Dock, the login
     // and password prompts, settings, Activity Monitor, the menu bar's own parts, Spotlight,
     // VoiceOver, and Sanctum. Apple's other apps (Music, Messages, TV) can still be flagged.
     "com.apple.finder", "com.apple.dock", "com.apple.loginwindow", "com.apple.systempreferences", "com.apple.systemsettings",
@@ -30,8 +30,8 @@ const PROTECTED: &[&str] = &[
 /// WebKit's helper processes draw Sanctum's own windows on a Mac.
 const PROTECTED_PREFIXES: &[&str] = &["com.apple.webkit."];
 
-/// How to refresh processes so each can be named: a Mac reads each one's path to find its app
-/// (Slice 2); Windows needs only the name.
+/// How to refresh processes so each can be named: a Mac reads each one's path to find its app;
+/// Windows needs only the name.
 pub(crate) fn refresh_kind() -> sysinfo::ProcessRefreshKind {
     let kind = sysinfo::ProcessRefreshKind::nothing();
     if cfg!(target_os = "macos") {
@@ -75,7 +75,7 @@ impl SealSet {
             flags.iter().filter(move |d| d.kind == kind).map(|d| d.value.to_lowercase())
         }
         // A catalog app flagged or opened by one name is sealed or kept open by all of them, so
-        // Discord flagged on Windows is sealed on a Mac (Slice 1).
+        // Discord flagged on Windows is sealed on a Mac.
         let opens = profile
             .map(|p| p.rules.iter().filter(|r| r.kind == "launch_app").flat_map(|r| appid::aliases(&r.value.to_lowercase())).collect())
             .unwrap_or_default();
@@ -168,8 +168,8 @@ pub struct SystemBlocker {
     sys: sysinfo::System,
     title_cooldown: HashMap<isize, Instant>,
     /// The watcher's last snapshot held a flagged app, and when `block_apps` last scanned: the
-    /// tick's full scan runs only when the watcher saw one, or every `SCAN_BACKSTOP` (race
-    /// review 2026-12-04: three full scans a second while sealed).
+    /// tick's full scan runs only when the watcher saw one, or every `SCAN_BACKSTOP` (it
+    /// used to be three full scans a second while sealed).
     watched_running: bool,
     scanned_at: Option<Instant>,
 }
@@ -317,7 +317,7 @@ mod tests {
 
     #[test]
     fn the_tick_skips_its_full_scan_until_the_watcher_sees_a_flagged_app() {
-        // Race review 2026-12-04: the tick's full scan every second repeated the watcher's.
+        // The tick's full scan every second repeated the watcher's.
         let mut b = SystemBlocker::new();
         b.set_rules(SealSet { apps: ["sanctum-test-none.exe".to_string()].into_iter().collect(), ..SealSet::default() });
         b.block_apps();
@@ -343,7 +343,7 @@ mod tests {
     #[test]
     fn an_app_started_since_the_last_scan_has_a_name() {
         // Pause mode names the app in front with exe_of; outside seals nothing else refreshes
-        // the list, so a new app had no name and was never paused (race review 2026-12-04).
+        // the list, so a new app had no name and was never paused.
         let mut b = SystemBlocker::new();
         let mut child = std::process::Command::new("cmd").args(["/c", "ping -n 3 127.0.0.1 >nul"]).spawn().unwrap();
         assert_eq!(b.exe_of(child.id()).as_deref(), Some("cmd.exe"));
@@ -391,7 +391,7 @@ mod tests {
         assert_eq!(title_hit("Graph algorithms - YouTube", &seal.titles), None);
     }
 
-    // Mac support, Slice 1 (2026-12-07).
+    // A Mac.
     #[test]
     fn a_flagged_catalog_app_is_sealed_by_its_name_on_either_os() {
         // Flagged on Windows, sealed on a Mac too, and the other way round.

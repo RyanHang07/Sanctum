@@ -51,7 +51,7 @@ describe("design tokens", () => {
     for (const r of refs) expect(KEYS, r).toContain(r.slice(4));
   });
 
-  it("Sanctum Dark comes through the theme pass unchanged (v0.4)", () => {
+  it("Sanctum Dark comes through the theme pass unchanged", () => {
     expect(themeById("sanctum-dark")!.palette).toEqual(SANCTUM_DARK.palette);
   });
 
@@ -117,7 +117,7 @@ describe("design tokens", () => {
       minHeight: 640,
       center: true,
       resizable: true,
-      // Maximize and F11 full screen (2026-11-24).
+      // Maximize and F11 full screen.
       maximizable: true,
       backgroundColor: tokens.color.app,
     });

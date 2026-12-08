@@ -1,4 +1,4 @@
-//! One list of distractions for every focus session (decided 2026-09-29): apps, sites and links,
+//! One list of distractions for every focus session: apps, sites and links,
 //! and title keywords. Flagged means blocked while sealed and counted as distracting time.
 //! Sites can keep pages open ("youtube.com/@mitocw").
 
@@ -46,7 +46,7 @@ pub struct NewDistraction {
 
 /// What a typed entry is: "discord.exe" an app, anything URL-shaped a site or link, else a keyword.
 /// Reverse-DNS text is also a domain ("notion.id"), so it's a Mac app only when the catalog knows
-/// it; Mac apps are otherwise picked from the app list (Slice 1, 2026-12-07).
+/// it; Mac apps are otherwise picked from the app list.
 pub fn guess_kind(input: &str) -> &'static str {
     let s = input.trim();
     if s.to_lowercase().ends_with(".exe") || appid::is_catalog_mac_id(&s.to_lowercase()) {
@@ -268,7 +268,7 @@ mod tests {
         assert_eq!(guess_kind("league of legends"), "keyword");
     }
 
-    // Mac support, Slice 1 (2026-12-07): reverse-DNS text is also a domain ("notion.id"), so
+    // Reverse-DNS text is also a domain ("notion.id"), so
     // typed text is a Mac app only when the catalog knows it.
     #[test]
     fn typed_bundle_ids_are_apps_only_when_the_catalog_knows_them() {

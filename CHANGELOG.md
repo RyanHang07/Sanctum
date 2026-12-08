@@ -820,7 +820,7 @@ The first update after v0.1.0. Details are under v0.1 features below.
 - **The Week tab reopens on the last view used** (`week_view`).
 - **Week header is stable:** the title and week navigation are on the left, and **New** and the view tabs (Week | List | Month | Routines) stay pinned on the right. New adapts to the view (a one-time item, or a routine).
 - **Hover focus in Week:** the day under the pointer (or being added to) widens and the others dim, with an animated width.
-- **List view**, modeled on the user's weekly agenda page. Days flow in two columns, Monday to Thursday then Friday to Sunday. Each day heading has its one-time items as checkboxes, a "To-do" row for quick add, then a **Repeat** group with that day's routines. Today is marked.
+- **List view**, laid out like a weekly agenda page. Days flow in two columns, Monday to Thursday then Friday to Sunday. Each day heading has its one-time items as checkboxes, a "To-do" row for quick add, then a **Repeat** group with that day's routines. Today is marked.
 - **Pending** (in List view): unfinished one-time items from the last 60 days. Checking one off clears it.
 
 ### Decisions made in this slice (review)
@@ -920,7 +920,7 @@ The first update after v0.1.0. Details are under v0.1 features below.
 - **Launcher.** `launch_profile` opens a profile's apps (via the saved shortcut, falling back to the app scan) and URLs (default browser). Apps that are already running get focused instead of opened again. Missing apps are reported. The last working launch path is saved per rule.
 - **Home uses real profiles.** The profile dropdown comes from the database, picking a profile applies its default duration, and the note is generated ("Opens LeetCode, NeetCode · seals 8"). With no profiles, Home shows an empty state and Enter focus is disabled.
 - **Work-type catalog** (`src/data/catalog.json`) mapping the onboarding work types to real rules. Onboarding (M5) will use it.
-- **Hover and motion polish** (from BACKLOG). Shared `Button` (primary, raised, ghost, tint, and quiet variants) with hover, press, disabled, and keyboard-focus states. Row hover on lists and rule panels, one shared motion scale (`duration-ui` 120ms, `duration-enter` 180ms, `ease-ui`), dialogs fade and rise in, toasts rise in. All of it respects `prefers-reduced-motion`.
+- **Hover and motion polish.** Shared `Button` (primary, raised, ghost, tint, and quiet variants) with hover, press, disabled, and keyboard-focus states. Row hover on lists and rule panels, one shared motion scale (`duration-ui` 120ms, `duration-enter` 180ms, `ease-ui`), dialogs fade and rise in, toasts rise in. All of it respects `prefers-reduced-motion`.
 - General toast for launch results and errors, alongside the locked-tab toast.
 - Mock backend (`src/lib/mockBackend.ts`) so `npm run dev` in a browser and the Vitest suite exercise the real UI flows without Tauri.
 

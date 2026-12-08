@@ -1,4 +1,4 @@
-// Sanctum extension service worker (SPEC 4.4, BACKLOG 4b). Talks to Sanctum through its
+// Sanctum extension service worker. Talks to Sanctum through its
 // native messaging host, seals sites with declarativeNetRequest, blocks tabs matching the
 // profile's keywords, and reports the active tab's domain (never the full URL) for Activity.
 
@@ -24,7 +24,7 @@ let lastDomain = undefined;
 let connected = false;
 /** Tab id -> the last page in it that wasn't sealed, for the blocked page's "Back to …". */
 let back = {};
-/** Pause mode (v0.3.1): site -> until (ms), the sites you said Go on to. Session storage. */
+/** Pause mode: site -> until (ms), the sites you said Go on to. Session storage. */
 let allowed = {};
 const ALLOW_MS = 15 * 60_000;
 const allowedNow = () => Object.keys(allowed).filter((s) => allowed[s] > Date.now());
@@ -40,7 +40,7 @@ async function pauseGo(site) {
   return true;
 }
 
-/** A thought the sealed page parked, waiting for Sanctum's answer (v0.3.1). */
+/** A thought the sealed page parked, waiting for Sanctum's answer. */
 let parking = null;
 const PARK_WAIT_MS = 5_000;
 
@@ -114,14 +114,14 @@ async function onMessage(msg) {
     await chrome.storage.local.set({ rules });
     await applyRules();
   } else if (msg.type === "reload") {
-    // Sanctum updated and put a newer copy of this extension in its folder (v0.3): load it.
+    // Sanctum updated and put a newer copy of this extension in its folder: load it.
     // The seal's rules and the theme are in storage, so nothing is lost across the reload.
     chrome.runtime.reload();
   } else if (msg.type === "parked") {
     parking?.(msg.ok === true);
     parking = null;
   } else if (msg.type === "theme") {
-    // The app's theme (v0.3): theme.js paints pages/popup; the toolbar icon follows too.
+    // The app's theme: theme.js paints pages/popup; the toolbar icon follows too.
     await chrome.storage.local.set({ theme: msg });
     await applyActionIcon(msg);
   } else if (msg.type === "online") {
@@ -130,7 +130,7 @@ async function onMessage(msg) {
   }
 }
 
-/** A seal Sanctum never lifted (it was closed, or the PC went off) and whose time is up. */
+/** A seal Sanctum never lifted (it was closed, or the device went off) and whose time is up. */
 const expired = (r) => r.sealed && r.endsAt && Date.now() > r.endsAt + STALE_MS;
 
 /** Lifts a seal that has run out while Sanctum is away, here, rather than hold it forever. */
@@ -223,7 +223,7 @@ chrome.alarms.onAlarm.addListener((a) => {
 
 /**
  * Keeps the browser's blocking rules matching `rules`: lifts an expired seal, and clears any
- * rule left behind with nothing sealed (e.g. after the PC went off mid-seal).
+ * rule left behind with nothing sealed (e.g. after the device went off mid-seal).
  */
 async function heal() {
   if (await liftIfExpired()) return;
@@ -258,7 +258,7 @@ function hexRgb(hex) {
 }
 /**
  * The tile takes the accent and the torii the text on it. Painting every pixel one colour left a
- * blank square (v0.3.3), so each pixel is placed between the tile's cobalt and white.
+ * blank square, so each pixel is placed between the tile's cobalt and white.
  */
 export function tintIcon(d, [r, g, b], [fr, fg, fb]) {
   for (let i = 0; i < d.length; i += 4) {
@@ -271,7 +271,7 @@ export function tintIcon(d, [r, g, b], [fr, fg, fb]) {
 }
 
 /**
- * The torii's ink on the accent tile (2026-11-20): white in a dark theme, as the app's own mark
+ * The torii's ink on the accent tile: white in a dark theme, as the app's own mark
  * and tray icon draw it; in a light theme, the text that sits on the accent (sealed-on), which is
  * the theme's dark ink. Using sealed-on everywhere drew a black arch on dark themes whose accent
  * is light.

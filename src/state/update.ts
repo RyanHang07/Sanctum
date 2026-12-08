@@ -4,7 +4,7 @@ import type { UpdateInfo } from "../lib/types";
 import { saveEverything } from "./quit";
 import { useStore } from "./store";
 
-// One-click updates (decided 2026-10-29). Sanctum downloads a new version in the
+// One-click updates. Sanctum downloads a new version in the
 // background (src-tauri/src/updates.rs); this holds what's ready, and the one click that
 // installs it and restarts. "Later" hides the notice until Sanctum next starts.
 

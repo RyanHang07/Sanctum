@@ -79,7 +79,7 @@ pub(super) fn hide_intercept(app: &AppHandle) {
 
 /// The intercept window's size in logical pixels, per kind. The centre cards are 420px wide in a
 /// 520px window (50px each side), tall enough with a plan for the seal ruler and the card's
-/// 0 12px 32px shadow, so the shadow is never clipped (redesign, Intercept.dc.html).
+/// 0 12px 32px shadow, so the shadow is never clipped.
 fn intercept_size(kind: &str, plan: bool) -> (f64, f64) {
     match kind {
         "title" => (380.0, if plan { 108.0 } else { 84.0 }),

@@ -1,5 +1,5 @@
 // Local calendar math for Today + Week. Dates are "YYYY-MM-DD" in local time;
-// weeks start Monday (Week.dc.html). A "day" rolls over at the daily reset time (4:00 AM),
+// weeks start Monday. A "day" rolls over at the daily reset time (4:00 AM),
 // so a late night still counts as the day you started it.
 
 import type { CalEvent, Routine, RoutineCheck, Todo } from "./types";
@@ -80,7 +80,7 @@ export function msUntilReset(now: Date = new Date(), resetTime = "04:00"): numbe
   return next.getTime() - now.getTime();
 }
 
-/** "8:00a", "4:30p" (Home.dc.html). */
+/** "8:00a", "4:30p". */
 export function shortTime(hhmm: string): string {
   const total = minutesOf(hhmm);
   const h = Math.floor(total / 60);

@@ -4,7 +4,7 @@ import { CustomEase } from "gsap/CustomEase";
 import { useGSAP } from "@gsap/react";
 import extra from "../theme/extra.json";
 
-// The only place GSAP is imported from (docs/decisions/2026-11-15-motion-spec.md §1.3).
+// The only place GSAP is imported from.
 // Durations and eases come from the same tokens Tailwind uses (src/theme/extra.json "motion"),
 // so a CSS transition and a GSAP tween with the same name move the same way.
 
@@ -31,7 +31,7 @@ export const EASE = Object.fromEntries(Object.keys(extra.motion.easing).map((k) 
 gsap.defaults({ duration: DUR.enter, ease: EASE.ui, overwrite: "auto" });
 
 /**
- * The rise-in (decided 2026-11-16): screens and Pending's rows come in the same way, a short fade
+ * The rise-in: screens and Pending's rows come in the same way, a short fade
  * up from 6px below. Screens rise as one; a list cascades its rows `RISE_STAGGER` apart.
  */
 export const RISE_FROM: gsap.TweenVars = { opacity: 0, y: 6 };

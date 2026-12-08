@@ -1,4 +1,4 @@
--- M11: trackers are fully custom (decided 2026-09-29). Adds text trackers (a short note per
+-- Trackers are fully custom. Adds text trackers (a short note per
 -- entry), ordering, and a log of which check-ins were answered or skipped each day.
 
 CREATE TABLE trackers_new (

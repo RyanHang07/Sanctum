@@ -1,4 +1,4 @@
-// Guards the window bundle (debloat plan, Phase A, 2026-12-04): builds the app the way the
+// Guards the window bundle: builds the app the way the
 // installer does and fails when what every window loads before its first paint (the entry chunk
 // and the chunks it imports statically) grows past the budget, or when the browser preview's
 // mock backend or dev seed ships. CI runs it after the unit tests: `node scripts/bundle-check.mjs`.
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
 /**
- * About 10% over what Phase A left on 2026-12-04: entry 449 kB; startup 636 kB, 203 kB gzipped
+ * About 10% over the trimmed bundle: entry 449 kB; startup 636 kB, 203 kB gzipped
  * (from one 1,566 kB chunk, 472 kB gzipped).
  */
 export const BUDGET = { entryKb: 495, startupKb: 700, startupGzipKb: 224 };

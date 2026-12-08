@@ -1,4 +1,4 @@
-//! The sync vault (docs/decisions/2026-12-01-cross-device-sync.md): one random key per
+//! The sync vault: one random key per
 //! account that encrypts everything sync puts on the server, so Supabase only ever holds
 //! ciphertext. The key lives in Windows Credential Manager on each device that syncs, and a copy
 //! wrapped by the recovery key sits on the server for the day no device is left.
@@ -119,7 +119,7 @@ const RECOVERY_WRAP: &str = "sanctum recovery wrap v1";
 /// The vault key, wrapped by the recovery key, for the server's `vault` row. The recovery key is
 /// already 256 random bits, so no password stretching is needed.
 /// The wrap is bound to its account and its key epoch, so an old wrap can't be put back beside a
-/// newer epoch once phase 3 rotates keys (security review 2026-12-01).
+/// newer epoch once keys rotate.
 fn wrap_context(user_id: &str, epoch: i64) -> Vec<u8> {
     format!("sanctum recovery wrap v2|{user_id}|{epoch}").into_bytes()
 }
@@ -141,7 +141,7 @@ pub fn to_key(bytes: &[u8]) -> Option<Key> {
 // --- This device's copy ---
 
 /// What Credential Manager holds: the account it belongs to, the key's epoch (raised when a device
-/// is removed, phase 3), and the key.
+/// is removed), and the key.
 #[derive(Clone)]
 pub struct Stored {
     pub user_id: String,
@@ -288,7 +288,7 @@ pub fn unwrap_recovery_any(wrapped: &[u8], recovery: &[u8; 32], user_id: &str, e
 /// the vault key, and kept when the vault key is forgotten (a removed device that joins again).
 pub fn device_secret() -> Result<Key, String> {
     // Only "there is none" makes a new one. A read that failed, or a damaged entry, is an error:
-    // a new key pair here would leave this device out of the next removal (review 2026-12-02).
+    // a new key pair here would leave this device out of the next removal.
     if let Some(raw) = crate::gcal::secret::read(DEVICE_TARGET)? {
         let raw = Zeroizing::new(raw);
         return unhex(&raw).and_then(|b| to_key(&b)).ok_or_else(|| "This device's key is damaged.".to_string());

@@ -1,5 +1,5 @@
 //! Small Win32 helpers for the launcher and blocker. Window handles cross threads as isize.
-//! A Mac gets the same through macapps.rs (Slice 2); other builds get inert stubs.
+//! A Mac gets the same through macapps.rs; other builds get inert stubs.
 
 use std::collections::HashSet;
 
@@ -63,7 +63,7 @@ mod imp {
             // InternalGetWindowText reads the title without sending the window a message. The
             // message GetWindowText sends goes to the owning thread and waits on it: for
             // Sanctum's own window that's the main thread, which a watcher holding a lock must
-            // never wait on (race review 2026-12-04).
+            // never wait on.
             let mut buf = vec![0u16; 1024];
             let n = InternalGetWindowText(hwnd, &mut buf).max(0);
             Some(Foreground { hwnd: hwnd.0 as isize, pid: pid_of(hwnd), title: String::from_utf16_lossy(&buf[..n as usize]) })
@@ -141,7 +141,7 @@ mod imp {
     }
 }
 
-/// A Mac (Mac support, Slices 2 and 3, 2026-12-07): `Foreground.hwnd` holds the front app's pid,
+/// A Mac: `Foreground.hwnd` holds the front app's pid,
 /// so focus and cooldowns are per app. With Accessibility the title is the app's front window's
 /// and minimize takes that one window; without it the title is empty and minimize hides the
 /// whole app, as Cmd+H does. Focusing brings the app forward.
@@ -212,7 +212,7 @@ mod imp {
 
 pub use imp::*;
 
-/// What names a running process for the blocker and activity (Slice 2): its lowercase exe name
+/// What names a running process for the blocker and activity: its lowercase exe name
 /// on Windows, its app's bundle id on a Mac (from the path, so helpers count as their app).
 pub fn app_id(name: &str, exe: Option<&std::path::Path>) -> String {
     #[cfg(target_os = "macos")]

@@ -4,7 +4,7 @@ import { useStore } from "../state/store";
 import { ExitFade } from "../lib/exitFade";
 
 /**
- * Bottom-center toast. Shows the locked-tab message from HomeFocus.dc.html
+ * Bottom-center toast. Shows the locked-tab message
  * ("Week is locked while you're sealed. End focus to open it.") or a general notice.
  */
 export function Toast() {

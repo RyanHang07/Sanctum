@@ -12,7 +12,7 @@ import type { Note } from "../../lib/types";
 import { ShareMenu } from "./ShareMenu";
 
 // One note's editor: its title, the text, share, pin, and delete. The Notes page and a note's own
-// window (2026-11-20) both show this, never both for the same note at once.
+// window both show this, never both for the same note at once.
 
 /** "2:14 PM" today, "Yesterday", or "Sep 28". */
 export function edited(ms: number, now = Date.now()): string {
@@ -42,7 +42,7 @@ export function NoteEditorPane({ n, onRequestDelete, onPopOut }: { n: Note; onRe
   const { edit, pin, fontSize, setFontSize } = useNotes();
   // The document as the editor last saw it: as it opened, then as typed here. The editor owns it
   // from there, except when the note's text changes somewhere else (another device's edit, synced
-  // in while the note is open): then the editor starts again from the new text (2026-12-03).
+  // in while the note is open): then the editor starts again from the new text.
   const seen = useRef<{ id: number; doc: string | null; round: number }>({ id: n.id, doc: n.doc, round: 0 });
   if (seen.current.id !== n.id) seen.current = { id: n.id, doc: n.doc, round: 0 };
   else if (n.doc !== seen.current.doc) seen.current = { id: n.id, doc: n.doc, round: seen.current.round + 1 };
@@ -52,7 +52,7 @@ export function NoteEditorPane({ n, onRequestDelete, onPopOut }: { n: Note; onRe
   return (
     <article aria-label={noteTitle(n)} className="@container flex min-h-0 grow flex-col gap-3">
       {/* Lined up with the note's text, past the gutter where blocks' drag handle sits. On a thin
-          pane (2026-12-03) "Edited" goes first, then Share's word; the buttons never clip. */}
+          pane "Edited" goes first, then Share's word; the buttons never clip. */}
       <div className="flex items-center gap-2" style={{ paddingLeft: GUTTER }}>
         {/* The ring sits on this wrapper, so the borderless title shows focus without a box of its own. */}
         <span className="focus-ring-within flex min-w-0 grow rounded-control">

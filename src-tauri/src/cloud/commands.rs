@@ -113,7 +113,7 @@ pub fn cloud_cancel_sign_in(shared: TauriState<Shared>) {
     shared.cloud.cancel.store(true, Ordering::SeqCst);
 }
 
-/// Never while sealed (2026-11-17), like deleting the account: the partner is part of the seal.
+/// Never while sealed, like deleting the account: the partner is part of the seal.
 #[tauri::command]
 pub async fn cloud_sign_out(app: AppHandle) -> Result<Status, String> {
     {

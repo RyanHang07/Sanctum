@@ -1,4 +1,4 @@
--- Milestone 1: local schema from SPEC 5.1.
+-- The local schema.
 -- Timestamps are unix milliseconds (INTEGER). Dates are 'YYYY-MM-DD', times are 'HH:MM' (local).
 
 CREATE TABLE profiles (

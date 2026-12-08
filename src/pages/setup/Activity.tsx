@@ -13,7 +13,7 @@ import type { ActivitySummary } from "../../lib/types";
 
 export { ActivityRulesSection, ruleKindOf } from "./ActivityRules";
 
-// Setup > Activity (redesigned 2026-11-16): today's totals, how apps and sites
+// Setup > Activity: today's totals, how apps and sites
 // count, and the counting settings in plain words. Everything stays on this device.
 
 const IDLE: { value: number; label: string }[] = AWAY_MINUTES.map((m) => ({ value: m, label: `${m} min` }));

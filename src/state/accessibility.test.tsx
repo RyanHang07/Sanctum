@@ -10,7 +10,7 @@ import { native } from "../lib/native";
 import { setPlatform } from "../lib/platform";
 import { ONBOARDING } from "../pages/headlines";
 
-// Mac support, Slice 3 (2026-12-07): the optional onboarding step, "Needs Accessibility" in Setup,
+// Mac support: the optional onboarding step, "Needs Accessibility" in Setup,
 // and the lost-permission notice. Windows has none of it and never polls.
 
 const initial = useStore.getState();

@@ -1,4 +1,4 @@
-// What the Sanctum extension blocks while you're sealed (SPEC 4.4, BACKLOG 4b). Pure functions,
+// What the Sanctum extension blocks while you're sealed. Pure functions,
 // shared by the service worker and the tests (src/lib/extensionRules.test.ts).
 //
 // rules = { sealed, profile, endsAt, sites: [{ domain, allow: [prefix] }], keywords: [word] }
@@ -59,7 +59,7 @@ export function keywordHit(url, title, rules) {
 
 /**
  * declarativeNetRequest rules: redirect each sealed site to the blocked page, with its exceptions
- * allowed. In pause mode (v0.3.1, not sealed) each flagged site goes to the same page asking
+ * allowed. In pause mode (not sealed) each flagged site goes to the same page asking
  * "Still want it?", except the sites you said Go on to (`allowed`, bare domains).
  */
 export function netRules(rules, allowed = []) {

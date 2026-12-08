@@ -50,7 +50,7 @@ function drag(from: HTMLElement, to: HTMLElement) {
   fireEvent.dragEnd(from, { dataTransfer });
 }
 
-describe("Home Today list (v0.1)", () => {
+describe("Home Today list", () => {
   it("puts routines on the left and the day's items on the right, sinks checked items, and drags untimed ones", async () => {
     const day = todayKey();
     const base = { profileId: null, active: true, daysMask: EVERY_DAY, durationMin: null };
@@ -112,7 +112,7 @@ describe("Home Today list (v0.1)", () => {
   });
 });
 
-describe("Home counters (v0.1.4)", () => {
+describe("Home counters", () => {
   it("makes a counter in the routine editor, adds amounts with notes, and checks it off at the goal", async () => {
     const day = todayKey();
     await act(() => useTrackers.getState().load());
@@ -136,7 +136,7 @@ describe("Home counters (v0.1.4)", () => {
     // Pinned at the top, not a checkbox row.
     expect(screen.queryByRole("checkbox", { name: "Protein" })).toBeNull();
     const amount = within(counter).getByLabelText("Add to Protein");
-    // Sized to the unit's text, capped, and cut short with an ellipsis past that (2026-11-24).
+    // Sized to the unit's text, capped, and cut short with an ellipsis past that.
     expect(amount).toHaveClass("field-sizing-content", "min-w-[64px]", "max-w-[140px]", "text-ellipsis");
     expect(amount).toHaveAttribute("title", amount.getAttribute("placeholder"));
     const note = within(counter).getByLabelText("Note for Protein");
@@ -165,7 +165,7 @@ describe("Home counters (v0.1.4)", () => {
   });
 });
 
-describe("Home Pending tab (v0.1)", () => {
+describe("Home Pending tab", () => {
   it("sits folded under Today, opens, and adds an item with no day", async () => {
     const day = todayKey();
     await act(() => usePlanner.getState().ensure(day, addDays(day, 1)));
@@ -398,7 +398,7 @@ describe("Home", () => {
     await act(async () => void render(<Home />));
     expect(screen.getByTestId("suggestion")).toHaveTextContent("No focus block on your schedule.");
     await act(async () => fireEvent.click(within(screen.getByTestId("suggestion")).getByRole("button", { name: "Dismiss" })));
-    // The slot stays (2026-11-17), so the row below never moves: a line for the day fills it.
+    // The slot stays, so the row below never moves: a line for the day fills it.
     expect(screen.getByTestId("suggestion")).toHaveAttribute("data-kind", "idle");
     expect(OPEN_IDLE).toContain(screen.getByTestId("suggestion").textContent);
     expect(await native.getSetting("home_layout")).toContain("hint");
@@ -479,7 +479,7 @@ describe("Home seal preview (M11)", () => {
   });
 
   it("doesn't scan processes while the window is hidden, and reads again on focus", async () => {
-    // Race review 2026-12-04: the 4 s poll scanned every process even with the window in the tray.
+    // The 4 s poll once scanned every process even with the window in the tray.
     await withSampleProfiles();
     const preview = vi.spyOn(native, "previewSeal").mockResolvedValue([]);
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);

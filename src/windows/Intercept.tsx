@@ -48,7 +48,7 @@ export interface SealTick {
 }
 
 /**
- * The seal ruler's ticks (Intercept.dc.html): minor every 5 minutes and major every 15 for a seal
+ * The seal ruler's ticks: minor every 5 minutes and major every 15 for a seal
  * up to two hours; longer seals thin out (minor 10 or 30, major every hour) so the marks never
  * crowd. The ends are the card's corners, so they're left out.
  */
@@ -103,9 +103,9 @@ function Returning({ left }: { left: number }) {
   );
 }
 
-/** "Discord stays sealed." overlay (design/gate-canvas/project/Intercept.dc.html). Auto-returns
+/** "Discord stays sealed." overlay. Auto-returns
  *  after 5s. The card appears in place (it came from nowhere, so it doesn't travel), then the
- *  seal ruler fills to now (motion spec §7). */
+ *  seal ruler fills to now. */
 export function SealedAppCard({ p, onBack, onBreak }: { p: Payload; onBack: () => void; onBreak: () => void }) {
   const left = useAutoReturn(p, onBack);
   const card = useRef<HTMLDivElement>(null);
@@ -187,7 +187,7 @@ export function PauseCard({ p, onAnswer }: { p: Payload; onAnswer: (goOn: boolea
     return () => window.removeEventListener("keydown", onKey);
   }, [onAnswer]);
   const left = Math.max(0, Math.ceil(((p.endsAt ?? 0) - now) / 1000));
-  // Worded like the other cards (2026-11-20): "{app} waits ...", and Back to work as the way out.
+  // Worded like the other cards: "{app} waits ...", and Back to work as the way out.
   const headline = HEADLINE.pauseWaits(p.label);
   return (
     <div role="alertdialog" aria-label={headline} className="flex w-[420px] animate-fade-in flex-col overflow-hidden rounded-dialog border border-line-input bg-panel shadow-toast">
@@ -244,7 +244,7 @@ export function QuietCard({ p, onBack, onPause }: { p: Payload; onBack: () => vo
           </Button>
         )}
         <Returning left={left} />
-        {/* Always "Back to work" (2026-11-20): an app's long name pushed the button out of the card. */}
+        {/* Always "Back to work": an app's long name pushed the button out of the card. */}
         <Button variant="primary" className="shrink-0 gap-[10px] px-[14px]" onClick={onBack}>
           Back to work
           <Kbd onFill>↵</Kbd>

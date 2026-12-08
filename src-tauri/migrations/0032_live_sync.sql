@@ -1,7 +1,7 @@
--- Live sync, phase 3 (docs/decisions/2026-12-01-cross-device-sync.md, 3.2). Still nothing
+-- Live sync. Still nothing
 -- changes behavior until sync is turned on: these tables only fill while it runs.
 
--- This PC's hybrid logical clock (wall ms, counter, device), as sortable text, and how far it has
+-- This device's hybrid logical clock (wall ms, counter, device), as sortable text, and how far it has
 -- read the account's changes on the server.
 ALTER TABLE sync_control ADD COLUMN hlc TEXT NOT NULL DEFAULT '';
 ALTER TABLE sync_control ADD COLUMN cursor INTEGER NOT NULL DEFAULT 0;
@@ -23,7 +23,7 @@ CREATE TABLE sync_tombstones (
   PRIMARY KEY (tbl, row_key)
 );
 
--- Another PC's row merged into one here (two profiles with one name): its changes land here.
+-- Another device's row merged into one here (two profiles with one name): its changes land here.
 CREATE TABLE sync_alias (
   tbl      TEXT NOT NULL,
   from_key TEXT NOT NULL,
@@ -31,7 +31,7 @@ CREATE TABLE sync_alias (
   PRIMARY KEY (tbl, from_key)
 );
 
--- Changes from another PC whose parent row hasn't arrived yet (a todo before its profile).
+-- Changes from another device whose parent row hasn't arrived yet (a todo before its profile).
 CREATE TABLE sync_waiting (
   seq     INTEGER PRIMARY KEY,
   tbl     TEXT    NOT NULL,

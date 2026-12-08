@@ -4,7 +4,7 @@ import { gsap } from "../lib/gsap";
 import { setWindowShown } from "../lib/windowShown";
 import { clearMoments, getMoment } from "../lib/useMotion";
 
-// Motion test helpers (motion spec §11.2). Never wait on real time: seek timelines instead.
+// Motion test helpers. Never wait on real time: seek timelines instead.
 // src/test/setup.ts makes reduced motion the default, so every test lands on final values unless
 // it calls setReducedMotion(false).
 

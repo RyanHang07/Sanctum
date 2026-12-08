@@ -1,4 +1,4 @@
-// A partner resets their PIN from the partner page (SPEC 4.6). Hashed with argon2id here.
+// A partner resets their PIN from the partner page. Hashed with argon2id here.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { admin, caller, cors, fail, hashPin, json, validPin } from "../_shared/util.ts";
 

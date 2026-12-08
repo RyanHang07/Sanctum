@@ -9,13 +9,13 @@ import { THEMES, themeById } from "./themes";
 const pairs: [fg: string, bg: string, min: number][] = [
   ["text", "app", 7],
   ["text", "panel", 7],
-  // Toasts and chart tooltips (2026-11-20: imported themes had them inverted).
+  // Toasts and chart tooltips (imported themes had them inverted).
   ["text", "toast", 4.5],
   ["muted", "toast", 4.5],
   ["text-2", "panel", 4.5],
-  // A tracker's Routine / Tracked label, a small word on the raised surface (2026-11-24).
+  // A tracker's Routine / Tracked label, a small word on the raised surface.
   ["text", "raised", 4.5],
-  // A delete confirm: Deletes in the danger text, and the Delete button on its tint (2026-11-24).
+  // A delete confirm: Deletes in the danger text, and the Delete button on its tint.
   ["danger-text", "panel", 4.5],
   ["danger-text", "danger-tint", 4.5],
   ["muted", "app", 4.5],
@@ -40,7 +40,7 @@ const pairs: [fg: string, bg: string, min: number][] = [
   ["second-text", "app", 4.5],
   ["second-text", "panel", 4.5],
   ["second-text", "second-tint", 4.5],
-  // The enabled and delete colors (2026-11-20): their text reads on the page, the panel and the tint.
+  // The enabled and delete colors: their text reads on the page, the panel and the tint.
   ["ok", "app", 3],
   ["ok", "panel", 3],
   ["ok-text", "app", 4.5],
@@ -49,11 +49,11 @@ const pairs: [fg: string, bg: string, min: number][] = [
   ["danger-text", "app", 4.5],
   ["danger-text", "panel", 4.5],
   ["danger-text", "danger-tint", 4.5],
-  // UI audit (2026-11-18): the lightest heatmap step reads on the panel without an edge.
+  // The lightest heatmap step reads on the panel without an edge.
   ["heat-1", "panel", 2],
 ];
 
-describe("theme pass (v0.4)", () => {
+describe("theme pass", () => {
   it("every hand-picked second color and accent fix names a real theme", () => {
     for (const id of [...Object.keys(SECOND), ...Object.keys(ACCENT)]) expect(themeById(id), id).toBeDefined();
   });
@@ -97,7 +97,7 @@ describe("theme pass (v0.4)", () => {
     }
   });
 
-  it("the text on every heatmap step reads at 4.5:1 in every theme, from the theme's own colors (2026-11-24)", () => {
+  it("the text on every heatmap step reads at 4.5:1 in every theme, from the theme's own colors", () => {
     for (const t of THEMES) {
       const p = t.palette;
       for (const k of ["1", "2", "3"]) {
@@ -126,7 +126,7 @@ describe("theme pass (v0.4)", () => {
   });
 });
 
-describe("themes (v0.3)", () => {
+describe("themes", () => {
   it("includes Sanctum themes first and all OpenCode themes with unique ids", () => {
     expect(THEMES[0]!.id).toBe("sanctum-dark");
     expect(THEMES[1]!.id).toBe("sanctum-light");
@@ -153,7 +153,7 @@ describe("themes (v0.3)", () => {
 });
 
 describe("Open is the enabled green", () => {
-  // The app, tray and extension draw Open as a green dot, the same green on every theme's surfaces (2026-11-20).
+  // The app, tray and extension draw Open as a green dot, the same green on every theme's surfaces.
   it("is the theme's ok color in every theme", () => {
     for (const t of THEMES) expect(t.palette.open, t.id).toBe(t.palette.ok);
   });

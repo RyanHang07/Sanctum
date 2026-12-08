@@ -1,4 +1,4 @@
-//! Routines and one-time items. Routines repeat on weekdays (the spec's daily
+//! Routines and one-time items. Routines repeat on weekdays (daily
 //! goals); one-time items are todos on a date. Expanding routines into days happens in the UI
 //! (src/lib/planner.ts), where the local calendar lives; this module stores and validates.
 

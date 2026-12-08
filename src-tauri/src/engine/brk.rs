@@ -5,7 +5,7 @@ use crate::{session, Shared};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
-/// A break after a seal (decided 2026-10-30): the Distractions list stays blocked, like
+/// A break after a seal: the Distractions list stays blocked, like
 /// quiet hours, until it ends; then "Next block?" offers the same profile. Ending it early is
 /// free; it never touches streaks. Scheduled breaks beat taking them ad hoc (Biwer et al. 2023).
 #[derive(Serialize, Clone, Debug, PartialEq)]

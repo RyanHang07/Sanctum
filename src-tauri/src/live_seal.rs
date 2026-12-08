@@ -1,4 +1,4 @@
-//! Live seals on your other devices (decided 2026-12-03). While this device is sealed
+//! Live seals on your other devices. While this device is sealed
 //! it keeps a small note on its own device row, sealed under the vault key like an op: the
 //! session's sync id, its profile, when it started, its planned end with idle time added, its
 //! focus so far, whether it's idle now, and this device's clock at writing. The other devices

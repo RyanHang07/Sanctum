@@ -6,7 +6,7 @@ import { native } from "../lib/native";
 import { sampleProfiles } from "../lib/catalog";
 import { setPlatform } from "../lib/platform";
 
-// Mac support, Slice 0 (2026-12-06): the app's shortcuts and their labels on a Mac, through the
+// Mac support: the app's shortcuts and their labels on a Mac, through the
 // real shell. shortcuts.test.ts covers each key; this checks the shell uses that table.
 
 const initial = useStore.getState();

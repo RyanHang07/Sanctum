@@ -100,7 +100,7 @@ pub struct Shared {
     pub journal: journal::State,
     /// A downloaded update waiting for its click.
     pub update: updates::Ready,
-    /// Which database `db` is: bumped by Start over and Restore (2026-11-17).
+    /// Which database `db` is: bumped by Start over and Restore.
     pub db_generation: db::Generation,
 }
 
@@ -109,8 +109,8 @@ impl Shared {
         *self.app_state.locked() == AppState::Sealed
     }
 
-    /// After Start over or Restore swapped the database, called with `db` still locked
-    /// (2026-11-17): work begun on the old one is told, and the activity tracker forgets the
+    /// After Start over or Restore swapped the database, called with `db` still locked:
+    /// work begun on the old one is told, and the activity tracker forgets the
     /// rows it was growing there (their ids mean other rows now).
     pub fn replaced(&self) {
         self.db_generation.bump();
@@ -150,13 +150,13 @@ pub fn run() {
                 let _ = guard::log_restart(&conn, session::now_ms(), tamper::uptime_ms());
             }
 
-            // Start with Windows is on by default (SPEC 4.11 step 6). The startup entry is
+            // Start with Windows is on by default. The startup entry is
             // rewritten on every launch, so an update or reinstall can't lose it; the
             // on/off switch is Windows' own (src/startup.rs).
             startup::ensure(app.handle(), Some(&conn));
             // Images no note uses any more (a day old or older).
             let _ = note_images::sweep(&conn, session::now_ms());
-            // A Mac's Login Item passes no flag (Slice 7): a launch soon after startup with the
+            // A Mac's Login Item passes no flag: a launch soon after startup with the
             // item on counts as logging in.
             #[cfg(target_os = "macos")]
             let login_item_on = startup::mac_status(crate::macapps::login_item_status()).enabled;
@@ -235,7 +235,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| match (window.label(), event) {
-            // A note in its own window (2026-11-20): saved place, closing, and the open list.
+            // A note in its own window: saved place, closing, and the open list.
             (label, _) if note_windows::id_of(label).is_some() => note_windows::on_event(window, event),
             ("main", WindowEvent::CloseRequested { api, .. }) => {
                 api.prevent_close();
@@ -484,7 +484,7 @@ pub fn run() {
         .build(tauri::generate_context!())
         .unwrap_or_else(|e| fatal(&format!("Sanctum couldn't start: {e}"), None))
         .run(|app, event| match event {
-            // Mac support, Slice 0 (2026-12-06): Dock › Quit can't end a seal, but log out,
+            // Dock › Quit can't end a seal, but log out,
             // restart, shutdown and Sanctum's own exits always go through. Windows is unchanged:
             // its close and quit paths already hold a seal (window::resolve_close).
             tauri::RunEvent::ExitRequested { code, api, .. } => {
@@ -531,7 +531,7 @@ fn mac_menu(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder
 }
 
-/// The Mac's menu bar (Mac support, Slice 0): Sanctum (About, Hide, Quit), Edit so Cmd+C, V, X,
+/// The Mac's menu bar: Sanctum (About, Hide, Quit), Edit so Cmd+C, V, X,
 /// Z and A work in fields, and Window with Minimize (Cmd+M) and Close (Cmd+W, which follows the
 /// saved close choice). No Full screen item: Ctrl+Cmd+F is the window's own shortcut.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -569,7 +569,7 @@ fn app_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri
     Menu::with_items(app, &[&sanctum, &edit, &window])
 }
 
-/// A start that can't go on (2026-11-17: these used to panic with no word to the user). Says why
+/// A start that can't go on (these used to panic with no word to the user). Says why
 /// in a native message box, keeps it in the logs folder when there is one, and exits.
 fn fatal(message: &str, app_data: Option<&std::path::Path>) -> ! {
     if let Some(dir) = app_data {
@@ -592,7 +592,7 @@ fn fatal(message: &str, app_data: Option<&std::path::Path>) -> ! {
     std::process::exit(1)
 }
 
-/// The `osascript` arguments that show `message` in an alert on a Mac (Mac support, Slice 0).
+/// The `osascript` arguments that show `message` in an alert on a Mac.
 /// The message goes in as an argument the script reads, never into the script's text, so quotes
 /// and backslashes in an error can't break the alert or run as script.
 /// "--" ends osascript's options, so a message starting with "-" isn't read as one.
@@ -626,7 +626,7 @@ mod tests {
         out
     }
 
-    // Mac support, Slice 0 (2026-12-06): a start that fails on a Mac says why in an alert.
+    // A start that fails on a Mac says why in an alert.
     #[test]
     fn the_mac_alert_carries_the_message_as_an_argument_not_as_script() {
         let message = "Sanctum couldn't start: \"db\" at C:\\path\nend tell\ndo shell script \"rm -rf ~\"";
@@ -650,7 +650,7 @@ mod tests {
         }
     }
 
-    // Mac support, Slice 0: the Mac's Quit and Dock clicks reach Sanctum. Without a RunEvent
+    // The Mac's Quit and Dock clicks reach Sanctum. Without a RunEvent
     // handler, Cmd+Q ends a seal and a Dock click with no window open does nothing.
     #[test]
     fn the_app_handles_quit_requests_and_dock_reopens() {
@@ -678,7 +678,7 @@ mod tests {
 
     #[test]
     fn commands_run_off_the_main_thread() {
-        // Race review 2026-12-04 (an AppHang in v0.5.0): a plain `#[tauri::command] fn` runs on
+        // A plain `#[tauri::command] fn` runs on
         // the main thread, so one waiting on the database or the blocker froze the window while
         // sync or a watcher held it. A new command is async or `(async)`, or joins the list
         // above on purpose.
@@ -706,7 +706,7 @@ mod tests {
     fn window_titles_are_read_without_a_message() {
         // GetWindowText(Length) sends the window a message and waits for its thread: for
         // Sanctum's own window that's the main thread, which a watcher holding a lock must
-        // never wait on (race review 2026-12-04). InternalGetWindowText sends none.
+        // never wait on. InternalGetWindowText sends none.
         for (path, src) in sources() {
             if path.ends_with("lib.rs") {
                 continue;
@@ -717,7 +717,7 @@ mod tests {
         }
     }
 
-    /// Lines of code a file may hold before its tests (decided 2026-12-04): past it, split it by job.
+    /// Lines of code a file may hold before its tests: past it, split it by job.
     const MAX_LINES: usize = 800;
     /// Files still over it, at their size when the guard went in. They may only shrink, and leave the
     /// list once they're under it.

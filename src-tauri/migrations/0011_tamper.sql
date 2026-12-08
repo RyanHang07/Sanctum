@@ -1,5 +1,5 @@
--- M12: more kinds of tamper (decided 2026-09-30). Each breaks the seal except 'killed',
--- where the guard brought Sanctum back and the seal resumed (M8).
+-- More kinds of tamper. Each breaks the seal except 'killed',
+-- where the guard brought Sanctum back and the seal resumed.
 CREATE TABLE tamper_events_new (
   id         INTEGER PRIMARY KEY,
   session_id INTEGER REFERENCES sessions(id) ON DELETE SET NULL,

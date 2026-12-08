@@ -75,7 +75,7 @@ fn token_file() -> Option<PathBuf> {
 }
 
 /// Sanctum's app data folder as Tauri makes it: `%APPDATA%\<id>` on Windows,
-/// `~/Library/Application Support/<id>` on a Mac (Slice 5).
+/// `~/Library/Application Support/<id>` on a Mac.
 pub fn app_data(os: crate::appid::Os, appdata: Option<std::ffi::OsString>, home: Option<std::ffi::OsString>) -> Option<PathBuf> {
     let base = match os {
         crate::appid::Os::Windows => PathBuf::from(appdata?),

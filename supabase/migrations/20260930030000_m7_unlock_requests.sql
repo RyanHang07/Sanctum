@@ -1,4 +1,4 @@
--- M7: the user withdraws their own pending unlock request ("Never mind, stay sealed").
+-- The user withdraws their own pending unlock request ("Never mind, stay sealed").
 create or replace function public.cancel_unlock_request(rid uuid)
 returns void language sql security definer set search_path = public as $$
   update unlock_requests set status = 'expired', resolved_at = now()

@@ -1,10 +1,10 @@
--- Cross-device sync, phase 2: pairing and the first copy (docs/decisions/2026-12-01-cross-device-sync.md).
+-- Cross-device sync: pairing and the first copy.
 -- END-TO-END ENCRYPTED: every byte sync stores here is ciphertext under a vault key that only
--- the user's PCs hold. The server sees which PCs an account has, when they paired, and the
+-- the user's devices hold. The server sees which devices an account has, when they paired, and the
 -- sizes of encrypted files. Nothing here can read a routine, a note or a window title.
 -- Binary values are lowercase hex text (the app's own encoding).
 
--- The account's vault: the key's epoch (raised when a PC is removed, phase 3), the vault key
+-- The account's vault: the key's epoch (raised when a device is removed), the vault key
 -- wrapped by the recovery key, and the standing recovery snapshot, refreshed about daily.
 create table public.sync_vaults (
   user_id           uuid primary key default auth.uid() references auth.users (id) on delete cascade,
@@ -57,7 +57,7 @@ create trigger sync_vaults_lock
   before insert or update on public.sync_vaults
   for each row execute function public.sync_vaults_lock();
 
--- The account's PCs, as each names itself (the Windows computer name, editable).
+-- The account's devices, as each names itself (the Windows computer name, editable).
 create table public.sync_devices (
   user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
   id           text not null check (id ~ '^[0-9a-f]{32}$'),
@@ -74,7 +74,7 @@ create policy "owner manages own devices" on public.sync_devices
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
--- A pairing: the syncing PC's SPAKE2 message, then the joining PC's, then the delivery (the
+-- A pairing: the syncing device's SPAKE2 message, then the joining device's, then the delivery (the
 -- vault key and where the first copy is, encrypted under the handshake key). Each step is
 -- written once. A pairing lasts 5 minutes from the server's clock and takes one answer, so a
 -- wrong code burns it.

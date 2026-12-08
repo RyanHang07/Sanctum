@@ -19,7 +19,7 @@ function plural(n: number, one: string, many = `${one}s`): string {
 }
 
 /** When the copy was made: "Copied today at 3:04 PM", or with its date. An old copy put back in
- *  place shows its age here (security review 2026-12-01). */
+ *  place shows its age here. */
 export function copiedLine(madeAt: number, now = Date.now()): string {
   const at = new Date(madeAt);
   const time = at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -157,7 +157,7 @@ export function JoinDialog({ recovery = false, onClose, reload = () => window.lo
               className={`h-control rounded-control border border-line-input bg-raised px-3 font-mono text-body text-text transition-colors duration-ui ease-ui placeholder:text-muted hover:border-check-line focus:border-sealed ${recovery ? "w-full" : "w-[160px] tracking-[0.18em]"}`}
             />
             {step.kind === "waiting" ? <span className="text-meta text-muted">Waiting for your other device</span> : null}
-            {/* A wrong code or key reads in full under the field, as sign-in's errors do (2026-12-03):
+            {/* A wrong code or key reads in full under the field, as sign-in's errors do:
                 in the footer it shared a line with Cancel and Continue. */}
             {error ? (
               <span role="alert" className="break-words text-meta text-broken-text">

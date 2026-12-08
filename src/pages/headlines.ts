@@ -2,7 +2,7 @@ import type { Broke } from "../lib/types";
 import type { AppState } from "../state/appState";
 import { platform } from "../lib/platform";
 
-// The words on the moments (design/README.md headline rule). A headline is one plain
+// The words on the moments. A headline is one plain
 // sentence in Schibsted Grotesk: one weight, one color, no italic payoff, no question. Every
 // headline in the app comes from here. Each moment has a few lines, so it doesn't read the same
 // every day. Picks are seeded (by the day, the session), never random per render, so a line holds
@@ -48,14 +48,14 @@ export const FINISHING: readonly string[] = ["Finish the last stretch clean.", "
 /** The weekly recap dialog, picked by the week. */
 export const RECAP: readonly string[] = ["Last week is on the record.", "Last week is closed, and this is what it held.", "A new week starts from what the last one built."];
 
-/** Today's top slot once the daily goal is kept, nothing else scheduled: one a day (2026-11-17). */
+/** Today's top slot once the daily goal is kept, nothing else scheduled: one a day. */
 export const OPEN_DONE: readonly string[] = [
   "Today's goal is kept. Take a break, or keep going.",
   "The day's work is done. Rest is earned, and more is welcome.",
   "Goal kept for today. Step away, or push on.",
 ];
 
-/** Today's top slot with nothing scheduled and the hint dismissed: one a day (2026-11-17). */
+/** Today's top slot with nothing scheduled and the hint dismissed: one a day. */
 export const OPEN_IDLE: readonly string[] = [
   "The next block starts when you do.",
   "One sealed block moves the day forward.",
@@ -130,13 +130,13 @@ export const WELCOME: readonly string[] = ["Welcome back to the work.", "You’r
 export const HEADLINE = {
   held: "Sanctum held.",
   broken: "Seal broken.",
-  /** The block overlay and the extension's page (SPEC 8 core string). */
+  /** The block overlay and the extension's page. */
   stays: (what: string) => `${what} stays sealed.`,
   keyword: (keyword: string) => `Pages about “${keyword}” stay sealed.`,
   open: "You’re open again.",
   /** Quiet hours, on the overlay. */
   waits: (what: string, until: string) => `${what} waits until ${until}.`,
-  /** Pause mode, on the card (2026-11-20): the same "{app} waits ..." as quiet hours. */
+  /** Pause mode, on the card: the same "{app} waits ..." as quiet hours. */
   pauseWaits: (what: string) => `${what} waits five seconds.`,
   quietPause: "Fifteen minutes needs a reason.",
   partnerDenied: (partner: string) => `${partner} said no, so the seal stands.`,
@@ -153,7 +153,7 @@ export const ONBOARDING = {
   welcome: "Distractions get sealed while you do the work.",
   profile: (name: string) => `Define ${name}.`,
   distractions: "Name your distractions.",
-  /** Mac only (Slice 3): the optional Accessibility step. */
+  /** Mac only: the optional Accessibility step. */
   access: "Window titles need Accessibility.",
   look: "Pick a look you can change any time.",
   goal: "Set the bar.",
@@ -167,7 +167,7 @@ export const ACCOUNT = {
   signIn: "Sign in to your Sanctum account.",
 } as const;
 
-/** Setup › Devices (decided 2026-12-01). */
+/** Setup › Devices. */
 export const DEVICES = {
   join: "Joining replaces everything on this device.",
   code: "Enter the code from your other device.",
@@ -279,7 +279,7 @@ export const pauseHeadline = (site: string, seed: string | number): string => pi
  *  compassion after a lapse raises the will to improve (Breines & Chen 2012): no scolding. */
 /** The fix for each kind of tamper; also offered on the "seal is broken" notice. */
 export function brokeFix(kind: string): { label: string; tab: "protection" | "browser" } | null {
-  // A Mac has no Protection until signing (decided 2026-12-06): only the extension is a fix.
+  // A Mac has no Protection until signing: only the extension is a fix.
   if (platform() === "mac" && kind !== "extension") return null;
   switch (kind) {
     case "guard":

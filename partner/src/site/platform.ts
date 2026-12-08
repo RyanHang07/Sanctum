@@ -1,4 +1,4 @@
-// Which download to suggest (2026-12-06): Windows, Mac (Apple silicon), or neither. Phones and
+// Which download to suggest: Windows, Mac (Apple silicon), or neither. Phones and
 // tablets get neither, and so does an iPad that says it is a Mac: a Mac with a touch screen is one.
 
 export type Platform = "windows" | "mac" | "other";

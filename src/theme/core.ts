@@ -2,7 +2,7 @@ import { contrast, mix, onColor, readable, rgb } from "./color";
 import { RETIRED, finishTheme } from "./finish";
 import { SANCTUM_DARK, type Palette, type Theme } from "./palette";
 
-// The themes (decided 2026-10-29): Sanctum Dark (the design tokens) and twelve more, each
+// The themes: Sanctum Dark (the design tokens) and twelve more, each
 // built from its own published colors. A theme names its surfaces, text, accent (which
 // becomes the sealed color), event and broken colors, and the four lights of each mesh
 // (held: sealed and the held page; ember: in an event). The rest (tints, lines, accent text,

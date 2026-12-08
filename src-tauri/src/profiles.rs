@@ -132,7 +132,7 @@ fn normalize_rule(rule: NewRule) -> Result<NewRule> {
         return Err(Error::Invalid("A rule needs a value.".into()));
     }
     let value = match kind.as_str() {
-        // Either OS's app id: profiles sync, and each device opens the ones it has (Slice 1).
+        // Either OS's app id: profiles sync, and each device opens the ones it has.
         "launch_app" => crate::appid::normalize(raw).ok_or_else(|| Error::Invalid(format!("{raw} is not an app name.")))?,
         "launch_url" => {
             let lower = raw.to_lowercase();
@@ -383,7 +383,7 @@ mod tests {
         assert_eq!((p.default_minutes, p.name.as_str()), (120, "Deep Study"));
     }
 
-    // Mac support, Slice 1 (2026-12-07): a profile synced from a Mac opens Mac apps.
+    // A profile synced from a Mac opens Mac apps.
     #[test]
     fn a_profile_can_open_a_mac_app() {
         let mut conn = fresh();

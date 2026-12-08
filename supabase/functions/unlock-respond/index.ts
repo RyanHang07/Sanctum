@@ -1,4 +1,4 @@
-// The partner approves or denies an early unlock with their PIN (SPEC 4.5). Requests expire
+// The partner approves or denies an early unlock with their PIN. Requests expire
 // after 30 minutes; 3 wrong PINs lock approvals for 30 minutes. All checked here, server-side.
 // The person sealed in also gets an email with the answer, in case Sanctum is closed.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";

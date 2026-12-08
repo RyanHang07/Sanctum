@@ -1,4 +1,4 @@
-// Stroke icons from design/screens (Sidebar, Home). They inherit color via currentColor.
+// Stroke icons for the sidebar and Home. They inherit color via currentColor.
 type P = { size?: number; className?: string };
 
 export const TodayIcon = ({ size = 15 }: P) => (
@@ -23,7 +23,7 @@ export const JournalIcon = ({ size = 15 }: P) => (
 export const SetupIcon = ({ size = 15 }: P) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
 );
-/** An arrow into a tray: download (the recovery key, sync phase 2). */
+/** An arrow into a tray: download (the recovery key). */
 export const DownloadIcon = ({ size = 13, className }: P) => (
   <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" /></svg>
 );
@@ -51,7 +51,7 @@ export const TextIcon = ({ size = 14, className }: P) => (
 export const XIcon = ({ size = 12, className }: P) => (
   <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
 );
-/** A window with an arrow out of its corner: open in a new window (note windows, 2026-11-20). */
+/** A window with an arrow out of its corner: open in a new window (note windows). */
 export const PopOutIcon = ({ size = 13, className }: P) => (
   <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 4.5H7A2.5 2.5 0 0 0 4.5 7v10A2.5 2.5 0 0 0 7 19.5h10a2.5 2.5 0 0 0 2.5-2.5v-4" /><path d="M14.5 4.5h5v5M19.5 4.5L12 12" /></svg>
 );
@@ -59,7 +59,7 @@ export const ChevronRightIcon =({ size = 12, className }: P) => (
   <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
 );
 /**
- * A fold button's icon (2026-11-17): the panel, plus a chevron that shows on hover or keyboard
+ * A fold button's icon: the panel, plus a chevron that shows on hover or keyboard
  * focus of the parent `group` and points the way a click goes (right opens, left closes; rotate
  * the whole icon 180° for "close"). Without hover it's the plain panel.
  */

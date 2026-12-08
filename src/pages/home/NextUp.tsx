@@ -9,7 +9,7 @@ import { nextUp, todayKey } from "../../lib/planner";
 import { at } from "./card";
 
 /**
- * Next up (decided 2026-11-16): the ruler above measures the day, so the foot of the list looks
+ * Next up: the ruler above measures the day, so the foot of the list looks
  * ahead instead. The next timed routine, item or event today, with a live countdown, leaving out
  * the block the focus card already suggests.
  */

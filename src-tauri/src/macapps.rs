@@ -1,6 +1,6 @@
-//! Watching apps on a Mac without any permission (Mac support, Slice 2, 2026-12-07): naming a
+//! Watching apps on a Mac without any permission: naming a
 //! process by its app's bundle id, the front app, idle time, and hiding or bringing forward an
-//! app. Window titles and single windows need Accessibility (Slice 3), so until then a Mac's
+//! app. Window titles and single windows need Accessibility, so until then a Mac's
 //! "window" is its whole app.
 //!
 //! The pure parts are tested everywhere; the Mac calls are tested on the macOS runner. Kept free
@@ -45,7 +45,7 @@ pub fn idle_from_secs(secs: f64) -> i64 {
     }
 }
 
-/// Where a Mac keeps apps (Slice 4), in the order duplicates are resolved: the first wins.
+/// Where a Mac keeps apps, in the order duplicates are resolved: the first wins.
 /// Utilities folders are found as one folder down.
 pub fn app_roots(home: Option<&std::path::Path>) -> Vec<std::path::PathBuf> {
     let mut roots = vec![std::path::PathBuf::from("/Applications"), std::path::PathBuf::from("/System/Applications")];
@@ -242,7 +242,7 @@ mod mac {
             .collect()
     }
 
-    // Accessibility (Slice 3): window titles and single windows. Every call here is made only
+    // Accessibility: window titles and single windows. Every call here is made only
     // when `ax_trusted()` says yes; without it macOS refuses them anyway.
     type CFTypeRef = *const c_void;
 
@@ -364,7 +364,7 @@ mod mac {
         unsafe { AXUIElementSetAttributeValue(window.0, (&*key as *const NSString).cast(), kCFBooleanTrue) == 0 }
     }
 
-    /// An app found on disk or running (Slice 4): its bundle's path, lowercase bundle id, and name.
+    /// An app found on disk or running: its bundle's path, lowercase bundle id, and name.
     pub struct Bundle {
         pub path: String,
         pub id: String,
@@ -438,7 +438,7 @@ mod mac {
         (!bytes.is_empty()).then_some(bytes)
     }
 
-    /// Whether this Mac can confirm its owner (Slice 6): Touch ID, or the login password, which
+    /// Whether this Mac can confirm its owner: Touch ID, or the login password, which
     /// every account with a password has.
     pub fn owner_check_available() -> bool {
         use objc2_local_authentication::{LAContext, LAPolicy};
@@ -461,7 +461,7 @@ mod mac {
         rx.recv_timeout(std::time::Duration::from_secs(300)).map_err(|_| "The Mac didn't answer. Try again.".to_string())
     }
 
-    /// Sanctum's Login Item status (Slice 7), as SMAppService reports it: 0 not registered,
+    /// Sanctum's Login Item status, as SMAppService reports it: 0 not registered,
     /// 1 enabled, 2 waiting for approval in System Settings, 3 not found.
     pub fn login_item_status() -> isize {
         use objc2_service_management::SMAppService;

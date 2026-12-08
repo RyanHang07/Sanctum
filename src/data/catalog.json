@@ -1,5 +1,5 @@
 {
-  "_note": "Work-type catalog (SPEC 4.11 step 2). Onboarding (M5) builds profiles from it; dev builds seed the four sample profiles from it. Item ids are referenced by workTypes.open/seal and alwaysSeal. app/apps are Windows exe names; macApp/macApps the same apps' Mac bundle ids, lowercase (2026-12-07): one item is one app on both.",
+  "_note": "Work-type catalog. Onboarding builds profiles from it; dev builds seed the four sample profiles from it. Item ids are referenced by workTypes.open/seal and alwaysSeal. app/apps are Windows exe names; macApp/macApps the same apps' Mac bundle ids, lowercase: one item is one app on both.",
   "items": {
     "leetcode": { "label": "LeetCode", "url": "https://leetcode.com/problemset/" },
     "neetcode": { "label": "NeetCode", "url": "https://neetcode.io/practice" },

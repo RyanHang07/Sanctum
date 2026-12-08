@@ -1,4 +1,4 @@
-//! The seal's science (decided 2026-10-30): what a seal is for, the plan for temptation,
+//! The seal's science: what a seal is for, the plan for temptation,
 //! thoughts parked for later, and how it went.
 //!
 //! - An if-then plan ("If I'm tempted, I'll stand up") makes the plan run when the cue comes
