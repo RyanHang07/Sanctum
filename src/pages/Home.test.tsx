@@ -282,7 +282,8 @@ describe("Home", () => {
       return list;
     };
     expect(options("Length").map((o) => o.textContent)).toEqual(["15 min", "30 min", "45 min", "60 min", "75 min", "90 min", "105 min", "120 min"]);
-    expect(options("Profile").map((o) => o.textContent)).toEqual(["Interview Prep", "Deep Work", "Study", "Light Work"]);
+    // None is always there, last.
+    expect(options("Profile").map((o) => o.textContent)).toEqual(["Interview Prep", "Deep Work", "Study", "Light Work", "None"]);
     expect(picker("Profile")).toHaveTextContent("Interview Prep");
     expect(screen.getByTestId("focus-row")).toHaveTextContent(`Opens LeetCode, NeetCode, VS Code, Excalidraw, Notion · seals ${useStore.getState().distractions.length}`);
     // A calm, normal-size button with the note above it.
@@ -302,10 +303,16 @@ describe("Home", () => {
     expect(useStore.getState().durationMin).toBe(90);
   });
 
-  it("has an empty state with Enter focus disabled when there are no profiles", async () => {
+  it("with no profiles made, focus starts on None", async () => {
     await act(() => useStore.getState().loadProfiles());
     await act(async () => void render(<Home />));
-    expect(screen.queryByRole("button", { name: /Profile/ })).toBeNull();
+    expect(picker("Profile")).toHaveTextContent("None");
+    expect(screen.getByRole("button", { name: /Enter focus/ })).toBeEnabled();
+  });
+
+  it("has an empty state when the profile list can't be had", async () => {
+    await act(async () => void render(<Home />));
+    act(() => useStore.setState({ profiles: [], profilesLoaded: true }));
     expect(screen.queryByRole("button", { name: /Enter focus/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Create one in Setup" }));
     expect(useStore.getState().activeTab).toBe("setup");

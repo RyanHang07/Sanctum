@@ -5,7 +5,7 @@ import { agendaFor, type AgendaItem } from "../lib/planner";
 import { eventItems } from "../lib/calendar";
 import type { CalEvent, EventDraft, GcalCalendar, GcalStatus } from "../lib/types";
 import { usePlanner } from "./planner";
-import { useStore } from "./store";
+import { ownProfiles, useStore } from "./store";
 
 // Google Calendar: connection status, calendars, and cached events for the
 // ranges Home and Week are showing. Rust syncs in the background and emits sanctum://gcal.
@@ -151,11 +151,11 @@ export const useCalendar = create<CalendarStore>()((set, get) => ({
   },
 }));
 
-/** Routines, one-time items, and calendar events for `dates`, outside React. */
+/** Routines, one-time items, and calendar events for `dates`, outside React. A #focus tag names a profile someone made, never None. */
 export function agendaNow(dates: readonly string[]): Record<string, AgendaItem[]> {
   const { routines, todos, checks } = usePlanner.getState();
   const { profiles, selectedProfileId } = useStore.getState();
-  return agendaFor(dates, routines, todos, checks, eventItems(dates, useCalendar.getState().events, profiles, selectedProfileId));
+  return agendaFor(dates, routines, todos, checks, eventItems(dates, useCalendar.getState().events, ownProfiles(profiles), selectedProfileId));
 }
 
 /** Same, as a hook that follows every source. */
@@ -166,7 +166,7 @@ export function useAgenda(dates: readonly string[]): Record<string, AgendaItem[]
   const fallback = useStore((s) => s.selectedProfileId);
   const key = dates.join(",");
   return useMemo(
-    () => agendaFor(dates, routines, todos, checks, eventItems(dates, events, profiles, fallback)),
+    () => agendaFor(dates, routines, todos, checks, eventItems(dates, events, ownProfiles(profiles), fallback)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key, routines, todos, checks, events, profiles, fallback],
   );

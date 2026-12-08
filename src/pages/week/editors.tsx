@@ -4,7 +4,7 @@ import { Check, Dialog, Segmented, Switch } from "../../components/controls";
 import { DaysField, LengthField, ProfileField, SaveToField, TimeField, TitleInput } from "./fields";
 import { usePlanner } from "../../state/planner";
 import { useCalendar } from "../../state/calendar";
-import { useStore } from "../../state/store";
+import { ownProfiles, useStore } from "../../state/store";
 import { EVERY_DAY, addDays, fromKey, longTime, todayKey, weekStart } from "../../lib/planner";
 import { focusTagText, readFocusTag, writeFocusTag } from "../../lib/calendar";
 import { native } from "../../lib/native";
@@ -77,7 +77,7 @@ function taggedTitle(title: string, profileId: number | null, profiles: Profile[
 export function OneTimeDialog({ initial, date, onClose }: { initial?: Todo; date: string; onClose: () => void }) {
   const { saveTodo, deleteTodo } = usePlanner();
   const saveEvent = useCalendar((s) => s.saveEvent);
-  const profiles = useStore((s) => s.profiles);
+  const profiles = ownProfiles(useStore((s) => s.profiles));
   const calendars = useWritableCalendars();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [due, setDue] = useState(initial?.dueDate ?? date);
@@ -296,11 +296,12 @@ export function RoutineDialog({ initial, onClose }: { initial?: Routine; onClose
  */
 export function EventDialog({ initial, date, onClose }: { initial: CalEvent; date: string; onClose: () => void }) {
   const { saveEvent, deleteEvent } = useCalendar();
-  const profiles = useStore((s) => s.profiles);
+  const profiles = ownProfiles(useStore((s) => s.profiles));
   const homeProfile = useStore((s) => s.selectedProfileId);
   const calendars = useWritableCalendars();
   // A bare #focus uses the profile picked on Home; show that, and keep the bare tag unless changed.
-  const tag = readFocusTag(initial?.title ?? "", profiles, homeProfile);
+  // None picked on Home reads as no profile, which focuses with None all the same.
+  const tag = readFocusTag(initial?.title ?? "", profiles, profiles.some((p) => p.id === homeProfile) ? homeProfile : null);
   const original = { tag: focusTagText(initial?.title ?? ""), profileId: tag.profileId };
   const [title, setTitle] = useState(tag.title);
   const [due, setDue] = useState(initial?.date ?? date);

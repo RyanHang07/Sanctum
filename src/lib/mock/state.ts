@@ -115,7 +115,8 @@ export function freshState(): MockState {
       ["private_apps", "1password.exe, bitwarden.exe, keepassxc.exe, keepass.exe"],
       ["allowlist_always_allowed", "claude.exe, spotify.exe, comet.exe, chrome.exe, msedge.exe, brave.exe, firefox.exe, windowsterminal.exe, snippingtool.exe, lightshot.exe, sharex.exe, screenclippinghost.exe, powershell.exe, pwsh.exe, cmd.exe, docker desktop.exe, notepad.exe, calculatorapp.exe, 1password.exe, bitwarden.exe"],
     ]),
-    profiles: [],
+    // None, as migration 0037 adds it to every database. Its id sits apart from made ones.
+    profiles: [{ id: 900, name: "None", defaultMinutes: 60, workTypes: [], createdAt: 0, rules: [], fixed: true }],
     nextId: 1,
     running: new Set(["code.exe", "discord.exe"]),
     session: null,

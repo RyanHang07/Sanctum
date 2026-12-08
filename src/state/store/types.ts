@@ -204,8 +204,8 @@ export interface Store {
   nextBlock: (b: Pick<BreakView, "profileId" | "nextMinutes">) => Promise<void>;
   openQuietPause: () => void;
   closeQuietPause: () => void;
-  /** Links the next session to a task and picks its profile, if it has one. */
-  setFocusTask: (t: (TaskLink & { profileId?: number | null }) | null) => void;
+  /** Links the next session to a task and picks its profile and length, where it has them. */
+  setFocusTask: (t: (TaskLink & { profileId?: number | null; durationMin?: number | null }) | null) => void;
   /** Prefills the plan and "where I left off" for the picked profile and task. */
   prepareFocus: () => Promise<void>;
 

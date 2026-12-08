@@ -24,6 +24,10 @@ const MAC_SAMPLE_APPS: InstalledApp[] = [
   { name: "Visual Studio Code", exe: "com.microsoft.vscode", launch: "/Applications/Visual Studio Code.app", running: true },
 ];
 
+function notNone(p: Profile, what: string) {
+  if (p.fixed) throw `None can't be ${what}.`;
+}
+
 export function find(id: number): Profile {
   const p = state.profiles.find((x) => x.id === id);
   if (!p) throw "That profile no longer exists.";
@@ -61,7 +65,7 @@ function uniqueName(base: string): string {
 }
 
 export const profileHandlers: Record<string, (a: any) => unknown> = {
-  list_profiles: () => clone(state.profiles),
+  list_profiles: () => clone([...state.profiles.filter((p) => !p.fixed), ...state.profiles.filter((p) => p.fixed)]),
   create_profile: ({ draft }: { draft: ProfileDraft }) => {
     const minutes = draft.defaultMinutes ?? 60;
     if (!DURATIONS.includes(minutes)) throw "Focus length must be 15 minutes to 2 hours, in 15-minute steps.";
@@ -81,6 +85,7 @@ export const profileHandlers: Record<string, (a: any) => unknown> = {
     const p = find(id);
     if (patch.name !== undefined) {
       const name = patch.name.trim();
+      if (name !== p.name) notNone(p, "renamed");
       if (!name) throw "A profile needs a name.";
       if (state.profiles.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase()))
         throw `Another profile is already named ${name}.`;
@@ -93,11 +98,12 @@ export const profileHandlers: Record<string, (a: any) => unknown> = {
     return clone(p);
   },
   delete_profile: ({ id }) => {
-    find(id);
+    notNone(find(id), "deleted");
     state.profiles = state.profiles.filter((p) => p.id !== id);
   },
   add_rule: ({ profileId, rule }: { profileId: number; rule: NewRule }) => {
     const p = find(profileId);
+    notNone(p, "given apps or sites to open");
     addRuleTo(p, rule);
     return clone(p);
   },

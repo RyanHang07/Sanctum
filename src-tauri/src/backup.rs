@@ -398,7 +398,7 @@ mod tests {
     fn fresh() -> Connection {
         let mut conn = Connection::open_in_memory().unwrap();
         db::prepare(&mut conn).unwrap();
-        conn.execute("INSERT INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
+        conn.execute("INSERT OR REPLACE INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
         conn.execute("INSERT INTO notes (title, body, created_at, updated_at) VALUES ('Ideas', 'one, \"two\"\nthree', 1, 2)", []).unwrap();
         conn
     }
@@ -444,7 +444,7 @@ mod tests {
             let _ = std::fs::remove_file(p);
         }
         let conn = db::open(&live).unwrap();
-        conn.execute("INSERT INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
+        conn.execute("INSERT OR REPLACE INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
         // Mid-seal: a session with no end.
         conn.execute("INSERT INTO sessions (profile_id, started_at, planned_minutes, last_seen_at) VALUES (1, 1000, 60, 5000)", []).unwrap();
         snapshot(&conn, &copy).unwrap();
@@ -463,7 +463,7 @@ mod tests {
     fn a_restore_leaves_another_pcs_open_session_alone_and_records_nothing() {
         let conn = fresh();
         crate::sync::set_recording(&conn, true);
-        conn.execute("INSERT INTO profiles (id, name, created_at) VALUES (7, 'Focus', 0)", []).unwrap();
+        conn.execute("INSERT OR REPLACE INTO profiles (id, name, created_at) VALUES (7, 'Focus', 0)", []).unwrap();
         conn.execute("INSERT INTO sessions (profile_id, started_at, planned_minutes, last_seen_at, device_id) VALUES (7, 1000, 60, 5000, 'laptop')", []).unwrap();
         conn.execute("INSERT INTO sessions (profile_id, started_at, planned_minutes, last_seen_at) VALUES (7, 2000, 60, 6000)", []).unwrap();
         conn.execute("DELETE FROM sync_changes", []).unwrap();

@@ -9,6 +9,8 @@ pub(crate) mod commands;
 
 pub const DURATIONS: [i64; 8] = [15, 30, 45, 60, 75, 90, 105, 120];
 pub const DEFAULT_MINUTES: i64 = 60;
+/// None's sync id, the same on every device (migration 0037).
+pub const NONE_SYNC_ID: &str = "none";
 /// What a profile opens. What it seals lives in the one Distractions list (distractions.rs).
 const KINDS: [&str; 2] = ["launch_app", "launch_url"];
 
@@ -32,6 +34,8 @@ pub struct Profile {
     pub work_types: Vec<String>,
     pub created_at: i64,
     pub rules: Vec<Rule>,
+    /// None: always there, listed last; only its length changes.
+    pub fixed: bool,
 }
 
 #[derive(Deserialize, Clone, Debug, Default)]
@@ -199,11 +203,11 @@ fn rules_for(conn: &Connection, profile_id: Option<i64>) -> Result<Vec<Rule>> {
 
 fn read_profiles(conn: &Connection, id: Option<i64>) -> Result<Vec<Profile>> {
     let mut stmt = conn.prepare(
-        "SELECT id, name, default_minutes, work_types, created_at FROM profiles
-         WHERE ?1 IS NULL OR id = ?1 ORDER BY created_at, sync_id, id",
+        "SELECT id, name, default_minutes, work_types, created_at, sync_id IS ?2 FROM profiles
+         WHERE ?1 IS NULL OR id = ?1 ORDER BY sync_id IS ?2, created_at, sync_id, id",
     )?;
     let mut profiles = stmt
-        .query_map([id], |r| {
+        .query_map(params![id, NONE_SYNC_ID], |r| {
             let types: String = r.get(3)?;
             Ok(Profile {
                 id: r.get(0)?,
@@ -212,6 +216,7 @@ fn read_profiles(conn: &Connection, id: Option<i64>) -> Result<Vec<Profile>> {
                 work_types: serde_json::from_str(&types).unwrap_or_default(),
                 created_at: r.get(4)?,
                 rules: Vec::new(),
+                fixed: r.get(5)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -269,9 +274,20 @@ pub fn create(conn: &mut Connection, draft: ProfileDraft) -> Result<Profile> {
     get(conn, id)
 }
 
+/// None keeps its name and opens nothing; every other change to it is refused here.
+fn check_not_none(p: &Profile, what: &str) -> Result<()> {
+    if p.fixed {
+        return Err(Error::Invalid(format!("None can't be {what}.")));
+    }
+    Ok(())
+}
+
 pub fn update(conn: &Connection, id: i64, patch: ProfilePatch) -> Result<Profile> {
-    get(conn, id)?;
+    let p = get(conn, id)?;
     if let Some(name) = patch.name {
+        if name.trim() != p.name {
+            check_not_none(&p, "renamed")?;
+        }
         let name = name.trim();
         if name.is_empty() {
             return Err(Error::Invalid("A profile needs a name.".into()));
@@ -288,6 +304,7 @@ pub fn update(conn: &Connection, id: i64, patch: ProfilePatch) -> Result<Profile
 }
 
 pub fn delete(conn: &Connection, id: i64) -> Result<()> {
+    check_not_none(&get(conn, id)?, "deleted")?;
     if conn.execute("DELETE FROM profiles WHERE id = ?1", [id])? == 0 {
         return Err(Error::NotFound);
     }
@@ -295,7 +312,7 @@ pub fn delete(conn: &Connection, id: i64) -> Result<()> {
 }
 
 pub fn add_rule(conn: &Connection, profile_id: i64, rule: NewRule) -> Result<Profile> {
-    get(conn, profile_id)?;
+    check_not_none(&get(conn, profile_id)?, "given apps or sites to open")?;
     insert_rule(conn, profile_id, rule)?;
     get(conn, profile_id)
 }
@@ -440,5 +457,57 @@ mod tests {
         assert_eq!(normalize_allow("youtube.com", "youtube.com"), None, "the whole site isn't an exception");
         assert_eq!(normalize_allow("youtube.com", "notyoutube.com/x"), None);
         assert_eq!(normalize_allow("reddit.com", "youtube.com/x"), None);
+    }
+
+    fn none_id(conn: &Connection) -> i64 {
+        conn.query_row("SELECT id FROM profiles WHERE sync_id = ?1", [NONE_SYNC_ID], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn every_database_has_none_listed_last() {
+        let mut conn = fresh();
+        let only = list(&conn).unwrap();
+        assert_eq!(only.len(), 1);
+        assert_eq!((only[0].name.as_str(), only[0].default_minutes, only[0].fixed), ("None", DEFAULT_MINUTES, true));
+        assert!(only[0].rules.is_empty());
+        create(&mut conn, ProfileDraft { name: "Deep Work".into(), ..Default::default() }).unwrap();
+        let names: Vec<_> = list(&conn).unwrap().into_iter().map(|p| (p.name, p.fixed)).collect();
+        assert_eq!(names, vec![("Deep Work".to_string(), false), ("None".to_string(), true)]);
+    }
+
+    #[test]
+    fn none_cant_be_deleted_renamed_or_given_apps() {
+        let conn = fresh();
+        let id = none_id(&conn);
+        assert!(matches!(delete(&conn, id), Err(Error::Invalid(_))));
+        assert!(matches!(update(&conn, id, ProfilePatch { name: Some("Nothing".into()), ..Default::default() }), Err(Error::Invalid(_))));
+        assert!(matches!(add_rule(&conn, id, rule("launch_app", "code.exe")), Err(Error::Invalid(_))));
+        // Its length is still yours to set.
+        assert_eq!(update(&conn, id, ProfilePatch { default_minutes: Some(30), ..Default::default() }).unwrap().default_minutes, 30);
+        assert_eq!(get(&conn, id).unwrap().name, "None");
+    }
+
+    #[test]
+    fn a_new_profile_named_none_gets_its_own_name() {
+        let mut conn = fresh();
+        let p = create(&mut conn, ProfileDraft { name: "none".into(), ..Default::default() }).unwrap();
+        assert_eq!(p.name, "none 2");
+        assert!(!p.fixed);
+    }
+
+    #[test]
+    fn a_profile_already_named_none_is_renamed_when_none_arrives() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        db::prepare(&mut conn).unwrap();
+        // As a database from before None: drop the built-in one and add the user's own.
+        conn.execute("DELETE FROM profiles", []).unwrap();
+        conn.execute("INSERT INTO profiles (name, default_minutes, work_types, created_at) VALUES ('None', 45, '[]', 5)", []).unwrap();
+        conn.execute_batch(include_str!("../migrations/0037_none_profile.sql")).unwrap();
+        let ps = list(&conn).unwrap();
+        let names: Vec<_> = ps.iter().map(|p| (p.name.as_str(), p.default_minutes, p.fixed)).collect();
+        assert_eq!(names, vec![("None 2", 45, false), ("None", DEFAULT_MINUTES, true)]);
+        // Running it again changes nothing.
+        conn.execute_batch(include_str!("../migrations/0037_none_profile.sql")).unwrap();
+        assert_eq!(list(&conn).unwrap().len(), 2);
     }
 }

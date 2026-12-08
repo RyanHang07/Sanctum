@@ -8,7 +8,7 @@ import { settingsSlice } from "./store/settings";
 
 export type { HomeLayout, HomePanel, Notice, Settings, SetupTab, Store, UnlockResult, WeekView } from "./store/types";
 export { SETTING_KEYS } from "./store/types";
-export { launchNotice, selectedProfile } from "./store/profiles";
+export { launchNotice, ownProfiles, selectedProfile } from "./store/profiles";
 
 /** Local midnight, for "Focus today". */
 export const startOfToday = (now = new Date()) => new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();

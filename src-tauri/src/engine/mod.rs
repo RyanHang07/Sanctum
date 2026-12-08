@@ -460,7 +460,7 @@ mod tests {
 
         let mut conn = rusqlite::Connection::open_in_memory().unwrap();
         crate::db::prepare(&mut conn).unwrap();
-        conn.execute("INSERT INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
+        conn.execute("INSERT OR REPLACE INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
         *engine.active.locked() = Some(session::start(&conn, 1, "Deep Work", 60, 0).unwrap());
         assert_eq!(engine.begin_start().err().as_deref(), Some(ALREADY_SEALED));
     }
@@ -522,7 +522,7 @@ mod tests {
     fn a_queued_close_lands_once_the_database_takes_it() {
         let mut conn = rusqlite::Connection::open_in_memory().unwrap();
         crate::db::prepare(&mut conn).unwrap();
-        conn.execute("INSERT INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
+        conn.execute("INSERT OR REPLACE INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
         let ran = session::start(&conn, 1, "Deep Work", 60, 0).unwrap();
         let early = session::start(&conn, 1, "Deep Work", 60, 100 * 60_000).unwrap();
         let engine = Engine::new();

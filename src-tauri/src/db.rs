@@ -49,6 +49,7 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
     ("0034_sync_paused", include_str!("../migrations/0034_sync_paused.sql")),
     ("0035_sync_edit_clock", include_str!("../migrations/0035_sync_edit_clock.sql")),
     ("0036_sync_switch_per_category", include_str!("../migrations/0036_sync_switch_per_category.sql")),
+    ("0037_none_profile", include_str!("../migrations/0037_none_profile.sql")),
 ];
 
 /// Every table the schema requires.
@@ -383,7 +384,7 @@ mod tests {
             "INSERT INTO sessions (id, started_at, planned_minutes, profile_name, attempts_blocked) VALUES (1, 100, 60, 'Deep Work', 2);
              INSERT INTO blocked_attempts (session_id, ts, exe, kind) VALUES (1, 110, 'discord.exe', 'app'), (1, 120, 'youtube.com', 'site');
              INSERT INTO activity (ts, exe, session_id) VALUES (105, 'code.exe', 1);
-             INSERT INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0);
+             INSERT OR REPLACE INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0);
              INSERT INTO profile_rules (profile_id, kind, value) VALUES (1, 'app', 'discord.exe');
              UPDATE sessions SET profile_id = 1 WHERE id = 1;",
         )

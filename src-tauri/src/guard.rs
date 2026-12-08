@@ -1163,7 +1163,7 @@ mod tests {
         assert!(!close_elevated_on(&conn));
         crate::db::set_setting(&conn, CLOSE_ELEVATED, "1").unwrap();
         assert!(close_elevated_on(&conn));
-        conn.execute("INSERT INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
+        conn.execute("INSERT OR REPLACE INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
         conn.execute("INSERT INTO profile_rules (profile_id, kind, value) VALUES (1, 'launch_app', 'code.exe')", []).unwrap();
         conn.execute("INSERT INTO distractions (kind, value, created_at) VALUES ('app', 'discord.exe', 0), ('app', 'code.exe', 0)", []).unwrap();
         conn.execute("INSERT INTO sessions (id, profile_id, started_at, planned_minutes) VALUES (5, 1, 0, 60)", []).unwrap();

@@ -185,6 +185,8 @@ export function ProfileDetail({ profile }: { profile: Profile }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [launching, setLaunching] = useState(false);
 
+  // None: built in, never renamed or deleted, and it opens nothing. Only its length and plan change.
+  const fixed = !!profile.fixed;
   const opens = opensOf(profile);
   const added = useMemo(() => new Set(profile.rules.filter((r) => r.kind === "launch_app").map((r) => r.value)), [profile.rules]);
   const count = (kind: string) => distractions.filter((d) => d.kind === kind).length;
@@ -216,22 +218,24 @@ export function ProfileDetail({ profile }: { profile: Profile }) {
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-[2px]">
             <h2 className="m-0 truncate text-[16px] font-semibold tracking-[-0.01em]">{profile.name}</h2>
-            <p className="m-0 text-body text-muted">What it opens, for how long.</p>
+            <p className="m-0 text-body text-muted">{fixed ? "For focus without a profile." : "What it opens, for how long."}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button variant="raised" size="sm" onClick={() => void testLaunch()} disabled={launching || opens.length === 0}>
-              {launching ? "Opening" : "Test launch"}
-            </Button>
-            <Button variant="danger-quiet" size="sm" onClick={() => setConfirmDelete(true)}>
-              Delete
-            </Button>
-          </div>
+          {fixed ? null : (
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant="raised" size="sm" onClick={() => void testLaunch()} disabled={launching || opens.length === 0}>
+                {launching ? "Opening" : "Test launch"}
+              </Button>
+              <Button variant="danger-quiet" size="sm" onClick={() => setConfirmDelete(true)}>
+                Delete
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
       <Section title="Details">
         <div className="flex flex-wrap items-center gap-2 p-[14px]">
-        <NameField profile={profile} />
+        {fixed ? null : <NameField profile={profile} />}
         <label className="relative flex items-center">
           <span className="pointer-events-none absolute left-[10px] text-meta text-muted">For</span>
           <select
@@ -253,16 +257,22 @@ export function ProfileDetail({ profile }: { profile: Profile }) {
       </Section>
 
       <div className="grid grid-cols-[minmax(0,1fr)_240px] items-start gap-4">
-        <RulePanel
-          title="Opens"
-          rules={opens}
-          apps={apps}
-          placeholder="Add a URL"
-          empty="Nothing opens with this profile yet."
-          onAddApp={() => setPicker(true)}
-          onSubmit={addUrl}
-          onRemove={(r) => void removeRule(r.id)}
-        />
+        {fixed ? (
+          <Section title="Opens">
+            <p className="m-0 p-[14px] text-body text-muted">None opens nothing. It seals your Distractions like any profile.</p>
+          </Section>
+        ) : (
+          <RulePanel
+            title="Opens"
+            rules={opens}
+            apps={apps}
+            placeholder="Add a URL"
+            empty="Nothing opens with this profile yet."
+            onAddApp={() => setPicker(true)}
+            onSubmit={addUrl}
+            onRemove={(r) => void removeRule(r.id)}
+          />
+        )}
         <Section title="Seals">
           <div className="flex flex-col gap-3 p-[14px]">
             <p className="m-0 text-body text-muted">Your Distractions list. What this opens stays open.</p>
@@ -280,7 +290,7 @@ export function ProfileDetail({ profile }: { profile: Profile }) {
         </Section>
       </div>
 
-      {picker ? (
+      {picker && !fixed ? (
         <AppPicker
           title="Add an app to open"
           added={added}
@@ -289,7 +299,7 @@ export function ProfileDetail({ profile }: { profile: Profile }) {
         />
       ) : null}
 
-      {confirmDelete ? (
+      {confirmDelete && !fixed ? (
         <Dialog label={`Delete ${profile.name}`} alert onClose={() => setConfirmDelete(false)}>
           <div className="flex flex-col gap-1 px-[18px] pb-4 pt-[18px]">
             <h1 className="m-0 text-[16px] font-semibold tracking-[-0.01em]">This deletes {profile.name}.</h1>

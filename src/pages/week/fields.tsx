@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ChevronIcon } from "../../components/icons";
-import { useStore } from "../../state/store";
+import { ownProfiles, useStore } from "../../state/store";
 import { EVERY_DAY, WEEKDAYS, WEEKDAYS_MASK, WEEKENDS_MASK, hasDay, longTime } from "../../lib/planner";
 
 // Form controls shared by the one-time and routine editors.
@@ -60,11 +60,14 @@ export function LengthField({ value, onChange }: { value: number | null; onChang
   );
 }
 
+/** The profile an item focuses with. The first option, None, is no profile (null); the built-in None isn't listed again. */
 export function ProfileField({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
-  const profiles = useStore((s) => s.profiles);
+  const all = useStore((s) => s.profiles);
+  const profiles = useMemo(() => ownProfiles(all), [all]);
+  const shown = profiles.some((p) => p.id === value) ? value : null;
   return (
     <Field label="Focus profile">
-      <select aria-label="Focus profile" value={value ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)} className={selectClass}>
+      <select aria-label="Focus profile" value={shown ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)} className={selectClass}>
         <option value="">None</option>
         {profiles.map((p) => (
           <option key={p.id} value={p.id}>

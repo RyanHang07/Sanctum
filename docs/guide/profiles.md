@@ -10,6 +10,8 @@ A profile is a kind of work. Each has:
 
 Edit them in **Setup › Profiles**: open one for its name, length, what it opens, and its if-then plan, and the back button returns to the list. A calendar block or routine tagged with a profile suggests it when it starts.
 
+**None** is always there, listed last. It opens nothing and seals your Distractions like any profile. It can't be renamed or deleted, but you can change its length. Focus on an item with no profile, and the seal uses None with the item's length.
+
 ## Distractions
 
 One list decides what every seal blocks, under **What Sanctum blocks** in **Setup › Distractions**:

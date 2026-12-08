@@ -2,7 +2,7 @@
 import { isTabLocked } from "../appState";
 import { errorText, native } from "../../lib/native";
 import { play } from "../../lib/sound";
-import { dayBounds, todayKey } from "../../lib/planner";
+import { dayBounds, snapMinutes, todayKey } from "../../lib/planner";
 import type { Get, Set, Store } from "./types";
 import { selectedProfile } from "./profiles";
 
@@ -201,12 +201,15 @@ export function sessionSlice(set: Set, get: Get) {
     },
     setFocusTask: (t) => {
       if (!t) return set({ focusTask: null });
-      const { profileId, ...task } = t;
+      const { profileId, durationMin, ...task } = t;
       set({ focusTask: task });
-      if (profileId != null && get().profiles.some((p) => p.id === profileId)) {
-        get().selectProfile(profileId);
-        get().markManualFocus();
-      }
+      // The item's profile (None when it has none; left alone when not given), then its length, snapped to what a seal takes.
+      const ps = get().profiles;
+      const profile = ps.find((p) => p.id === profileId) ?? (profileId === null ? ps.find((p) => p.fixed) : undefined);
+      const length = durationMin != null && durationMin > 0 ? snapMinutes(durationMin) : null;
+      if (profile) get().selectProfile(profile.id);
+      if (length) get().setDuration(length);
+      if (profile || length) get().markManualFocus();
     },
 
     refreshFocusToday: async () => {

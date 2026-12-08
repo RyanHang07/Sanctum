@@ -14,7 +14,7 @@ describe("dev seed", () => {
     await Promise.all([seedDevProfiles(), seedDevProfiles()]);
     await seedDevProfiles();
     const names = (await native.listProfiles()).map((p) => p.name);
-    expect(names).toEqual(["Interview Prep", "Deep Work", "Study", "Light Work"]);
+    expect(names).toEqual(["Interview Prep", "Deep Work", "Study", "Light Work", "None"]);
     expect(await native.getSetting("dev_seeded")).toBe("1");
   });
 });

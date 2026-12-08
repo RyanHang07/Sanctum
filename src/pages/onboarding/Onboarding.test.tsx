@@ -107,7 +107,7 @@ describe("Onboarding", () => {
     await next();
 
     const profiles = await native.listProfiles();
-    expect(profiles.map((p) => p.name)).toEqual(["Interview Prep", "Deep Work", "Light Work"]);
+    expect(profiles.map((p) => p.name)).toEqual(["Interview Prep", "Deep Work", "Light Work", "None"]);
     expect(profiles[0]!.workTypes).toContain("Mock interviews");
     const flags = (await native.listDistractions()).map((d) => `${d.kind}:${d.value}`);
     expect(flags).toEqual(expect.arrayContaining(["app:discord.exe", "site:reddit.com", "keyword:shorts"]));
@@ -117,7 +117,7 @@ describe("Onboarding", () => {
     expect(await native.getSetting("display_name")).toBe("Ryan");
     expect(await native.getSetting("onboarded")).toBe("1");
     expect(useStore.getState().onboarding).toBe(false);
-    expect(useStore.getState().profiles).toHaveLength(3);
+    expect(useStore.getState().profiles).toHaveLength(4);
     expect(useStore.getState().distractions.length).toBe(flags.length);
   });
 
@@ -200,7 +200,7 @@ describe("Onboarding's last step (H1)", () => {
     const names = create.mock.calls.map((c) => c[0].name);
     expect(names.length).toBeGreaterThan(0);
     expect(new Set(names).size).toBe(names.length);
-    expect((await native.listProfiles()).length).toBe(names.length);
+    expect((await native.listProfiles()).filter((p) => !p.fixed).length).toBe(names.length);
     create.mockRestore();
   });
 

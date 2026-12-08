@@ -73,6 +73,8 @@ export interface Profile {
   workTypes: string[];
   createdAt: number;
   rules: Rule[];
+  /** None: on every device, listed last, opens nothing; only its length changes. */
+  fixed?: boolean;
 }
 
 export interface NewRule {

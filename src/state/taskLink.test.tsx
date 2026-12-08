@@ -195,3 +195,53 @@ describe("a session for a routine adds one, not all", () => {
     expect(progress(r.id)).toBe(0);
   });
 });
+
+describe("focus on an item takes its length", () => {
+  async function item(title: string, durationMin: number | null, profileId: number | null) {
+    await native.saveTodo({ title, dueDate: todayKey(), dueTime: null, durationMin, profileId });
+    await act(() => usePlanner.getState().reload());
+  }
+  const focusOn = (title: string) => act(async () => fireEvent.click(screen.getByRole("button", { name: `Focus on ${title}` })));
+
+  it("with no profile, picks None and the item's length", async () => {
+    const { deep } = await setup();
+    useStore.getState().selectProfile(deep.id);
+    await item("Read the paper", 45, null);
+    render(<Home />);
+    await focusOn("Read the paper");
+    expect(useStore.getState().profiles.find((p) => p.id === useStore.getState().selectedProfileId)?.name).toBe("None");
+    expect(useStore.getState().durationMin).toBe(45);
+    // The seal is the item's length.
+    await act(async () => void (await useStore.getState().enterFocus()));
+    expect(useStore.getState().session?.plannedMinutes).toBe(45);
+  });
+
+  it("with a profile, the item's length wins over the profile's", async () => {
+    const { deep } = await setup();
+    await item("Draft the outline", 30, deep.id);
+    render(<Home />);
+    await focusOn("Draft the outline");
+    expect(useStore.getState().selectedProfileId).toBe(deep.id);
+    expect(useStore.getState().durationMin).toBe(30);
+  });
+
+  it("snaps a length the picker doesn't offer; with no length, None's own length", async () => {
+    const { deep } = await setup();
+    useStore.getState().selectProfile(deep.id);
+    const none = useStore.getState().profiles.find((p) => p.fixed)!;
+    await native.updateProfile(none.id, { defaultMinutes: 75 });
+    await act(() => useStore.getState().loadProfiles());
+    await item("Odd length", 50, null);
+    await item("No length", null, null);
+    await item("Long one", 180, null);
+    render(<Home />);
+    await focusOn("Odd length");
+    expect(useStore.getState().durationMin).toBe(45);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Unlink Odd length" })));
+    await focusOn("No length");
+    expect(useStore.getState().durationMin).toBe(75);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Unlink No length" })));
+    await focusOn("Long one");
+    expect(useStore.getState().durationMin).toBe(120);
+  });
+});

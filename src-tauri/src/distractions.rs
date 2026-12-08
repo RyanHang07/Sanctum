@@ -351,7 +351,7 @@ mod tests {
         for (_, sql) in &db::MIGRATIONS[..7] {
             conn.execute_batch(sql).unwrap();
         }
-        conn.execute("INSERT INTO profiles (id, name, allowlist_mode, default_minutes, created_at) VALUES (1, 'P', 1, 60, 0)", []).unwrap();
+        conn.execute("INSERT OR REPLACE INTO profiles (id, name, allowlist_mode, default_minutes, created_at) VALUES (1, 'P', 1, 60, 0)", []).unwrap();
         for (id, kind, value) in [(1, "app", "discord.exe"), (2, "domain", "youtube.com"), (3, "title", "shorts"), (4, "launch_app", "code.exe")] {
             conn.execute("INSERT INTO profile_rules (id, profile_id, kind, value) VALUES (?1, 1, ?2, ?3)", params![id, kind, value]).unwrap();
         }

@@ -79,7 +79,8 @@ describe("Start over", () => {
     fireEvent.change(section.getByLabelText("Type start over to confirm"), { target: { value: "Start Over" } });
     await act(async () => fireEvent.click(erase));
     expect(reload).toHaveBeenCalledOnce();
-    expect(await native.listProfiles()).toEqual([]);
+    // Only None, which every database has.
+    expect((await native.listProfiles()).map((p) => p.name)).toEqual(["None"]);
     expect(await native.listNotes()).toEqual([]);
     // First-run setup shows: nothing marks it done, and dev builds won't reseed.
     expect(await native.getSetting("onboarded")).toBeNull();

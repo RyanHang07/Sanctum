@@ -352,6 +352,7 @@ mod tests {
             work_types: vec![],
             created_at: 0,
             rules: vec![r("launch_app", "code.exe"), r("launch_url", "https://www.leetcode.com/problemset/")],
+            fixed: false,
         };
         let c = Classifier { profiles: profile_rules(&p), ..Default::default() };
         assert_eq!(c.classify("code.exe", "x"), "productive");

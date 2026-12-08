@@ -42,6 +42,12 @@ describe("quick add", () => {
     expect(parse("long run every weekend").daysMask).toBe(0b1000001);
   });
 
+  it("reads @none as no profile, never the built-in None", () => {
+    const withNone = [{ id: 1, name: "Deep Work" }, { id: 900, name: "None" }];
+    expect(parseQuickAdd("Read @deep @none", "2026-09-29", withNone)).toMatchObject({ title: "Read", profileId: null });
+    expect(parseQuickAdd("Read @None", "2026-09-29", withNone)).toMatchObject({ title: "Read", profileId: null });
+  });
+
   it("leaves what it doesn't understand in the title", () => {
     expect(parse("read chapter 3 @nobody")).toMatchObject({ title: "read chapter 3 @nobody", profileId: null, date: null, time: null });
     expect(parse("   ").title).toBe("");

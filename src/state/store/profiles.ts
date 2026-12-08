@@ -13,6 +13,9 @@ export function launchNotice(r: LaunchReport): Notice {
   return { lead, rest: parts.join(" ") || undefined };
 }
 
+/** The profiles someone made: everything but None. */
+export const ownProfiles = (ps: Profile[]) => ps.filter((p) => !p.fixed);
+
 export const selectedProfile = (s: Pick<Store, "profiles" | "selectedProfileId">) =>
   s.profiles.find((p) => p.id === s.selectedProfileId) ?? null;
 

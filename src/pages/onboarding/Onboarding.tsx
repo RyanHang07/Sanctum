@@ -124,7 +124,7 @@ function ProfilesStep({ picks, setPicks }: { picks: Picks; setPicks: (p: Picks) 
         <span className="text-meta text-muted">Opens when you enter</span>
         <span className="text-body leading-normal text-text">{opens.length ? opens.join(", ") : "Nothing yet"}</span>
       </div>
-      <p className="m-0 text-meta text-muted">A profile with no work picked is skipped. Rename and edit them any time in Setup.</p>
+      <p className="m-0 text-meta text-muted">A profile with no work picked is skipped. None is always there, for focus without a profile. Rename and edit the rest any time in Setup.</p>
     </>
   );
 }

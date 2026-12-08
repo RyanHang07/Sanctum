@@ -321,18 +321,20 @@ fn two_profiles_with_one_name_become_one() {
     let b = joined(&a);
     a.conn.execute("INSERT INTO profiles (name, created_at) VALUES ('Deep work', 1)", []).unwrap();
     b.conn.execute("INSERT INTO profiles (name, created_at) VALUES ('Deep work', 2)", []).unwrap();
-    b.conn.execute("INSERT INTO profile_rules (profile_id, kind, value) SELECT id, 'app', 'code.exe' FROM profiles", []).unwrap();
+    b.conn.execute("INSERT INTO profile_rules (profile_id, kind, value) SELECT id, 'app', 'code.exe' FROM profiles WHERE name = 'Deep work'", []).unwrap();
     a.sync(&server);
     b.sync(&server);
     a.sync(&server);
     b.sync(&server);
     for pc in [&a, &b] {
-        assert_eq!(pc.one::<i64>("SELECT COUNT(*) FROM profiles"), 1);
+        // Deep work merged; None has one sync id everywhere, so there's one of it too.
+        assert_eq!(pc.one::<i64>("SELECT COUNT(*) FROM profiles"), 2);
+        assert_eq!(pc.one::<i64>("SELECT COUNT(*) FROM profiles WHERE sync_id = 'none'"), 1);
         assert_eq!(pc.one::<String>("SELECT value FROM profile_rules"), "code.exe");
     }
     // A later rule from B lands on A's merged profile, through the alias.
     b.later(1_000);
-    b.conn.execute("INSERT INTO profile_rules (profile_id, kind, value) SELECT id, 'domain', 'docs.rs' FROM profiles", []).unwrap();
+    b.conn.execute("INSERT INTO profile_rules (profile_id, kind, value) SELECT id, 'domain', 'docs.rs' FROM profiles WHERE name = 'Deep work'", []).unwrap();
     b.sync(&server);
     a.sync(&server);
     assert_eq!(a.one::<i64>("SELECT COUNT(*) FROM profile_rules"), 2);
@@ -347,7 +349,7 @@ fn a_rule_on_a_merged_profile_made_again_here_outlives_an_older_delete() {
     let b = joined(&a);
     a.conn.execute("INSERT INTO profiles (name, created_at) VALUES ('Deep work', 1)", []).unwrap();
     b.conn.execute("INSERT INTO profiles (name, created_at) VALUES ('Deep work', 2)", []).unwrap();
-    b.conn.execute("INSERT INTO profile_rules (profile_id, kind, value) SELECT id, 'app', 'code.exe' FROM profiles", []).unwrap();
+    b.conn.execute("INSERT INTO profile_rules (profile_id, kind, value) SELECT id, 'app', 'code.exe' FROM profiles WHERE name = 'Deep work'", []).unwrap();
     for _ in 0..2 {
         a.sync(&server);
         b.sync(&server);
@@ -358,7 +360,7 @@ fn a_rule_on_a_merged_profile_made_again_here_outlives_an_older_delete() {
     b.push(&server);
     a.later(2_000);
     a.conn.execute("DELETE FROM profile_rules", []).unwrap();
-    a.conn.execute("INSERT INTO profile_rules (profile_id, kind, value) SELECT id, 'app', 'code.exe' FROM profiles", []).unwrap();
+    a.conn.execute("INSERT INTO profile_rules (profile_id, kind, value) SELECT id, 'app', 'code.exe' FROM profiles WHERE name = 'Deep work'", []).unwrap();
     a.pull(&server);
     assert_eq!(a.one::<i64>("SELECT COUNT(*) FROM profile_rules"), 1, "made again here after the delete");
     a.sync(&server);

@@ -2,6 +2,7 @@
 import { isTabLocked } from "../appState";
 import { native } from "../../lib/native";
 import type { Get, Set, Store } from "./types";
+import { ownProfiles } from "./profiles";
 
 const TOAST_MS = 3200;
 const NOTICE_MS = 4200;
@@ -48,7 +49,8 @@ export function viewSlice(set: Set, get: Get) {
     },
     checkOnboarding: async () => {
       if ((await native.getSetting("onboarded")) === "1") return;
-      if ((await native.listProfiles()).length === 0) set({ onboarding: true });
+      // None is on every install, so it doesn't count as set up.
+      if (ownProfiles(await native.listProfiles()).length === 0) set({ onboarding: true });
       // Installs from before onboarding already have profiles: count them as set up.
       else await native.setSetting("onboarded", "1");
     },

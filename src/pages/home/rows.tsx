@@ -85,7 +85,7 @@ export function TaskRow({ t, current, linked, canLink, tag, drag }: { t: AgendaI
           type="button"
           aria-pressed={linked}
           aria-label={linked ? `Unlink ${t.title}` : `Focus on ${t.title}`}
-          onClick={() => useStore.getState().setFocusTask(linked ? null : { kind: t.kind as TaskLink["kind"], id: t.id, date: t.date, title: t.title, profileId: t.profileId })}
+          onClick={() => useStore.getState().setFocusTask(linked ? null : { kind: t.kind as TaskLink["kind"], id: t.id, date: t.date, title: t.title, profileId: t.profileId, durationMin: t.durationMin })}
           className={`${HIT} hidden h-5 shrink-0 items-center rounded-[4px] px-[7px] text-micro font-medium @[340px]:flex transition-[opacity,color,background-color] duration-ui ease-ui focus-visible:opacity-100 ${
             linked ? "bg-sealed text-sealed-on" : "border border-line-input text-text-2 opacity-0 hover:text-text group-hover:opacity-100"
           }`}

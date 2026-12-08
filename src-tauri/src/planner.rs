@@ -412,7 +412,7 @@ mod tests {
     fn fresh() -> Connection {
         let mut conn = Connection::open_in_memory().unwrap();
         db::prepare(&mut conn).unwrap();
-        conn.execute("INSERT INTO profiles (id, name, created_at) VALUES (1, 'Interview Prep', 0)", []).unwrap();
+        conn.execute("INSERT OR REPLACE INTO profiles (id, name, created_at) VALUES (1, 'Interview Prep', 0)", []).unwrap();
         conn
     }
 

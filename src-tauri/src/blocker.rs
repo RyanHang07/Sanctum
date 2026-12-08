@@ -360,7 +360,7 @@ mod tests {
             .iter()
             .map(|e| Rule { id: 0, profile_id: 1, kind: "launch_app".into(), value: e.to_string(), label: None, path: None })
             .collect();
-        Profile { id: 1, name: "P".into(), default_minutes: 60, work_types: vec![], created_at: 0, rules }
+        Profile { id: 1, name: "P".into(), default_minutes: 60, work_types: vec![], created_at: 0, rules, fixed: false }
     }
 
     #[test]

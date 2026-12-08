@@ -20,7 +20,7 @@ import { WeekTargetRow, WeeklyRecapRow } from "./setup/WeekTarget";
 import { MyAccountTab } from "./setup/MyAccount";
 import { blurbOf, isFolded, SETUP_TABS, tabFor, type Tab } from "./setup/tabs";
 import { hasProtection, ProtectionSection, useProtectionStatus } from "./setup/Protection";
-import { useStore, type SetupTab } from "../state/store";
+import { ownProfiles, useStore, type SetupTab } from "../state/store";
 import { opensOf, ruleLabel } from "../lib/rules";
 import { minutes } from "../lib/time";
 import type { CloseAction, OnLogin } from "../state/appState";
@@ -53,8 +53,9 @@ function ProfilesSection() {
         </Button>
       }
     >
-      {loaded && profiles.length === 0 ? (
-        <p className="m-0 px-[14px] py-3 text-meta text-muted">No profiles yet.</p>
+      {/* None is always listed, last; the line speaks to the profiles someone made. */}
+      {loaded && ownProfiles(profiles).length === 0 ? (
+        <p className="m-0 border-b border-line-soft px-[14px] py-3 text-meta text-muted">No profiles of your own yet.</p>
       ) : null}
       {profiles.map((p) => {
         const opens = [...new Set(opensOf(p).map(ruleLabel))];
@@ -262,7 +263,7 @@ type Mark = { count?: number; attention?: boolean; ok?: boolean };
  * mount here once, so the guard's poll runs once however many items there are.
  */
 function useNavMarks(): Partial<Record<SetupTab, Mark>> {
-  const profiles = useStore((s) => (s.profilesLoaded ? s.profiles.length : 0));
+  const profiles = useStore((s) => (s.profilesLoaded ? ownProfiles(s.profiles).length : 0));
   const distractions = useStore((s) => s.distractions.length);
   const trackers = useTrackers((s) => s.trackers.length);
   const tones: [SetupTab, ConnectionTone][] = [

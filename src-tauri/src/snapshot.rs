@@ -222,7 +222,7 @@ mod tests {
     fn sender() -> (Connection, i64) {
         let c = live();
         c.execute_batch(
-            "INSERT INTO profiles (id, name, created_at, allowlist_mode) VALUES (1, 'Deep Work', 0, 1);
+            "INSERT OR REPLACE INTO profiles (id, name, created_at, allowlist_mode) VALUES (1, 'Deep Work', 0, 1);
              INSERT INTO profile_rules (profile_id, kind, value, path) VALUES (1, 'app', 'discord.exe', 'C:\\secret\\discord.exe');
              INSERT INTO todos (title, created_at, updated_at, gcal_event_id) VALUES ('Write', 0, 0, 'g1');
              INSERT INTO notes (title, body, created_at, updated_at, share_token) VALUES ('n', 'b', 0, 0, 'tok-123');

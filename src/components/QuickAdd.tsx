@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Button, Kbd } from "./Button";
 import { RepeatGlyph } from "../pages/week/editors";
 import { usePlanner } from "../state/planner";
-import { useStore } from "../state/store";
+import { ownProfiles, useStore } from "../state/store";
 import { parseQuickAdd } from "../lib/quickAdd";
 import { addDays, daysLabel, dayOf, EVERY_DAY, fromKey, hasDay, longTime, todayKey, WEEKDAYS, WEEKDAYS_MASK } from "../lib/planner";
 import { ExitFade } from "../lib/exitFade";
@@ -59,7 +59,9 @@ function place(anchor: HTMLElement) {
 }
 
 export function QuickAddPanel({ anchor, date, initial = "", onClose }: { anchor: HTMLElement; date: string; initial?: string; onClose: () => void }) {
-  const profiles = useStore((s) => s.profiles);
+  // The None chip is no profile; the built-in None isn't offered again.
+  const all = useStore((s) => s.profiles);
+  const profiles = useMemo(() => ownProfiles(all), [all]);
   const { saveTodo, saveRoutine } = usePlanner();
   const dailyResetTime = useStore((s) => s.settings.dailyResetTime);
   const [text, setText] = useState(initial);

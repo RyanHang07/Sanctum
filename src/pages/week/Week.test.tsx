@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { WeekPage } from "./WeekPage";
+import { ProfileField } from "./fields";
 import { Home } from "../Home";
 import { BlockPrompt } from "../../components/BlockPrompt";
 import { Toast } from "../../components/Toast";
@@ -575,6 +576,34 @@ describe("Quick add popover", () => {
     expect(screen.getByTestId("quick-preview")).toHaveTextContent("Gym · Routine · Mon–Thu · 7:00 AM");
     await act(async () => fireEvent.click(within(panel).getByRole("button", { name: /Add routine/ })));
     expect(usePlanner.getState().routines.find((r) => r.title === "Gym")).toMatchObject({ daysMask: 0b0011110, time: "07:00" });
+  });
+
+  it("offers one None, which is no profile, and reads @none the same way", async () => {
+    await setup();
+    await act(async () => void render(<WeekPage />));
+    fireEvent.click(screen.getByRole("button", { name: "Add to Monday" }));
+    const panel = screen.getByRole("dialog", { name: "Quick add" });
+    const picks = within(within(panel).getByRole("group", { name: "Profile" }));
+    expect(picks.getAllByRole("button", { name: "None" })).toHaveLength(1);
+    expect(picks.getAllByRole("button").map((b) => b.textContent)).toEqual(["None", ...useStore.getState().profiles.filter((p) => !p.fixed).map((p) => p.name)]);
+    await quickAdd("Read @none");
+    expect(usePlanner.getState().todos.find((t) => t.title === "Read")).toMatchObject({ profileId: null });
+  });
+});
+
+describe("Item profile field", () => {
+  it("lists None once, as no profile", async () => {
+    await setup();
+    const none = useStore.getState().profiles.find((p) => p.fixed)!;
+    const onChange = vi.fn();
+    render(<ProfileField value={none.id} onChange={onChange} />);
+    const field = screen.getByLabelText("Focus profile");
+    expect(within(field).getAllByRole("option", { name: "None" })).toHaveLength(1);
+    expect(within(field).queryByRole("option", { name: "None", selected: false })).toBeNull();
+    // An item's profile is never the built-in None: it shows as no profile.
+    expect(field).toHaveValue("");
+    fireEvent.change(field, { target: { value: String(profileId("Deep Work")) } });
+    expect(onChange).toHaveBeenCalledWith(profileId("Deep Work"));
   });
 });
 

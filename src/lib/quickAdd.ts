@@ -106,6 +106,11 @@ export function parseQuickAdd(text: string, today: string, profiles: readonly Pr
     const w = raw.toLowerCase().replace(/[,.]$/, "");
     const nextWord = words[i + 1]?.toLowerCase().replace(/[,.]$/, "");
 
+    // "@none" is no profile, never the built-in None.
+    if (squash(w) === "none" && w.startsWith("@")) {
+      out.profileId = null;
+      continue;
+    }
     if (w.startsWith("@") && w.length > 1) {
       const id = matchProfile(w.slice(1), profiles);
       if (id !== null) {

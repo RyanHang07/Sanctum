@@ -68,9 +68,34 @@ describe("Setup overview", () => {
     expect(screen.queryByRole("region", { name: "App Guard" })).toBeNull();
   });
 
-  it("shows an empty state without profiles", async () => {
+  it("says none of your own yet, with None still listed", async () => {
     await renderSetup(false);
-    expect(screen.getByText("No profiles yet.")).toBeInTheDocument();
+    expect(screen.getByText("No profiles of your own yet.")).toBeInTheDocument();
+    const list = screen.getByRole("region", { name: "Profiles" });
+    expect(within(list).getAllByRole("button").map((b) => b.textContent)).toEqual(["New profile", expect.stringMatching(/^None/)]);
+  });
+
+  it("lists None last, and only after the profiles you made", async () => {
+    await renderSetup();
+    expect(screen.queryByText("No profiles of your own yet.")).toBeNull();
+    const rows = within(screen.getByRole("region", { name: "Profiles" })).getAllByRole("button").slice(1);
+    expect(rows.at(-1)).toHaveTextContent(/^None/);
+    expect(rows).toHaveLength(useStore.getState().profiles.length);
+  });
+
+  it("None's detail: no rename, no delete, no launch set, but its length changes", async () => {
+    await renderSetup();
+    await act(async () => fireEvent.click(within(screen.getByRole("region", { name: "Profiles" })).getByRole("button", { name: /^None/ })));
+    expect(await screen.findByRole("heading", { level: 2, name: "None" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Profile name")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Test launch" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add app" })).toBeNull();
+    expect(screen.queryByLabelText("Add a URL")).toBeNull();
+    expect(screen.getByText("None opens nothing. It seals your Distractions like any profile.")).toBeInTheDocument();
+    await act(async () => fireEvent.change(screen.getByLabelText("Default duration"), { target: { value: "45" } }));
+    await waitFor(() => expect(profile("None").defaultMinutes).toBe(45));
+    expect((await native.listProfiles()).find((p) => p.fixed)!.defaultMinutes).toBe(45);
   });
 
   it("New profile creates one and opens it", async () => {
@@ -492,9 +517,16 @@ describe("Setup's list", () => {
   it("counts the lists beside their names", async () => {
     await renderSetup();
     const profiles = screen.getByRole("tab", { name: "Profiles" });
-    expect(within(profiles).getByTestId("nav-count")).toHaveTextContent(String(useStore.getState().profiles.length));
+    // Only the profiles you made: None isn't counted.
+    expect(within(profiles).getByTestId("nav-count")).toHaveTextContent(String(useStore.getState().profiles.filter((p) => !p.fixed).length));
+    expect(useStore.getState().profiles.some((p) => p.fixed)).toBe(true);
     // No count where there's nothing to count.
     expect(within(screen.getByRole("tab", { name: "Distractions" })).queryByTestId("nav-count")).toBeNull();
+  });
+
+  it("shows no profile count with only None", async () => {
+    await renderSetup(false);
+    expect(within(screen.getByRole("tab", { name: "Profiles" })).queryByTestId("nav-count")).toBeNull();
   });
 
   it("puts a dot only on a connection that needs something", async () => {

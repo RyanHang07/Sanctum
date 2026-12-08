@@ -18,7 +18,7 @@ export function seedDevProfiles(): Promise<void> {
   if (!import.meta.env.DEV || import.meta.env.MODE === "test") return Promise.resolve();
   running ??= (async () => {
     if ((await native.getSetting("dev_seeded")) === "1") return;
-    if ((await native.listProfiles()).length === 0) {
+    if ((await native.listProfiles()).every((p) => p.fixed)) {
       for (const draft of sampleProfiles()) await native.createProfile(draft);
       // The four common distractions onboarding starts with.
       for (const g of catalogDistractions().filter((g) => ["Discord", "YouTube", "Instagram", "TikTok"].includes(g.label))) {

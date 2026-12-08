@@ -365,7 +365,7 @@ mod tests {
         db::prepare(&mut conn).unwrap();
         db::set_setting(&conn, "daily_reset_time", "00:00").unwrap();
         db::set_setting(&conn, "daily_goal_min", "60").unwrap();
-        conn.execute("INSERT INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
+        conn.execute("INSERT OR REPLACE INTO profiles (id, name, created_at) VALUES (1, 'Deep Work', 0)", []).unwrap();
         conn
     }
 

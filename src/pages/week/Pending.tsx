@@ -8,7 +8,7 @@ import { ChevronIcon, PlusIcon } from "../../components/icons";
 import { usePlanner } from "../../state/planner";
 import { addDays, fromKey, pendingFor, todayKey, weekStart, type AgendaItem } from "../../lib/planner";
 import { parseQuickAdd } from "../../lib/quickAdd";
-import { useStore } from "../../state/store";
+import { ownProfiles, useStore } from "../../state/store";
 import type { Todo } from "../../lib/types";
 import { drag, dragProps, parkOn, todoItem } from "./drag";
 import { Fold } from "./marks";
@@ -99,7 +99,7 @@ function AddPending({ week, className = "" }: { week: string; className?: string
       on = addDays(week, 7);
       text = text.replace(/\s*\bnext week\b\s*/i, " ").trim();
     }
-    const p = parseQuickAdd(text, todayKey(new Date(), useStore.getState().settings.dailyResetTime), profiles);
+    const p = parseQuickAdd(text, todayKey(new Date(), useStore.getState().settings.dailyResetTime), ownProfiles(profiles));
     const name = p.title || text;
     const ok = await usePlanner
       .getState()
