@@ -166,6 +166,10 @@ jobs:
       - name: Check the published update
         if: needs.draft.outputs.publish == 'true'
         shell: bash
+        # The token finds the release in the list (unauthenticated, the runner's shared limit
+        # can answer 403). The public endpoint is still read without it, as installed copies do.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/verify-update.mjs "${{ needs.draft.outputs.tag }}" --platform windows-x86_64,darwin-aarch64
       # A test run removes its draft once the check passes (a failed one is kept to look at).
       - name: Remove the test draft

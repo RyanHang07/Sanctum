@@ -136,6 +136,12 @@ describe("the release workflow", () => {
     expect(yml.indexOf("scripts/verify-update.mjs", publish)).toBeGreaterThan(publish);
   });
 
+  it("gives both checks the token, so the release list isn't refused (v0.5.5's check got a 403)", () => {
+    const steps = job("publish").split(/\n {6}- name: /).filter((s) => s.includes("scripts/verify-update.mjs"));
+    expect(steps).toHaveLength(2);
+    for (const s of steps) expect(s).toMatch(/GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
+  });
+
   it("only ever deletes a draft from a run by hand, and keeps a failed one", () => {
     const step = yml.slice(at("Remove the test draft"));
     expect(step).toMatch(/if: needs\.draft\.outputs\.publish != 'true'/);
