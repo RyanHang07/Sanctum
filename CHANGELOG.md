@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.5 (2026-12-08)
+
+- **A missed day resets the streak.** One missed day no longer holds it, and the "keep it today" line is gone. Rest days keep the streak from breaking but no longer add to it.
+
 ## v0.5.4 (2026-12-07)
 
 - **None, a profile for focus without one.** Every install has a None profile, listed last. It opens nothing and seals your Distractions like any profile. It can't be renamed or deleted, but its length can change. Focusing an item with no profile uses None.

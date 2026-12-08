@@ -76,15 +76,6 @@ export function StreakChip({ o, delay }: { o: StatsOverview | null; delay: numbe
       {/* The dot sits in its own slot, the same gap on each side. */}
       <span className="flex items-center gap-[6px]">
         <span className="text-muted">day streak</span>
-        {/* Never miss twice: yesterday was missed, so today keeps it alive. */}
-        {o?.streakAtRisk && o.days.at(-1)?.status === "today" ? (
-          <>
-            <span data-testid="streak-dot" aria-hidden="true" className="text-muted">
-              ·
-            </span>
-            <span className="text-text-2">keep it today</span>
-          </>
-        ) : null}
       </span>
       <span className="flex items-center gap-[3px]" aria-hidden="true">
         {days.map((d, i) => (

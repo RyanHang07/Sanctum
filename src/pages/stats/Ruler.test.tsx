@@ -21,7 +21,6 @@ function overview(days: [DayStatus, number][]): StatsOverview {
     restMask: 0,
     currentStreak: 0,
     longestStreak: 0,
-    streakAtRisk: false,
     days: days.map(([s, m], i) => day(DATES[i]!, s, m)),
     kept: 0,
     broken: 0,

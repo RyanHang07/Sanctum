@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
   ACCOUNT,
-  AT_RISK,
   FINISHING,
   FIRST,
   GOAL_CROSSED,
@@ -40,7 +39,6 @@ describe("headlines are one plain sentence (2026-11-15 headline rule)", () => {
     ...OPEN,
     ...OPEN_BY_HOUR.map((p) => p.line),
     ...GOAL_MET_TODAY,
-    ...AT_RISK,
     ...SEALED,
     ...FINISHING,
     ...PARK_LINES,
@@ -122,8 +120,7 @@ describe("moment lines", () => {
     expect(overlayLine(seed, "11:20 AM", { attempts: 2, remainingMs: 40 * 60_000 })).toBe("It’ll still be there at 11:20 AM.");
     // Home says what's true today before a general line.
     const at9 = new Date(2026, 9, 1, 9);
-    expect(GOAL_MET_TODAY).toContain(homeLine("open", undefined, at9, { goalMet: true, atRisk: true }));
-    expect(AT_RISK).toContain(homeLine("open", undefined, at9, { atRisk: true }));
+    expect(GOAL_MET_TODAY).toContain(homeLine("open", undefined, at9, { goalMet: true }));
     expect(FINISHING).toContain(homeLine("sealed", undefined, at9, { finishing: true }));
   });
 });

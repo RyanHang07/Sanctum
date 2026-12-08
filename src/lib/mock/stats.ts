@@ -3,7 +3,7 @@ import { normalizeDomain } from "../rules";
 import { normalizeApp } from "../appId";
 import type { DayStatus, StatsOverview, Category, ClassRule } from "../types";
 import { addDays, fromKey, todayKey, weekStart } from "../planner";
-import { dayStatus, streakAtRisk, streaks } from "../stats";
+import { dayStatus, streaks } from "../stats";
 import type { Suggestion } from "../types";
 import { type MockDay, type MockState, state, clone } from "./state";
 import { mockJournal } from "./journal";
@@ -39,7 +39,6 @@ function statsOverview(from: string, to: string): StatsOverview {
   const history: DayStatus[] = [];
   for (let k = [started ?? from, from].sort()[0]!; k <= today; k = addDays(k, 1)) history.push(statusOf(k));
   const [currentStreak, longestStreak] = streaks(history);
-  const atRisk = currentStreak > 0 && streakAtRisk(history);
   const list: StatsOverview["days"] = [];
   for (let k = from; k <= to; k = addDays(k, 1)) {
     const d = days[k];
@@ -65,7 +64,6 @@ function statsOverview(from: string, to: string): StatsOverview {
     restMask,
     currentStreak,
     longestStreak,
-    streakAtRisk: atRisk,
     days: list,
     kept: count("kept"),
     broken: count("broken"),

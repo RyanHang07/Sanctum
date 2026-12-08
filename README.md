@@ -131,7 +131,7 @@ Setup is grouped into Focus, Protection, Tracking, and App. One Distractions lis
 - Offline or signed out, a linked partner still means a wait at the last step; signing out waits until the seal ends.
 - Quiet hours: your Distractions list blocked on a schedule outside sessions, with a 15-minute pause that asks why.
 - Pause mode (optional): outside seals, flagged apps and sites ask "Still want it?" for five seconds before they open.
-- Never miss twice: one missed day holds the streak; two in a row reset it.
+- A missed day resets the streak; a rest day holds it without adding to it.
 
 **Your day**
 - Today and Week: routines, one-time tasks, and Google Calendar events, synced two ways.
@@ -171,7 +171,7 @@ Setup is grouped into Focus, Protection, Tracking, and App. One Distractions lis
 
 ## Install
 
-1. Download `Sanctum_x.y.z_x64-setup.exe` (currently 0.5.4) from the [latest release](https://github.com/ryanhang07/sanctum/releases/latest) and run it. It installs for your user, with no admin prompt.
+1. Download `Sanctum_x.y.z_x64-setup.exe` (currently 0.5.5) from the [latest release](https://github.com/ryanhang07/sanctum/releases/latest) and run it. It installs for your user, with no admin prompt.
 2. Sanctum isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info**, then **Run anyway**.
    On a Mac (early: Apple silicon, macOS 13.3 or later), download the `.dmg` from the same release, open it and drag Sanctum to Applications. It isn't signed by Apple yet, so the first open needs System Settings › Privacy & Security › **Open Anyway**, and macOS asks for its permissions again after each update.
 3. First-run setup walks you through profiles, your Distractions list, and a theme. After that Sanctum keeps itself up to date: it downloads new versions in the background, and **Restart to update** installs them.

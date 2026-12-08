@@ -32,8 +32,6 @@ export const OPEN_BY_HOUR: readonly { from: number; to: number; line: string }[]
 export const GOAL_MET_TODAY: readonly string[] = ["Goal met, so go again or go rest.", "The day is kept, and anything more is extra.", "Today’s promise is paid."];
 
 /** Open, the day after a miss: one more and the streak resets. */
-export const AT_RISK: readonly string[] = ["You missed yesterday, so not twice.", "One miss is a slip, and two is a pattern.", "The streak is on the line today."];
-
 export const SEALED: readonly string[] = [
   "Nothing else matters right now.",
   "Head down, the noise can wait.",
@@ -203,8 +201,6 @@ export interface HomeMoment {
   finishing?: boolean;
   /** Today's goal is met. */
   goalMet?: boolean;
-  /** Yesterday was missed and today isn't kept yet. */
-  atRisk?: boolean;
 }
 
 /**
@@ -222,7 +218,6 @@ export function homeLine(state: AppState, event?: { title: string; until: string
     default: {
       // What's true today beats a line for the hour.
       if (moment.goalMet) return pick(GOAL_MET_TODAY, `met:${day}`);
-      if (moment.atRisk) return pick(AT_RISK, `risk:${day}`);
       const part = partOfDay(now);
       return pick([...OPEN, part.line], `open:${day}:${part.from}`);
     }

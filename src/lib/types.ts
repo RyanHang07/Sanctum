@@ -472,8 +472,6 @@ export interface StatsOverview {
   restMask: number;
   currentStreak: number;
   longestStreak: number;
-  /** Yesterday was missed: one more miss resets the streak (never miss twice). */
-  streakAtRisk: boolean;
   days: DayStat[];
   kept: number;
   broken: number;

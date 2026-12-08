@@ -37,6 +37,4 @@ If the disk is full or read-only when a seal ends, the seal still ends: Sanctum 
 
 ## Your streak
 
-A day is **kept** when focus reaches your daily goal and no seal broke. Rest days you choose never break the streak.
-
-**Never miss twice:** one missed day holds the streak where it was, and the streak on Today says "keep it today". A second missed day in a row resets it. A broken seal always does. Missing once doesn't slow a habit down; giving up after a reset does.
+A day is **kept** when focus reaches your daily goal and no seal broke. Each kept day adds one to your streak. Rest days you choose hold the streak where it is without adding to it. A missed day resets the streak, and so does a broken seal.

@@ -35,9 +35,7 @@ export function Home() {
   // Another device's seal counts on the ruler and total while it runs.
   useRemoteFocus();
   const overview = useWeekOverview();
-  // Yesterday was missed and today isn't kept yet: the headline says so.
-  const atRisk = !!overview?.streakAtRisk && overview.days.at(-1)?.status === "today";
-  const headline = homeLine(appState, meeting ? meetingLabels(meeting, Date.now()) : SAMPLE_EVENT, new Date(), { finishing, goalMet: met, atRisk });
+  const headline = homeLine(appState, meeting ? meetingLabels(meeting, Date.now()) : SAMPLE_EVENT, new Date(), { finishing, goalMet: met });
   const show = (p: HomePanel) => !hidden.includes(p);
   const open = appState === "open";
   const sealed = appState === "sealed";
