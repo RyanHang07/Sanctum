@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.5.4 (2026-12-07)
 
 - **None, a profile for focus without one.** Every install has a None profile, listed last. It opens nothing and seals your Distractions like any profile. It can't be renamed or deleted, but its length can change. Focusing an item with no profile uses None.
 - **Focusing an item uses its length.** The Focus button on an item sets Length to the item's own length, rounded to the nearest 15 minutes, instead of the profile's default.
